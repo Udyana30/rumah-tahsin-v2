@@ -1,4 +1,4 @@
-import useSWR from "swr"
+import useSWR, { mutate as globalMutate } from "swr"
 import axios from "axios"
 import { Kelas, Periode } from "../types"
 
@@ -23,7 +23,8 @@ export function useClassDetail(classId: string) {
   const updateKelas = async (payload: Partial<Kelas>) => {
     if (!classId) return
     const res = await axios.put<Kelas>(`/api/classes/${classId}`, payload)
-    await mutate(res.data, { revalidate: false })
+    await mutate(res.data, { revalidate: true })
+    globalMutate("/api/classes")
     return res.data
   }
 

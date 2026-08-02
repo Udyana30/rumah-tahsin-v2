@@ -123,7 +123,10 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
     const load = async () => {
       try {
         // 1. Fetch class detail (form schema, pamphlet, fees, bank accounts)
-        const res = await fetch(`/api/registrations/public/daftar/${slug}`)
+        const res = await fetch(`/api/registrations/public/daftar/${slug}`, {
+          cache: "no-store",
+          headers: { Pragma: "no-cache" },
+        })
         if (!res.ok) {
           const d = await res.json()
           setError(d.detail ?? "Kelas tidak ditemukan atau tidak aktif")
@@ -135,7 +138,10 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
         // 2. If returning registrant, restore their form data & step
         if (initialPid) {
           try {
-            const pRes = await fetch(`/api/registrations/public/pendaftar/${initialPid}`)
+            const pRes = await fetch(`/api/registrations/public/pendaftar/${initialPid}`, {
+              cache: "no-store",
+              headers: { Pragma: "no-cache" },
+            })
             if (pRes.ok) {
               const p = await pRes.json()
               const initialForm = p.formData ?? {}
@@ -339,7 +345,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
       </div>
 
       {/* ── Main Content ────────────────────────────────────────────────── */}
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
+      <main className="max-w-3xl mx-auto px-3 sm:px-6 py-6 sm:py-10">
         <StepIndicator
           current={step}
           pendaftarId={pendaftarId}
@@ -363,7 +369,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
             )}
 
             {/* Dynamic form */}
-            <div className="bg-card border border-border/50 rounded-2xl shadow-sm p-6 sm:p-8 space-y-5">
+            <div className="bg-card border border-border/50 rounded-2xl shadow-sm p-5 sm:p-8 space-y-5">
               <h2 className="text-lg font-black text-foreground">
                 Data Pendaftaran
               </h2>

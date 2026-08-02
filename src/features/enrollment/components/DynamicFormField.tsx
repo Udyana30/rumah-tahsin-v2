@@ -1,13 +1,5 @@
 "use client"
 
-/**
- * DynamicFormField — SRP component that renders a single form field based on
- * the FormFieldSchema configured on the Class tab (admin side).
- *
- * Supports: text, textarea, number, dropdown, radio, checkbox, file, image
- * Uses global design-system components for 100% visual consistency.
- */
-
 import * as React from "react"
 import type { FormFieldSchema } from "@/features/class/types"
 import { Input } from "@/components/ui/input"
@@ -48,8 +40,21 @@ export function DynamicFormField({
   onChange,
   disabled = false,
 }: DynamicFormFieldProps) {
+  const normType = field.type === ("select" as any) ? "dropdown" : field.type
+  const optionsList: string[] = Array.isArray(field.options)
+    ? field.options
+    : typeof field.options === "string"
+    ? (() => {
+        try {
+          return JSON.parse(field.options)
+        } catch {
+          return []
+        }
+      })()
+    : []
+
   // ── text ──────────────────────────────────────────────────────────────────
-  if (field.type === "text") {
+  if (normType === "text" || normType === ("short_text" as any) || normType === ("string" as any)) {
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
@@ -66,7 +71,7 @@ export function DynamicFormField({
   }
 
   // ── number ────────────────────────────────────────────────────────────────
-  if (field.type === "number") {
+  if (normType === "number" || normType === ("numeric" as any)) {
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
@@ -84,7 +89,7 @@ export function DynamicFormField({
   }
 
   // ── textarea ──────────────────────────────────────────────────────────────
-  if (field.type === "textarea") {
+  if (normType === "textarea" || normType === ("long_text" as any)) {
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
@@ -101,8 +106,8 @@ export function DynamicFormField({
     )
   }
 
-  // ── dropdown ──────────────────────────────────────────────────────────────
-  if (field.type === "dropdown") {
+  // ── dropdown / select ─────────────────────────────────────────────────────
+  if (normType === "dropdown") {
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
@@ -118,7 +123,7 @@ export function DynamicFormField({
             <SelectValue placeholder="Pilih opsi..." />
           </SelectTrigger>
           <SelectContent>
-            {(field.options ?? []).map((opt) => (
+            {optionsList.map((opt) => (
               <SelectItem key={opt} value={opt}>
                 {opt}
               </SelectItem>
@@ -130,7 +135,7 @@ export function DynamicFormField({
   }
 
   // ── radio ─────────────────────────────────────────────────────────────────
-  if (field.type === "radio") {
+  if (normType === "radio") {
     return (
       <div className="space-y-2">
         <FieldLabel field={field} />
@@ -141,7 +146,7 @@ export function DynamicFormField({
           disabled={disabled}
           className="flex flex-wrap gap-3 pt-1"
         >
-          {(field.options ?? []).map((opt) => (
+          {optionsList.map((opt) => (
             <div key={opt} className="flex items-center gap-2">
               <RadioGroupItem
                 value={opt}
@@ -162,7 +167,7 @@ export function DynamicFormField({
   }
 
   // ── checkbox ──────────────────────────────────────────────────────────────
-  if (field.type === "checkbox") {
+  if (normType === "checkbox") {
     const arr = Array.isArray(value) ? (value as string[]) : []
     return (
       <div className="space-y-2">
@@ -171,7 +176,7 @@ export function DynamicFormField({
           data-testid={`field-${field.id}`}
           className="flex flex-col gap-2 pt-1"
         >
-          {(field.options ?? []).map((opt) => (
+          {optionsList.map((opt) => (
             <div key={opt} className="flex items-center gap-2.5">
               <Checkbox
                 id={`${field.id}-${opt}`}
@@ -199,8 +204,8 @@ export function DynamicFormField({
     )
   }
 
-  // ── file ──────────────────────────────────────────────────────────────────
-  if (field.type === "file") {
+  // ── file / image ──────────────────────────────────────────────────────────
+  if (normType === "file" || normType === ("image" as any) || normType === ("upload" as any)) {
     const uploadedFile = value as { filename?: string; path?: string } | null
     const accept = "image/*,.pdf,application/*"
 
@@ -267,5 +272,18 @@ export function DynamicFormField({
     )
   }
 
-  return null
+  // ── Fallback untuk tipe lain (mencegah field tersembunyi/hilang) ────────────
+  return (
+    <div className="space-y-1.5">
+      <FieldLabel field={field} />
+      <Input
+        data-testid={`field-${field.id}`}
+        value={String(value ?? "")}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={field.placeholder || `Isi ${field.label}...`}
+        disabled={disabled}
+        className="rounded-xl h-10"
+      />
+    </div>
+  )
 }

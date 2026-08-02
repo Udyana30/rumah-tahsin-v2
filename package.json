@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:data": "ts-node .data-seed/code/seed-all-data.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

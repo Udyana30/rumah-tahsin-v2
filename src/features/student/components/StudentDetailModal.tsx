@@ -1,8 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { 
-  User, GraduationCap, Phone, Edit3, Printer, Loader2, 
+import {
+  User, GraduationCap, Phone, Edit3, Printer, Loader2,
   Check, Copy, Lock, Save, RefreshCw, X, Layers, BookOpen
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -48,6 +48,7 @@ export function StudentDetailModal({
 
   // Edit form states
   const [editForm, setEditForm] = React.useState({
+    nis: "",
     nama: "",
     jenisKelamin: "Laki-laki" as "Laki-laki" | "Perempuan",
     ttl: "",
@@ -59,7 +60,7 @@ export function StudentDetailModal({
     hpIbu: "",
     status: "Aktif" as "Aktif" | "Cuti" | "Keluar",
   })
-  
+
   const [editKelasId, setEditKelasId] = React.useState("")
   const [editKelompokId, setEditKelompokId] = React.useState("")
 
@@ -171,6 +172,7 @@ export function StudentDetailModal({
   React.useEffect(() => {
     if (student) {
       setEditForm({
+        nis: student.nis || "",
         nama: student.nama || "",
         jenisKelamin: student.jenisKelamin || "Laki-laki",
         ttl: student.ttl || "",
@@ -213,7 +215,7 @@ export function StudentDetailModal({
             setRiwayatList(data.data)
           }
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => setLoadingRiwayat(false))
     }
   }, [student?.nis, isOpen])
@@ -221,6 +223,7 @@ export function StudentDetailModal({
   const handleResetForm = () => {
     if (!student) return
     setEditForm({
+      nis: student.nis || "",
       nama: student.nama || "",
       jenisKelamin: student.jenisKelamin || "Laki-laki",
       ttl: student.ttl || "",
@@ -253,6 +256,7 @@ export function StudentDetailModal({
     const targetKelas = kelasList.find((k) => k.id === editKelasId)
     const payload = {
       ...editForm,
+      newNis: editForm.nis,
       kelas: targetKelas ? targetKelas.nama : student.kelas,
       kelas_ids: editKelasId ? [editKelasId] : [],
       kelompok_ids: editKelompokId && editKelompokId !== "none" ? [editKelompokId] : []
@@ -282,23 +286,23 @@ export function StudentDetailModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="3xl" className="max-w-3xl w-full h-[720px] max-h-[90vh] rounded-2xl p-0 overflow-hidden flex flex-col gap-0 bg-background border border-border/10 shadow-2xl" data-testid="siswa-detail-panel">
-        
+
         {/* Profile Header Banner */}
         <div className="relative bg-gradient-to-r from-rose-400/90 via-rose-300/85 to-pink-400/90 dark:from-rose-950/80 dark:via-rose-900/70 dark:to-slate-900/85 text-white p-6 shrink-0 overflow-hidden border-b border-white/20 dark:border-white/5">
           {/* Glassmorphic overlay */}
           <div className="absolute inset-0 backdrop-blur-md -z-10" />
           <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent dark:from-white/5 -z-10" />
-          
+
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left relative z-10">
             <div className="w-20 h-20 rounded-full bg-gradient-to-br from-rose-300 to-pink-400 dark:from-rose-800 dark:to-pink-900 flex items-center justify-center border border-white/40 shadow-md ring-4 ring-white/15 dark:ring-black/30 text-white font-black text-2xl shrink-0 select-none tracking-wider">
               {initials}
             </div>
-            
+
             <div className="flex-1 min-w-0 space-y-2">
               <h2 className="text-2xl font-black truncate max-w-[400px] leading-tight" data-testid="detail-nama">
                 {student.nama}
               </h2>
-              
+
               {/* Row 2: NIS and Periode */}
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 select-none">
                 <span className="inline-flex items-center gap-1 bg-white/15 text-white px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black border border-white/15 shadow-sm select-all">
@@ -365,7 +369,7 @@ export function StudentDetailModal({
           <TabsContent value="detail" className="p-6 pt-4 pb-10 focus-visible:outline-none animate-in fade-in-0 duration-200 data-[state=active]:flex-1 data-[state=active]:flex data-[state=active]:flex-col overflow-y-auto">
             <DialogTitle className="sr-only">Detail Siswa: {student.nama}</DialogTitle>
             <DialogDescription className="sr-only">Detail lengkap profil, data orang tua, dan info akademik siswa.</DialogDescription>
-            
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               {/* Pribadi */}
               <div className="bg-[#f0f2f8]/70 dark:bg-[#161b25]/70 rounded-2xl p-5 border border-black/5 dark:border-white/5 shadow-sm">
@@ -469,18 +473,32 @@ export function StudentDetailModal({
           <TabsContent value="edit" className="p-0 focus-visible:outline-none animate-in fade-in-0 duration-200 data-[state=active]:flex-1 data-[state=active]:flex data-[state=active]:flex-col overflow-hidden">
             <DialogTitle className="sr-only">Ubah Data Siswa</DialogTitle>
             <DialogDescription className="sr-only">Formulir untuk mengubah data identitas, status, kelas, dan kelompok siswa.</DialogDescription>
-            
+
             <form onSubmit={handleSaveEdit} className="flex-1 flex flex-col overflow-hidden">
               <div className="flex-1 overflow-y-auto p-6 pt-4 pb-10 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2 bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+                    <label className="text-[9px] uppercase font-black text-amber-700 dark:text-amber-400 tracking-wider select-none block mb-1">Nomor Induk Siswa (NIS)</label>
+                    <Input
+                      required
+                      value={editForm.nis}
+                      onChange={(e) => setEditForm({ ...editForm, nis: e.target.value })}
+                      className="rounded-xl font-mono font-bold bg-card text-foreground"
+                      placeholder="Masukkan NIS Santri..."
+                    />
+                    <p className="text-[9.5px] text-amber-600 dark:text-amber-400 mt-1.5 font-semibold">
+                      ⚠️ Catatan: Mengubah NIS akan memperbarui seluruh riwayat pembayaran SPP, kelas, dan kelompok santri ini secara otomatis.
+                    </p>
+                  </div>
+
                   <div>
-                    <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Nama Lengkap Siswa</label>
+                    <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Nama Lengkap Siswa <span className="text-rose-500">*</span></label>
                     <Input required value={editForm.nama} onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })} className="mt-1 rounded-xl bg-card" />
                   </div>
-                  
+
                   <div>
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Nomor WhatsApp</label>
-                    <Input required value={editForm.whatsapp} onChange={(e) => setEditForm({ ...editForm, whatsapp: e.target.value })} className="mt-1 rounded-xl font-mono bg-card" />
+                    <Input value={editForm.whatsapp} onChange={(e) => setEditForm({ ...editForm, whatsapp: e.target.value })} className="mt-1 rounded-xl font-mono bg-card" placeholder="Opsional (08...)" />
                   </div>
 
                   <div>
@@ -496,37 +514,37 @@ export function StudentDetailModal({
 
                   <div>
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Tempat, Tanggal Lahir</label>
-                    <Input required value={editForm.ttl} onChange={(e) => setEditForm({ ...editForm, ttl: e.target.value })} className="mt-1 rounded-xl bg-card" />
+                    <Input value={editForm.ttl} onChange={(e) => setEditForm({ ...editForm, ttl: e.target.value })} className="mt-1 rounded-xl bg-card" placeholder="Opsional" />
                   </div>
 
                   <div className="sm:col-span-2">
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Alamat Rumah Lengkap</label>
-                    <Input required value={editForm.alamat} onChange={(e) => setEditForm({ ...editForm, alamat: e.target.value })} className="mt-1 rounded-xl bg-card" />
+                    <Input value={editForm.alamat} onChange={(e) => setEditForm({ ...editForm, alamat: e.target.value })} className="mt-1 rounded-xl bg-card" placeholder="Opsional" />
                   </div>
-                  
+
                   {/* Orang Tua */}
                   <div>
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Nama Ayah</label>
-                    <Input required value={editForm.namaAyah} onChange={(e) => setEditForm({ ...editForm, namaAyah: e.target.value })} className="mt-1 rounded-xl bg-card" />
+                    <Input value={editForm.namaAyah} onChange={(e) => setEditForm({ ...editForm, namaAyah: e.target.value })} className="mt-1 rounded-xl bg-card" placeholder="Opsional" />
                   </div>
                   <div>
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">No. HP/WA Ayah</label>
-                    <Input required value={editForm.hpAyah} onChange={(e) => setEditForm({ ...editForm, hpAyah: e.target.value })} className="mt-1 rounded-xl font-mono bg-card" />
+                    <Input value={editForm.hpAyah} onChange={(e) => setEditForm({ ...editForm, hpAyah: e.target.value })} className="mt-1 rounded-xl font-mono bg-card" placeholder="Opsional" />
                   </div>
                   <div>
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Nama Ibu</label>
-                    <Input required value={editForm.namaIbu} onChange={(e) => setEditForm({ ...editForm, namaIbu: e.target.value })} className="mt-1 rounded-xl bg-card" />
+                    <Input value={editForm.namaIbu} onChange={(e) => setEditForm({ ...editForm, namaIbu: e.target.value })} className="mt-1 rounded-xl bg-card" placeholder="Opsional" />
                   </div>
                   <div>
                     <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">No. HP/WA Ibu</label>
-                    <Input required value={editForm.hpIbu} onChange={(e) => setEditForm({ ...editForm, hpIbu: e.target.value })} className="mt-1 rounded-xl font-mono bg-card" />
+                    <Input value={editForm.hpIbu} onChange={(e) => setEditForm({ ...editForm, hpIbu: e.target.value })} className="mt-1 rounded-xl font-mono bg-card" placeholder="Opsional" />
                   </div>
 
                   {/* Akademik */}
                   <div className="border-t border-border/10 sm:col-span-2 my-2 pt-4">
                     <h5 className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-3 select-none">Status & Penempatan Kelas</h5>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      
+
                       <div>
                         <label className="text-[9px] uppercase font-extrabold text-muted-foreground tracking-wider select-none">Status Siswa</label>
                         <Select value={editForm.status} onValueChange={(v: "Aktif" | "Cuti" | "Keluar") => setEditForm({ ...editForm, status: v })}>
@@ -584,17 +602,17 @@ export function StudentDetailModal({
 
               {/* Form Footer */}
               <div className="p-4 bg-muted/30 border-t border-border/10 flex justify-between items-center shrink-0">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={handleResetForm} 
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleResetForm}
                   className="rounded-xl border-rose-500/20 text-rose-500 hover:bg-rose-500/10 font-bold text-xs"
                 >
                   Reset Form
                 </Button>
-                <Button 
-                  type="submit" 
-                  disabled={saving} 
+                <Button
+                  type="submit"
+                  disabled={saving}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl gap-2 px-5 font-bold text-xs shadow-sm"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
@@ -608,7 +626,7 @@ export function StudentDetailModal({
           <TabsContent value="card" className="p-6 pt-4 focus-visible:outline-none animate-in fade-in-0 duration-200 data-[state=active]:flex-1 data-[state=active]:flex data-[state=active]:flex-col data-[state=active]:justify-center data-[state=active]:items-center overflow-y-auto">
             <DialogTitle className="sr-only">Kartu Siswa</DialogTitle>
             <DialogDescription className="sr-only">Pratinjau kartu tanda anggota pembelajaran siswa.</DialogDescription>
-            
+
             <div className="flex flex-col items-center gap-6 select-none">
               {/* Mock Student Card Design */}
               <div className="w-[340px] h-[210px] rounded-2xl bg-gradient-to-br from-primary via-primary/95 to-primary-foreground text-white p-5 shadow-xl border border-white/10 relative overflow-hidden flex flex-col justify-between">
@@ -650,8 +668,8 @@ export function StudentDetailModal({
 
               {/* Action buttons */}
               <div className="text-center space-y-2">
-                <Button 
-                  onClick={() => toast.info("Fitur Cetak Kartu Siswa segera hadir!")} 
+                <Button
+                  onClick={() => toast.info("Fitur Cetak Kartu Siswa segera hadir!")}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl gap-2 font-black text-xs px-6 h-9.5 shadow-md cursor-pointer"
                 >
                   <div className="w-5 h-5 rounded-lg bg-white/20 flex items-center justify-center shrink-0 shadow-xs">

@@ -208,6 +208,8 @@ export class StudentService {
   }
 
   static async updateSiswa(nis: string, data: {
+    nis?: string
+    newNis?: string
     nama?: string
     kelas?: string
     status?: string
@@ -232,66 +234,101 @@ export class StudentService {
       throw new Error("Siswa tidak ditemukan")
     }
 
+    let targetNis = nis
+    const requestedNewNis = data.newNis || data.nis
+
+    if (requestedNewNis && requestedNewNis.trim() !== nis) {
+      const cleanNewNis = requestedNewNis.trim()
+
+      if (!/^[A-Za-z0-9\-_]+$/.test(cleanNewNis)) {
+        throw new Error("Format NIS hanya boleh memuat huruf, angka, tanda hubung (-), dan underscore (_).")
+      }
+
+      const nisConflict = await prisma.siswa.findUnique({
+        where: { nis: cleanNewNis }
+      })
+      if (nisConflict) {
+        throw new Error(`NIS '${cleanNewNis}' sudah digunakan oleh santri lain (${nisConflict.nama}).`)
+      }
+
+      targetNis = cleanNewNis
+    }
+
     const updateData: any = {}
+    if (targetNis !== nis) updateData.nis = targetNis
     if (data.nama !== undefined) updateData.nama = data.nama
     if (data.status !== undefined) updateData.status = data.status as StatusSiswa
     if (data.tanggalDaftar !== undefined) updateData.tanggalDaftar = this.parseTanggalDaftar(data.tanggalDaftar)
-    if (data.whatsapp !== undefined) updateData.whatsapp = data.whatsapp
+    if (data.whatsapp !== undefined) updateData.whatsapp = data.whatsapp || ""
     if (data.jenisKelamin !== undefined) updateData.jenisKelamin = data.jenisKelamin === "Laki-laki" ? Gender.Laki_laki : Gender.Perempuan
-    if (data.ttl !== undefined) updateData.ttl = data.ttl
-    if (data.alamat !== undefined) updateData.alamat = data.alamat
-    if (data.namaAyah !== undefined) updateData.namaAyah = data.namaAyah
-    if (data.hpAyah !== undefined) updateData.hpAyah = data.hpAyah
-    if (data.namaIbu !== undefined) updateData.namaIbu = data.namaIbu
-    if (data.hpIbu !== undefined) updateData.hpIbu = data.hpIbu
+    if (data.ttl !== undefined) updateData.ttl = data.ttl || null
+    if (data.alamat !== undefined) updateData.alamat = data.alamat || null
+    if (data.namaAyah !== undefined) updateData.namaAyah = data.namaAyah || null
+    if (data.hpAyah !== undefined) updateData.hpAyah = data.hpAyah || null
+    if (data.namaIbu !== undefined) updateData.namaIbu = data.namaIbu || null
+    if (data.hpIbu !== undefined) updateData.hpIbu = data.hpIbu || null
     if (data.formData !== undefined) updateData.formData = data.formData
     if (data.periode_id !== undefined) updateData.periodeId = data.periode_id || null
 
-    const updated = await prisma.siswa.update({
-      where: { nis },
-      data: updateData
-    })
-
-    let classIdsToUpdate = data.kelas_ids
-    if (classIdsToUpdate === undefined && data.kelas !== undefined) {
-      const matchedKelas = await prisma.kelas.findFirst({
-        where: {
-          OR: [
-            { nama: data.kelas },
-            { id: data.kelas }
-          ]
-        }
+    return await prisma.$transaction(async (tx) => {
+      const updated = await tx.siswa.update({
+        where: { nis },
+        data: updateData
       })
-      if (matchedKelas) {
-        classIdsToUpdate = [matchedKelas.id]
-      }
-    }
 
-    if (classIdsToUpdate !== undefined) {
-      await prisma.siswaKelas.deleteMany({ where: { siswaNis: nis } })
-      if (classIdsToUpdate.length > 0) {
-        await prisma.siswaKelas.createMany({
-          data: classIdsToUpdate.map((id) => ({
-            siswaNis: nis,
-            kelasId: id
-          }))
+      let classIdsToUpdate = data.kelas_ids
+      if (classIdsToUpdate === undefined && data.kelas !== undefined) {
+        const matchedKelas = await tx.kelas.findFirst({
+          where: {
+            OR: [
+              { nama: data.kelas },
+              { id: data.kelas }
+            ]
+          }
+        })
+        if (matchedKelas) {
+          classIdsToUpdate = [matchedKelas.id]
+        }
+      }
+
+      if (classIdsToUpdate !== undefined) {
+        await tx.siswaKelas.deleteMany({ where: { siswaNis: targetNis } })
+        if (classIdsToUpdate.length > 0) {
+          await tx.siswaKelas.createMany({
+            data: classIdsToUpdate.map((id) => ({
+              siswaNis: targetNis,
+              kelasId: id
+            }))
+          })
+        }
+      }
+
+      if (data.kelompok_ids !== undefined) {
+        await tx.siswaKelompok.deleteMany({ where: { siswaNis: targetNis } })
+        if (data.kelompok_ids.length > 0) {
+          await tx.siswaKelompok.createMany({
+            data: data.kelompok_ids.map((id) => ({
+              siswaNis: targetNis,
+              kelompokId: id
+            }))
+          })
+        }
+      }
+
+      if (targetNis !== nis) {
+        await tx.auditLog.create({
+          data: {
+            action: "UPDATE_NIS",
+            nis: targetNis,
+            performedByName: "Administrator",
+            performedByEmail: "admin@tahsin.com",
+            catatan: `Mengubah NIS santri (${existing.nama}) dari '${nis}' menjadi '${targetNis}'`
+          }
         })
       }
-    }
 
-    if (data.kelompok_ids !== undefined) {
-      await prisma.siswaKelompok.deleteMany({ where: { siswaNis: nis } })
-      if (data.kelompok_ids.length > 0) {
-        await prisma.siswaKelompok.createMany({
-          data: data.kelompok_ids.map((id) => ({
-            siswaNis: nis,
-            kelompokId: id
-          }))
-        })
-      }
-    }
-
-    return updated
+      return updated
+    })
   }
 
   static async deleteSiswa(nis: string) {

@@ -133,7 +133,7 @@ model SiswaKelas {
   kelasId    String   @map("kelas_id") @db.Uuid
   assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
   kelas      Kelas    @relation(fields: [kelasId], references: [id], onDelete: Cascade)
-  siswa      Siswa    @relation(fields: [siswaNis], references: [nis], onDelete: Cascade)
+  siswa      Siswa    @relation(fields: [siswaNis], references: [nis], onDelete: Cascade, onUpdate: Cascade)
 
   @@id([siswaNis, kelasId])
   @@map("siswa_kelas")
@@ -144,7 +144,7 @@ model SiswaKelompok {
   kelompokId String   @map("kelompok_id") @db.Uuid
   assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
   kelompok   Kelompok @relation(fields: [kelompokId], references: [id], onDelete: Cascade)
-  siswa      Siswa    @relation(fields: [siswaNis], references: [nis], onDelete: Cascade)
+  siswa      Siswa    @relation(fields: [siswaNis], references: [nis], onDelete: Cascade, onUpdate: Cascade)
 
   @@id([siswaNis, kelompokId])
   @@map("siswa_kelompok")
@@ -175,7 +175,7 @@ model PendaftarDinamis {
   updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   kelas         Kelas               @relation(fields: [kelasId], references: [id])
   periode       PeriodePendaftaran? @relation(fields: [periodeId], references: [id])
-  siswa         Siswa?              @relation(fields: [siswaNis], references: [nis])
+  siswa         Siswa?              @relation(fields: [siswaNis], references: [nis], onDelete: SetNull, onUpdate: Cascade)
 
   @@map("pendaftar_dinamis")
 }
@@ -198,7 +198,7 @@ model Pembayaran {
   updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   auditLogs        AuditLog[]
   detailPembayaran DetailPembayaran[]
-  siswa            Siswa              @relation(fields: [nis], references: [nis])
+  siswa            Siswa              @relation(fields: [nis], references: [nis], onDelete: Restrict, onUpdate: Cascade)
 
   @@map("pembayaran")
 }
@@ -230,7 +230,7 @@ model AuditLog {
   correctionReason String?     @map("correction_reason")
   correctedAt      DateTime?   @map("corrected_at") @db.Timestamptz(6)
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  siswa            Siswa?      @relation(fields: [nis], references: [nis])
+  siswa            Siswa?      @relation(fields: [nis], references: [nis], onDelete: SetNull, onUpdate: Cascade)
   pembayaran       Pembayaran? @relation(fields: [pembayaranId], references: [id])
 
   @@map("audit_logs")
@@ -368,7 +368,7 @@ model RiwayatSiswaKelas {
   catatan        String?
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  siswa    Siswa     @relation(fields: [siswaNis], references: [nis], onDelete: Cascade)
+  siswa    Siswa     @relation(fields: [siswaNis], references: [nis], onDelete: Cascade, onUpdate: Cascade)
   kelas    Kelas     @relation(fields: [kelasId], references: [id], onDelete: Cascade)
   kelompok Kelompok? @relation(fields: [kelompokId], references: [id], onDelete: SetNull)
 

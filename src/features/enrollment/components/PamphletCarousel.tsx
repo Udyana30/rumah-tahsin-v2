@@ -70,10 +70,10 @@ export function PamphletCarousel({
 
   return (
     <>
-      {/* ── Pamphlet Card Container — matches exact Data Pendaftaran Card ── */}
+      {/* ── Pamphlet Card Container — optimized mobile width & padding ── */}
       <div
         className={cn(
-          "relative rounded-2xl overflow-hidden bg-card border border-border/50 shadow-sm group select-none cursor-pointer p-4 sm:p-6 transition-all duration-300",
+          "relative rounded-2xl overflow-hidden bg-card border border-border/50 shadow-sm group select-none cursor-pointer p-2 sm:p-5 transition-all duration-300",
           className
         )}
         onMouseEnter={() => setIsPaused(true)}
@@ -83,8 +83,13 @@ export function PamphletCarousel({
         onClick={() => setLightboxOpen(true)}
         title="Klik untuk memperbesar pamflet"
       >
+        {/* Enlarge Badge Indicator */}
+        <div className="absolute top-4 right-4 z-20 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-bold flex items-center gap-1.5 opacity-85 group-hover:opacity-100 transition-opacity shadow-sm">
+          <span>Perbesar</span>
+        </div>
+
         {/* Swipeable Motion Container */}
-        <div className="relative w-full flex items-center justify-center min-h-[280px] sm:min-h-[380px] max-h-[80vw] sm:max-h-[580px] overflow-hidden">
+        <div className="relative w-full flex items-center justify-center min-h-[340px] sm:min-h-[460px] overflow-hidden">
           <AnimatePresence initial={false} custom={direction} mode="popLayout">
             <motion.div
               key={current}
@@ -116,7 +121,7 @@ export function PamphletCarousel({
                   src={src}
                   alt={`Pamflet ${current + 1}`}
                   className={cn(
-                    "max-w-full max-h-[75vw] sm:max-h-[550px] w-auto h-auto object-contain rounded-xl shadow-md pointer-events-none transition-transform duration-300 group-hover:scale-[1.01]",
+                    "w-full h-auto max-h-[78vh] sm:max-h-[620px] object-contain rounded-xl shadow-md pointer-events-none transition-transform duration-300 group-hover:scale-[1.01]",
                     imageClassName
                   )}
                   draggable={false}
@@ -133,7 +138,7 @@ export function PamphletCarousel({
         {/* Dynamic Dots Indicator (Multi-image only) */}
         {images.length > 1 && (
           <div
-            className="flex items-center justify-center gap-1.5 mt-4 z-10"
+            className="flex items-center justify-center gap-1.5 mt-3 z-10"
             onClick={(e) => e.stopPropagation()}
           >
             {images.map((_, i) => (

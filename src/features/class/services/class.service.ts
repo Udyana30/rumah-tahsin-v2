@@ -241,6 +241,14 @@ export class ClassService {
       }
     }
 
+    const rawFormSchema = data.formSchema !== undefined ? data.formSchema : oldKelas.formSchema
+    const normalizedFormSchema = Array.isArray(rawFormSchema)
+      ? rawFormSchema.map((item: any) => ({
+          ...item,
+          type: item.type === "select" ? "dropdown" : item.type,
+        }))
+      : []
+
     // Merge incoming data
     const merged = {
       nama: data.nama !== undefined ? data.nama : oldKelas.nama,
@@ -253,7 +261,7 @@ export class ClassService {
       bannerUrl: data.bannerUrl !== undefined ? data.bannerUrl : oldKelas.bannerUrl,
       instruksi: data.instruksi !== undefined ? data.instruksi : oldKelas.instruksi,
       rekeningInfo: data.rekeningInfo !== undefined ? data.rekeningInfo : oldKelas.rekeningInfo,
-      formSchema: data.formSchema !== undefined ? data.formSchema : oldKelas.formSchema,
+      formSchema: normalizedFormSchema,
       gambarUrls: data.gambarUrls !== undefined ? data.gambarUrls : oldKelas.gambarUrls,
       // If hasPrerequisites is true, form pendaftaran is auto disabled (aktif = false)
       aktif: hasPrerequisites ? false : (data.aktif !== undefined ? data.aktif : oldKelas.aktif),

@@ -68,18 +68,18 @@ export function PaymentHistoryItem({ payment: p, onViewProof }: PaymentHistoryIt
             }`}
           />
 
-          {/* ID & Date + Time (stacked, fixed-width to align vertical divider) */}
-          <div className="flex flex-col shrink-0 w-[120px] select-none">
-            <span className="font-mono text-[9px] text-muted-foreground/60 leading-none truncate">
+          {/* ID & Date + Time (stacked, sufficient width to align vertical divider without clipping) */}
+          <div className="flex flex-col shrink-0 min-w-[135px] sm:min-w-[150px] select-none pr-2">
+            <span className="font-mono text-[9px] font-semibold text-muted-foreground/75 leading-tight truncate" title={p.id}>
               {p.id}
             </span>
-            <span className="text-[10px] text-muted-foreground/50 leading-none mt-1 truncate">
+            <span className="text-[10px] text-muted-foreground/60 leading-tight mt-0.5 truncate">
               {formatDateTimeIndo(p.tanggal)}
             </span>
           </div>
 
-          {/* Subtle vertical separator */}
-          <span className="text-muted-foreground/15 text-xs select-none">|</span>
+          {/* Subtle vertical separator with spacing */}
+          <span className="text-muted-foreground/25 text-xs select-none mx-1 font-light">|</span>
 
           {/* Months & Total */}
           <div className="flex items-center gap-2 min-w-0 flex-1">

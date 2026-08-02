@@ -59,7 +59,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
   const isAdmin = user?.role === "admin"
   const isStaff = user?.role === "admin" || user?.role === "bendahara"
 
-  // Initialize states from fetched data (only when classId changes or first load)
+  // Initialize states from fetched data
   const initialLoadedIdRef = React.useRef<string | null>(null)
   React.useEffect(() => {
     if (kelas && initialLoadedIdRef.current !== kelas.id) {
@@ -78,17 +78,23 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
         prerequisiteIds: kelas.prerequisiteIds || []
       })
 
+      let parsed: FormFieldSchema[] = []
       if (kelas.formSchema) {
         if (Array.isArray(kelas.formSchema)) {
-          setFormSchema(kelas.formSchema)
+          parsed = kelas.formSchema
         } else {
           try {
-            setFormSchema(JSON.parse(kelas.formSchema as unknown as string))
+            parsed = JSON.parse(kelas.formSchema as unknown as string)
           } catch {
-            setFormSchema([])
+            parsed = []
           }
         }
       }
+      const normalized = parsed.map((f) => ({
+        ...f,
+        type: f.type === ("select" as any) ? "dropdown" : f.type,
+      }))
+      setFormSchema(normalized)
     }
   }, [kelas])
 
@@ -237,20 +243,49 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
       // 3. Save updated class state to DB
       const cleanPeriodeId = infoState.periodeId === "global" ? null : infoState.periodeId
       
+      const normalizedFormSchema = formSchema.map((f) => ({
+        ...f,
+        type: f.type === ("select" as any) ? "dropdown" : f.type,
+      }))
+
       const updatedData = await updateKelas({
         ...infoState,
         gambarUrls: finalGambarUrls,
         periodeId: cleanPeriodeId,
-        formSchema: formSchema
+        formSchema: normalizedFormSchema
       })
 
-      // Sync local state immediately so draft blob URLs are replaced with real server image paths
+      // Sync local state immediately with normalized saved data
+      let updatedSchemaList: FormFieldSchema[] = []
+      if (updatedData?.formSchema) {
+        if (Array.isArray(updatedData.formSchema)) {
+          updatedSchemaList = updatedData.formSchema
+        } else {
+          try {
+            updatedSchemaList = JSON.parse(updatedData.formSchema as unknown as string)
+          } catch {
+            updatedSchemaList = normalizedFormSchema
+          }
+        }
+      } else {
+        updatedSchemaList = normalizedFormSchema
+      }
+
+      const finalSchema = updatedSchemaList.map((f) => ({
+        ...f,
+        type: f.type === ("select" as any) ? "dropdown" : f.type,
+      }))
+
+      setFormSchema(finalSchema)
       setInfoState((prev) => ({
         ...prev,
         ...updatedData,
         gambarUrls: finalGambarUrls,
         periodeId: cleanPeriodeId || "global"
       }))
+
+      // Force SWR re-validation
+      await mutate()
 
       // Reset pending state buffers
       setPendingFiles(new Map())

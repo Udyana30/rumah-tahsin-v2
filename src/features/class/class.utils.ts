@@ -16,20 +16,29 @@ export function checkHasUnsavedChanges(
 ): boolean {
   if (!kelas) return false
 
+  // Normalize formSchema (replace legacy 'select' with 'dropdown')
+  const normalizeSchema = (schema: any[]): FormFieldSchema[] => {
+    if (!Array.isArray(schema)) return []
+    return schema.map((item) => ({
+      ...item,
+      type: item.type === "select" ? "dropdown" : item.type
+    }))
+  }
+
   // Check formSchema changes
-  let formSchemaChanged = false
-  const currentStr = JSON.stringify(formSchema)
-  let dbStr = ""
+  const normalizedCurrent = normalizeSchema(formSchema)
+  let dbSchema: any[] = []
   if (Array.isArray(kelas.formSchema)) {
-    dbStr = JSON.stringify(kelas.formSchema)
+    dbSchema = kelas.formSchema
   } else {
     try {
-      dbStr = JSON.stringify(JSON.parse(kelas.formSchema || "[]"))
+      dbSchema = JSON.parse(kelas.formSchema || "[]")
     } catch {
-      dbStr = "[]"
+      dbSchema = []
     }
   }
-  formSchemaChanged = currentStr !== dbStr
+  const normalizedDb = normalizeSchema(dbSchema)
+  const formSchemaChanged = JSON.stringify(normalizedCurrent) !== JSON.stringify(normalizedDb)
 
   // Check infoState changes
   let infoChanged = false

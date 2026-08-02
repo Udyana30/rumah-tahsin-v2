@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { RegistrationService } from "@/features/registration/services/registration.service"
 
+export const dynamic = "force-dynamic"
+export const revalidate = 0
+
 // GET: Ambil detail kelas untuk formulir pendaftaran publik
 export async function GET(
   req: NextRequest,
