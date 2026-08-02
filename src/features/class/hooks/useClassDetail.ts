@@ -1,0 +1,57 @@
+import useSWR from "swr"
+import axios from "axios"
+import { Kelas, Periode } from "../types"
+
+const classFetcher = (url: string) => axios.get<Kelas>(url).then((res) => res.data)
+const periodFetcher = (url: string) => axios.get<{ periode: Periode[] }>(url).then((res) => res.data.periode)
+
+export function useClassDetail(classId: string) {
+  const { data: kelas, error, isLoading, mutate } = useSWR<Kelas>(
+    classId ? `/api/classes/${classId}` : null,
+    classFetcher,
+    {
+      revalidateOnFocus: false,
+      shouldRetryOnError: false
+    }
+  )
+
+  const { data: periodes = [] } = useSWR<Periode[]>(
+    classId ? "/api/settings/periode" : null,
+    periodFetcher
+  )
+
+  const updateKelas = async (payload: Partial<Kelas>) => {
+    if (!classId) return
+    const res = await axios.put<Kelas>(`/api/classes/${classId}`, payload)
+    await mutate(res.data, { revalidate: false })
+    return res.data
+  }
+
+  const deleteKelas = async () => {
+    if (!classId) return
+    await axios.delete(`/api/classes/${classId}`)
+  }
+
+  const addKelompok = async (nama: string, jadwal: string[]) => {
+    if (!classId) return
+    const res = await axios.post(`/api/groups`, {
+      kelasId: classId,
+      nama,
+      jadwal,
+      kapasitas: 30
+    })
+    await mutate()
+    return res.data
+  }
+
+  return {
+    kelas: kelas || null,
+    periodes,
+    error,
+    isLoading,
+    updateKelas,
+    deleteKelas,
+    addKelompok,
+    mutate
+  }
+}

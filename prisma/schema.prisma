@@ -1,0 +1,377 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                 String   @id @default(uuid()) @db.Uuid
+  email              String   @unique
+  passwordHash       String   @map("password_hash")
+  name               String
+  role               Role
+  username           String?  @unique
+  mustChangePassword Boolean            @default(false) @map("must_change_password")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  pushSubscriptions  PushSubscription[]
+
+  @@map("users")
+}
+
+model PeriodePendaftaran {
+  id                  String             @id @default(uuid()) @db.Uuid
+  nama                String
+  tanggalMulai        DateTime?          @map("tanggal_mulai") @db.Date
+  tanggalSelesai      DateTime?          @map("tanggal_selesai") @db.Date
+  tanggalTemuPerdana  DateTime?          @map("tanggal_temu_perdana") @db.Date
+  tanggalKelasPerdana DateTime?          @map("tanggal_kelas_perdana") @db.Date
+  bulanMulaiSpp       DateTime?          @map("bulan_mulai_spp") @db.Date
+  aktif               Boolean            @default(false)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  kelas               Kelas[]
+  pendaftarDinamis    PendaftarDinamis[]
+  siswa               Siswa[]
+
+  @@map("periode_pendaftaran")
+}
+
+model Kelas {
+  id                String              @id @default(uuid()) @db.Uuid
+  nama              String
+  slug              String              @unique
+  deskripsi         String?
+  biaya             Int                 @default(150000)
+  biayaBerlakuMulai DateTime?           @map("biaya_berlaku_mulai") @db.Date
+  kapasitas         Int                 @default(30)
+  jadwal            Json                @default("[]")
+  bannerUrl         String?             @map("banner_url")
+  instruksi         String?
+  rekeningInfo      String?             @map("rekening_info")
+  formSchema        Json                @default("[]") @map("form_schema")
+  gambarUrls        Json                @default("[]") @map("gambar_urls")
+  aktif             Boolean             @default(true)
+  periodeId         String?             @map("periode_id") @db.Uuid
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  periode          PeriodePendaftaran? @relation(fields: [periodeId], references: [id])
+  kelompok         Kelompok[]
+  pendaftarDinamis PendaftarDinamis[]
+  siswaKelas       SiswaKelas[]
+  riwayatSiswaKelas RiwayatSiswaKelas[]
+
+  // Prerequisite relationships (Kelas Inherit / Tingkat Lanjut)
+  parentPrerequisites KelasPrerequisite[] @relation("ChildKelas")
+  childPrerequisites  KelasPrerequisite[] @relation("ParentKelas")
+
+  @@map("kelas")
+}
+
+model KelasPrerequisite {
+  parentKelasId String @map("parent_kelas_id") @db.Uuid
+  childKelasId  String @map("child_kelas_id") @db.Uuid
+
+  parentKelas Kelas @relation("ParentKelas", fields: [parentKelasId], references: [id], onDelete: Cascade)
+  childKelas  Kelas @relation("ChildKelas", fields: [childKelasId], references: [id], onDelete: Cascade)
+
+  @@id([parentKelasId, childKelasId])
+  @@map("kelas_prerequisites")
+}
+
+model Kelompok {
+  id            String          @id @default(uuid()) @db.Uuid
+  kelasId       String          @map("kelas_id") @db.Uuid
+  nama          String
+  deskripsi     String?
+  jadwal        Json            @default("[]")
+  kapasitas     Int             @default(30)
+  prefixNis     String?         @map("prefix_nis")
+  lastSeq       Int             @default(1) @map("last_seq")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  kelas         Kelas           @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  siswaKelompok SiswaKelompok[]
+  riwayatSiswaKelas RiwayatSiswaKelas[]
+
+  @@map("kelompok")
+}
+
+model Siswa {
+  nis              String              @id
+  nama             String
+  status           StatusSiswa         @default(Aktif)
+  tanggalDaftar    DateTime            @map("tanggal_daftar") @db.Date
+  bulanMulaiSpp    DateTime?           @map("bulan_mulai_spp") @db.Date
+  whatsapp         String
+  jenisKelamin     Gender              @map("jenis_kelamin")
+  ttl              String
+  alamat           String
+  namaAyah         String?             @map("nama_ayah")
+  hpAyah           String?             @map("hp_ayah")
+  namaIbu          String?             @map("nama_ibu")
+  hpIbu            String?             @map("hp_ibu")
+  formData         Json                @default("{}") @map("form_data")
+  periodeId        String?             @map("periode_id") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  auditLogs        AuditLog[]
+  pembayaran       Pembayaran[]
+  pendaftarDinamis PendaftarDinamis[]
+  periode          PeriodePendaftaran? @relation(fields: [periodeId], references: [id])
+  siswaKelas       SiswaKelas[]
+  siswaKelompok    SiswaKelompok[]
+  riwayatKelas     RiwayatSiswaKelas[]
+
+  @@map("siswa")
+}
+
+model SiswaKelas {
+  siswaNis   String   @map("siswa_nis")
+  kelasId    String   @map("kelas_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  kelas      Kelas    @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  siswa      Siswa    @relation(fields: [siswaNis], references: [nis], onDelete: Cascade)
+
+  @@id([siswaNis, kelasId])
+  @@map("siswa_kelas")
+}
+
+model SiswaKelompok {
+  siswaNis   String   @map("siswa_nis")
+  kelompokId String   @map("kelompok_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  kelompok   Kelompok @relation(fields: [kelompokId], references: [id], onDelete: Cascade)
+  siswa      Siswa    @relation(fields: [siswaNis], references: [nis], onDelete: Cascade)
+
+  @@id([siswaNis, kelompokId])
+  @@map("siswa_kelompok")
+}
+
+model PendaftarDinamis {
+  id            String              @id
+  kelasId       String              @map("kelas_id") @db.Uuid
+  biaya         Int
+  formData      Json                @default("{}") @map("form_data")
+  buktiPath     String?             @map("bukti_path")
+  status        StatusPendaftar     @default(Menunggu_Pembayaran)
+  deleteMode    DeleteMode          @default(otomatis) @map("delete_mode")
+  autoDeleteAt  DateTime?           @map("auto_delete_at") @db.Timestamptz(6)
+  periodeId     String?             @map("periode_id") @db.Uuid
+  akunGenerated Boolean             @default(false) @map("akun_generated")
+  siswaNis      String?             @map("siswa_nis")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  submittedAt   DateTime?           @map("submitted_at") @db.Timestamptz(6)
+  approvedAt    DateTime?           @map("approved_at") @db.Timestamptz(6)
+  rejectedAt    DateTime?           @map("rejected_at") @db.Timestamptz(6)
+  revisiAt      DateTime?           @map("revisi_at") @db.Timestamptz(6)
+  akunAt        DateTime?           @map("akun_at") @db.Timestamptz(6)
+  approvedBy    String?             @map("approved_by")
+  rejectedBy    String?             @map("rejected_by")
+  alasanTolak   String?             @map("alasan_tolak")
+  revisiCatatan String?             @map("revisi_catatan")
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  kelas         Kelas               @relation(fields: [kelasId], references: [id])
+  periode       PeriodePendaftaran? @relation(fields: [periodeId], references: [id])
+  siswa         Siswa?              @relation(fields: [siswaNis], references: [nis])
+
+  @@map("pendaftar_dinamis")
+}
+
+model Pembayaran {
+  id               String             @id
+  nis              String
+  total            Int
+  keterangan       String?
+  tanggal          DateTime           @db.Timestamptz(6)
+  buktiPath        String?            @map("bukti_path")
+  pengirim         String?
+  catatan          String?
+  status           StatusPembayaran   @default(Menunggu)
+  validatedBy      String?            @map("validated_by")
+  validatedAt      DateTime?          @map("validated_at") @db.Timestamptz(6)
+  rejectedBy       String?            @map("rejected_by")
+  rejectedAt       DateTime?          @map("rejected_at") @db.Timestamptz(6)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  auditLogs        AuditLog[]
+  detailPembayaran DetailPembayaran[]
+  siswa            Siswa              @relation(fields: [nis], references: [nis])
+
+  @@map("pembayaran")
+}
+
+model DetailPembayaran {
+  id           String     @id @default(uuid()) @db.Uuid
+  pembayaranId String     @map("pembayaran_id")
+  item         String
+  bulan        String
+  tahun        Int
+  nominal      Int
+  kelasId      String?    @map("kelas_id") @db.Uuid
+  pembayaran   Pembayaran @relation(fields: [pembayaranId], references: [id], onDelete: Cascade)
+
+  @@unique([pembayaranId, bulan, tahun])
+  @@map("detail_pembayaran")
+}
+
+model AuditLog {
+  id               String      @id @default(uuid()) @db.Uuid
+  action           String
+  pembayaranId     String?     @map("pembayaran_id")
+  nis              String?
+  performedByName  String      @map("performed_by_name")
+  performedByEmail String      @map("performed_by_email")
+  catatan          String?
+  corrected        Boolean     @default(false)
+  correctedBy      String?     @map("corrected_by")
+  correctionReason String?     @map("correction_reason")
+  correctedAt      DateTime?   @map("corrected_at") @db.Timestamptz(6)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  siswa            Siswa?      @relation(fields: [nis], references: [nis])
+  pembayaran       Pembayaran? @relation(fields: [pembayaranId], references: [id])
+
+  @@map("audit_logs")
+}
+
+model MediaFile {
+  id               String   @id @default(uuid()) @db.Uuid
+  storagePath      String   @unique @map("storage_path")
+  originalFilename String   @map("original_filename")
+  contentType      String   @map("content_type")
+  size             Int
+  uploaderEmail    String?  @map("uploader_email")
+  isDeleted        Boolean  @default(false) @map("is_deleted")
+  viaPortal        Boolean  @default(false) @map("via_portal")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("media_files")
+}
+
+model SettingsRekening {
+  id         String   @id @default(uuid()) @db.Uuid
+  type       String?  @default("bank")
+  bank       String
+  noRekening String   @map("no_rekening")
+  atasNama   String   @map("atas_nama")
+  imageUrl   String?  @map("image_url")
+  color      String?  @default("default")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("settings_rekening")
+}
+
+model SettingsWhatsApp {
+  id                     String   @id @default("whatsapp_config")
+  adminPhone             String   @map("admin_phone")
+  templateSiswaKontak    String   @map("template_siswa_kontak")
+  templateRejection      String   @map("template_rejection")
+  templateInvoice        String   @map("template_invoice")
+  templateConfirm        String   @map("template_confirm")
+  templateReminderSimple String   @map("template_reminder_simple")
+  templateReminderTable  String   @map("template_reminder_table")
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("settings_whatsapp")
+}
+
+model PendaftaranLegacy {
+  id         String    @id
+  nama       String
+  umur       Int?
+  kelas      String
+  whatsapp   String
+  namaOrtu   String?   @map("nama_ortu")
+  alamat     String?
+  catatan    String?
+  status     String
+  tanggal    String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz(6)
+  rejectedAt DateTime? @map("rejected_at") @db.Timestamptz(6)
+
+  @@map("pendaftaran_legacy")
+}
+
+enum Role {
+  admin
+  bendahara
+}
+
+enum StatusSiswa {
+  Aktif
+  Cuti
+  Keluar
+  Lulus
+}
+
+enum StatusPembayaran {
+  Menunggu
+  Tervalidasi
+  Ditolak
+}
+
+enum StatusPendaftar {
+  Menunggu_Pembayaran @map("Menunggu Pembayaran")
+  Menunggu_Verifikasi @map("Menunggu Verifikasi")
+  Disetujui
+  Ditolak
+  Revisi_Diperlukan   @map("Revisi Diperlukan")
+  Siswa_Aktif         @map("Siswa Aktif")
+}
+
+enum DeleteMode {
+  otomatis
+  manual
+}
+
+enum Gender {
+  Laki_laki @map("Laki-laki")
+  Perempuan
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  userRole  Role     @map("user_role")
+  endpoint  String   @unique
+  keys      Json
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_subscriptions")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_settings")
+}
+
+model RiwayatSiswaKelas {
+  id             String    @id @default(uuid()) @db.Uuid
+  siswaNis       String    @map("siswa_nis")
+  kelasId        String    @map("kelas_id") @db.Uuid
+  kelompokId     String?   @map("kelompok_id") @db.Uuid
+  tanggalMulai   DateTime  @map("tanggal_mulai") @db.Date
+  tanggalSelesai DateTime? @map("tanggal_selesai") @db.Date
+  statusLulus    Boolean   @default(false) @map("status_lulus")
+  catatan        String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  siswa    Siswa     @relation(fields: [siswaNis], references: [nis], onDelete: Cascade)
+  kelas    Kelas     @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  kelompok Kelompok? @relation(fields: [kelompokId], references: [id], onDelete: SetNull)
+
+  @@map("riwayat_siswa_kelas")
+}
+

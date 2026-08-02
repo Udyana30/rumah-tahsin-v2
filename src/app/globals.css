@@ -1,26 +1,554 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Always reserve scrollbar track width so Radix UI modal never causes layout shift */
+html {
+  overflow-y: scroll;
+}
+
+/* Prevent Radix UI body scroll-lock from injecting padding-right / margin-right */
+body,
+body[data-scroll-locked],
+html[data-scroll-locked] {
+  padding-right: 0 !important;
+  margin-right: 0 !important;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --font-plus-jakarta: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Neumorphic / Skeuomorphic Theme Variables - LIGHT MODE */
+  --bg-color: #eef2f7;
+  --fg-color: #1e293b;
+  
+  --card-bg: #eef2f7;
+  --card-fg: #1e293b;
+
+  --popover-bg: #eef2f7;
+  --popover-fg: #1e293b;
+
+  /* Primary: Reddish Pink HSL 336 */
+  --primary: #d81b60; 
+  --primary-foreground: #ffffff;
+  --primary-hover: #c2185b;
+
+  /* Secondary: Elegant Periwinkle-Indigo Slate to perfectly match primary pink-red */
+  --secondary: #4f46e5; 
+  --secondary-foreground: #ffffff;
+  --secondary-hover: #4338ca;
+  --secondary-bg: #f0f3ff; /* Soft periwinkle bg */
+
+  --muted: #e2e8f0;
+  --muted-foreground: #64748b;
+
+  --accent: #e0e7ff; /* Periwinkle accent */
+  --accent-foreground: #3730a3;
+
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+
+  --border: #cfd4df;
+  --input-bg: #e6eaef;
+  --input-fg: #1e293b;
+  --ring: #d81b60;
+
+  --radius: 0.75rem;
+
+  /* Skeuomorphic Shadow tokens for Light Mode */
+  --shadow-outset-val: 3px 3px 7px #d1d6e0, -3px -3px 7px #ffffff;
+  --shadow-inset-val: inset 3px 3px 6px #cfd4df, inset -3px -3px 6px #ffffff;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.dark {
+  /* Neumorphic / Skeuomorphic Theme Variables - DARK MODE */
+  --bg-color: #0d111a; /* Deep dark slate background */
+  --fg-color: #f8fafc;
+
+  --card-bg: #161c28; /* Distinct card background */
+  --card-fg: #f8fafc;
+
+  --popover-bg: #19202e;
+  --popover-fg: #f8fafc;
+
+  /* Primary: Bright Pink */
+  --primary: #f472b6; 
+  --primary-foreground: #ffffff; /* Forced to white for better contrast */
+  --primary-hover: #ec4899;
+
+  /* Secondary: Indigo/Periwinkle for dark mode */
+  --secondary: #818cf8; 
+  --secondary-foreground: #ffffff;
+  --secondary-hover: #6366f1;
+  --secondary-bg: #1e1b4b;
+
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+
+  --accent: #1e1b4b;
+  --accent-foreground: #c7d2fe;
+
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+
+  --border: #2a3447;
+  --input-bg: #0a0d13;
+  --input-fg: #f8fafc;
+  --ring: #f472b6;
+
+  /* Skeuomorphic Shadow tokens for Dark Mode */
+  --shadow-outset-val: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --shadow-inset-val: inset 3px 3px 6px #080a0f, inset -3px -3px 6px #1a202c;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --font-sans: var(--font-plus-jakarta);
+  
+  --color-background: var(--bg-color);
+  --color-foreground: var(--fg-color);
+  
+  --color-card: var(--card-bg);
+  --color-card-foreground: var(--card-fg);
+
+  --color-popover: var(--popover-bg);
+  --color-popover-foreground: var(--popover-fg);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-bg: var(--secondary-bg);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input-bg);
+  --color-input-foreground: var(--input-fg);
+  --color-ring: var(--ring);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --shadow-outset: var(--shadow-outset-val);
+  --shadow-inset: var(--shadow-inset-val);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg-color);
+  color: var(--fg-color);
+  font-family: var(--font-plus-jakarta);
+  transition: background-color 0.3s ease, color 0.3s ease;
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+/* Selection Styles */
+::selection {
+  background: #fce7f3;
+  color: #9d174d;
+}
+
+/* Glassmorphism Aksen Helper */
+.glassmorphism {
+  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* 3D Skeuomorphic Buttons Custom Classes */
+
+/* 1. Primary Button (Reddish Pink) */
+.btn-3d-primary {
+  background: linear-gradient(180deg, #f65893 0%, #d81b60 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.15);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-outset-val);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-3d-primary:hover {
+  background: linear-gradient(180deg, #f96d9f 0%, #e0266c 100%);
+  box-shadow: var(--shadow-outset-val);
+}
+
+.btn-3d-primary:active {
+  background: linear-gradient(180deg, #b9124e 0%, #9e0c3f 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.25);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.15);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+.dark .btn-3d-primary {
+  background: linear-gradient(180deg, #f472b6 0%, #d81b60 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.55);
+  color: #ffffff; /* White text for dark mode */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  font-weight: 600;
+}
+
+.dark .btn-3d-primary:hover {
+  background: linear-gradient(180deg, #f68ac0 0%, #e02c73 100%);
+  box-shadow: var(--shadow-outset-val);
+}
+
+.dark .btn-3d-primary:active {
+  background: linear-gradient(180deg, #c2185b 0%, #a00f48 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.45);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.25);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.15);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+/* 2. Secondary Button (Slate Periwinkle/Grey) */
+.btn-3d-secondary {
+  background: linear-gradient(180deg, #ffffff 0%, #e6eaef 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-outset-val);
+  color: #312e81; /* Indigo text accent */
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-3d-secondary:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #edf1f6 100%);
+}
+
+.btn-3d-secondary:active {
+  background: linear-gradient(180deg, #d8dee6 0%, #c4cbd4 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.12);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.06);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+.dark .btn-3d-secondary {
+  background: linear-gradient(180deg, #242c3d 0%, #151b27 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.06);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.45);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.55);
+  color: #c7d2fe; /* Periwinkle text */
+}
+
+.dark .btn-3d-secondary:hover {
+  background: linear-gradient(180deg, #2a3447 0%, #192130 100%);
+}
+
+.dark .btn-3d-secondary:active {
+  background: linear-gradient(180deg, #121721 0%, #0c1018 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.55);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+/* 3. Success Button (Green 3D) */
+.btn-3d-success {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.15);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-outset-val);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-3d-success:hover {
+  background: linear-gradient(180deg, #52e5b1 0%, #05a877 100%);
+  box-shadow: var(--shadow-outset-val);
+}
+
+.btn-3d-success:active {
+  background: linear-gradient(180deg, #047857 0%, #065f46 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.25);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.15);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+.dark .btn-3d-success {
+  background: linear-gradient(180deg, #34d399 0%, #047857 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.55);
+  color: #ffffff; /* White text for dark mode */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  font-weight: 600;
+}
+
+.dark .btn-3d-success:hover {
+  background: linear-gradient(180deg, #4ef0b9 0%, #059669 100%);
+  box-shadow: var(--shadow-outset-val);
+}
+
+.dark .btn-3d-success:active {
+  background: linear-gradient(180deg, #065f46 0%, #044e39 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.45);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.25);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.15);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+/* 4. Destructive Button (Red 3D) */
+.btn-3d-destructive {
+  background: linear-gradient(180deg, #f87171 0%, #ef4444 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.15);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-outset-val);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-3d-destructive:hover {
+  background: linear-gradient(180deg, #fca5a5 0%, #f87171 100%);
+}
+
+.btn-3d-destructive:active {
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.25);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.15);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+.dark .btn-3d-destructive {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.08);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.45);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.dark .btn-3d-destructive:hover {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+}
+
+.dark .btn-3d-destructive:active {
+  background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.55);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+/* Custom calendar neumorphic styling details */
+.rdp-day_selected {
+  background-color: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+  box-shadow: var(--shadow-inset-val) !important;
+  font-weight: bold;
+}
+.rdp-day_today {
+  border: 1.5px solid var(--primary);
+  font-weight: bold;
+}
+
+/* Shimmer animation for image skeleton loading */
+@keyframes shimmer {
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+/* 5. Destructive Button (Glossy Low Opacity) */
+.btn-3d-destructive-low {
+  position: relative;
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.12) 0%, rgba(220, 38, 38, 0.05) 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+  color: rgba(239, 68, 68, 0.85);
+  text-shadow: none;
+  overflow: hidden;
+  z-index: 1;
+  transition: color 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
+}
+
+.btn-3d-destructive-low::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  opacity: 0;
+  z-index: -1;
+  transition: opacity 0.5s ease;
+}
+
+.btn-3d-destructive-low:hover::before {
+  opacity: 1;
+}
+
+.btn-3d-destructive-low:hover {
+  border-top-color: rgba(255, 255, 255, 0.45);
+  border-left-color: rgba(255, 255, 255, 0.25);
+  border-right-color: rgba(0, 0, 0, 0.15);
+  border-bottom-color: rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.btn-3d-destructive-low:active {
+  background: linear-gradient(180deg, #b91c1c 0%, #991b1b 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.25);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+.dark .btn-3d-destructive-low {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.18) 0%, rgba(185, 28, 28, 0.06) 100%);
+  border-top-color: rgba(255, 255, 255, 0.08);
+  border-left-color: rgba(255, 255, 255, 0.05);
+  border-right-color: rgba(0, 0, 0, 0.25);
+  border-bottom-color: rgba(0, 0, 0, 0.35);
+  color: rgba(248, 113, 113, 0.85);
+}
+
+.dark .btn-3d-destructive-low::before {
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+}
+
+.dark .btn-3d-destructive-low:hover {
+  border-top-color: rgba(255, 255, 255, 0.25);
+  border-left-color: rgba(255, 255, 255, 0.08);
+  border-right-color: rgba(0, 0, 0, 0.45);
+  border-bottom-color: rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.dark .btn-3d-destructive-low:active {
+  background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.55);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow-inset-val);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+/* Hide browser native password reveal buttons to avoid double icon stacking */
+input::-ms-reveal,
+input::-ms-clear,
+input::-webkit-contacts-auto-fill-button,
+input::-webkit-credentials-auto-fill-button {
+  display: none !important;
+}
+
+/* Ambient light sweep — smooth wide-spread sheen across card surface */
+@keyframes cardLightSweep {
+  0% {
+    transform: translate3d(-140%, -140%, 0) rotate(28deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(140%, 140%, 0) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+.animate-card-light-sweep {
+  animation: cardLightSweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+/* Precise Left-Middle Alignment for Sonner Toasts */
+[data-sonner-toaster] [data-sonner-toast] {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  align-self: center !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-content] {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  text-align: left !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
 }

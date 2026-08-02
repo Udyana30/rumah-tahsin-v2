@@ -1,0 +1,411 @@
+"use client"
+
+import { useState, useEffect, useTransition } from "react"
+import { toast } from "sonner"
+import {
+  PublicClassOption,
+  PublicGroupOption,
+  PublicStudentSearchResult,
+  StudentPaymentStatusResponse,
+  PublicBankAccount,
+  SubmitSppPaymentResponse
+} from "../types/spp.types"
+
+const BULAN_LBL = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+const BULAN_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+export function usePublicSpp() {
+  const currentYear = new Date().getFullYear()
+
+  // Class & Group Dropdown state
+  const [kelasList, setKelasList] = useState<PublicClassOption[]>([])
+  const [selectedKelasId, setSelectedKelasId] = useState<string>("")
+  const [kelompokList, setKelompokList] = useState<PublicGroupOption[]>([])
+  const [selectedKelompokId, setSelectedKelompokId] = useState<string>("")
+
+  // Student Search State
+  const [searchQuery, setSearchQuery] = useState<string>("")
+  const [searchResults, setSearchResults] = useState<PublicStudentSearchResult[]>([])
+  const [isSearching, setIsSearching] = useState<boolean>(false)
+
+  // Selected Student & Payment Status State
+  const [selectedStudent, setSelectedStudent] = useState<PublicStudentSearchResult | null>(null)
+  const [paymentStatus, setPaymentStatus] = useState<StudentPaymentStatusResponse | null>(null)
+  const [rekeningList, setRekeningList] = useState<PublicBankAccount[]>([])
+  const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false)
+  const [adminPhone, setAdminPhone] = useState<string>("6285857831087")
+
+  // Payment Form State
+  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear))
+  const [paymentYear, setPaymentYear] = useState<string>(String(currentYear))
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([])
+  const [buktiFile, setBuktiFile] = useState<File | null>(null)
+  const [buktiPath, setBuktiPath] = useState<string>("")
+  const [pengirim, setPengirim] = useState<string>("")
+  const [catatan, setCatatan] = useState<string>("")
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+  const [isUploading, setIsUploading] = useState<boolean>(false)
+
+  // Success & WhatsApp State
+  const [successData, setSuccessData] = useState<SubmitSppPaymentResponse | null>(null)
+  const [waConfirmed, setWaConfirmed] = useState<boolean>(false)
+
+  // Initial Load: Fetch active classes, bank accounts, WA config
+  useEffect(() => {
+    async function initData() {
+      try {
+        const [resClasses, resRek, resWa] = await Promise.all([
+          fetch("/api/public/kelas?for=spp").then((r) => r.json()),
+          fetch("/api/public/rekening").then((r) => r.json()),
+          fetch("/api/public/whatsapp-config").then((r) => r.json())
+        ])
+
+        if (Array.isArray(resClasses)) {
+          setKelasList(resClasses)
+        }
+        if (resRek && Array.isArray(resRek.rekening)) {
+          setRekeningList(resRek.rekening)
+        }
+        if (resWa && resWa.adminPhone) {
+          setAdminPhone(resWa.adminPhone)
+        }
+      } catch (err) {
+        toast.error("Gagal memuat data awal pembayaran publik")
+      }
+    }
+    initData()
+  }, [])
+
+  // Update study groups when class changes
+  const handleSelectKelas = (kelasId: string) => {
+    setSelectedKelasId(kelasId)
+    setSelectedKelompokId("")
+    setSelectedStudent(null)
+    setPaymentStatus(null)
+    setSearchResults([])
+
+    if (kelasId) {
+      const foundClass = kelasList.find((c) => c.id === kelasId)
+      setKelompokList(foundClass?.kelompok || [])
+    } else {
+      setKelompokList([])
+    }
+  }
+
+  // Update group selection
+  const handleSelectKelompok = (kelompokId: string) => {
+    setSelectedKelompokId(kelompokId)
+    setSelectedStudent(null)
+    setPaymentStatus(null)
+  }
+
+  // Execute student search when class, group, or query changes
+  useEffect(() => {
+    if (!selectedKelasId || !selectedKelompokId) {
+      setSearchResults([])
+      return
+    }
+
+    let isMounted = true
+    setIsSearching(true)
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/public/cari-siswa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kelas_id: selectedKelasId,
+            kelompok_id: selectedKelompokId,
+            nama: searchQuery
+          })
+        })
+        const data = await res.json()
+        if (isMounted && Array.isArray(data)) {
+          setSearchResults(data)
+        }
+      } catch (err) {
+        if (isMounted) toast.error("Gagal memuat data pencarian siswa")
+      } finally {
+        if (isMounted) setIsSearching(false)
+      }
+    }, 250)
+
+    return () => {
+      isMounted = false
+      clearTimeout(timer)
+    }
+  }, [selectedKelasId, selectedKelompokId, searchQuery])
+
+  // Select student & load payment details
+  const handleSelectStudent = async (student: PublicStudentSearchResult) => {
+    setSelectedStudent(student)
+    setIsLoadingDetails(true)
+    setSelectedMonths([])
+    setBuktiFile(null)
+    setBuktiPath("")
+    setCatatan("")
+    setSuccessData(null)
+    setWaConfirmed(false)
+    setPengirim(student.nama)
+
+    try {
+      const res = await fetch(`/api/public/status-pembayaran/${student.nis}`)
+      if (!res.ok) throw new Error("Gagal mengambil rincian status SPP")
+      const data: StudentPaymentStatusResponse = await res.json()
+      setPaymentStatus(data)
+    } catch (err: any) {
+      toast.error(err.message || "Gagal memuat rincian pembayaran siswa")
+      setSelectedStudent(null)
+    } finally {
+      setIsLoadingDetails(false)
+    }
+  }
+
+  // Store proof file locally (no remote Cloudinary upload yet until form submission)
+  const handleUploadBukti = (file: File) => {
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ukuran berkas terlalu besar (Maksimal 5MB)")
+      return
+    }
+
+    setBuktiFile(file)
+    setBuktiPath("") // Reset previous upload path if any
+    toast.success("Bukti transfer berhasil dipilih")
+  }
+
+  // Calculate unpaid month list for selected payment year
+  const getUnpaidMonthsForYear = () => {
+    if (!selectedStudent || !paymentStatus) return []
+
+    const regDateStr = selectedStudent.tanggalDaftar
+    if (!regDateStr) return []
+
+    const regDate = new Date(regDateStr)
+    if (isNaN(regDate.getTime())) return []
+
+    const regYear = regDate.getFullYear()
+    const regMonth = regDate.getMonth()
+    const targetYr = parseInt(paymentYear, 10)
+
+    // Validated or waiting months map
+    const paidMap: Record<number, number> = {} // monthIndex -> status (1: Lunas, 2: Menunggu)
+    paymentStatus.payments.forEach((p) => {
+      p.bulan.forEach((bStr) => {
+        const parts = bStr.trim().split(" ")
+        const monthName = parts[0]
+        const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
+        if (yr === targetYr) {
+          const idx = BULAN_SHORT.findIndex((m) => m.toLowerCase() === monthName.slice(0, 3).toLowerCase())
+          if (idx !== -1) {
+            paidMap[idx] = p.status === "Tervalidasi" ? 1 : 2
+          }
+        }
+      })
+    })
+
+    const unpaid: { index: number; shortName: string; fullName: string }[] = []
+
+    BULAN_SHORT.forEach((shortName, idx) => {
+      // Check if month is prior to registration date
+      if (targetYr < regYear || (targetYr === regYear && idx < regMonth)) {
+        return // Skip months before registration
+      }
+      // Check if already paid or waiting
+      if (paidMap[idx] === 1 || paidMap[idx] === 2) {
+        return // Skip paid or waiting months
+      }
+
+      unpaid.push({
+        index: idx,
+        shortName,
+        fullName: BULAN_LBL[idx]
+      })
+    })
+
+    return unpaid
+  }
+
+  const unpaidMonthsList = getUnpaidMonthsForYear()
+
+  // Toggle month selection (Sequential constraint)
+  const toggleMonthSelection = (shortName: string) => {
+    const monthIdx = BULAN_SHORT.indexOf(shortName)
+    const isAlreadySelected = selectedMonths.includes(shortName)
+
+    if (isAlreadySelected) {
+      const idxInSelected = selectedMonths.indexOf(shortName)
+      setSelectedMonths(selectedMonths.slice(0, idxInSelected))
+    } else {
+      const selectedIndices = selectedMonths.map((m) => BULAN_SHORT.indexOf(m))
+      let nextExpectedIndex = -1
+
+      if (selectedIndices.length === 0) {
+        if (unpaidMonthsList.length > 0) {
+          nextExpectedIndex = unpaidMonthsList[0].index
+        }
+      } else {
+        const maxSelected = Math.max(...selectedIndices)
+        const nextUnpaid = unpaidMonthsList.find((m) => m.index > maxSelected)
+        if (nextUnpaid) {
+          nextExpectedIndex = nextUnpaid.index
+        }
+      }
+
+      if (monthIdx === nextExpectedIndex) {
+        setSelectedMonths([...selectedMonths, shortName])
+      } else {
+        toast.error("Pembayaran harus berurutan. Silakan pilih bulan paling awal yang belum lunas terlebih dahulu.")
+      }
+    }
+  }
+
+  // Submit Payment (Uploads local file to Cloudinary/server ONLY when submitting)
+  const handleSubmitPayment = async () => {
+    if (!selectedStudent) return
+    if (selectedMonths.length === 0) {
+      toast.error("Silakan pilih minimal 1 bulan SPP")
+      return
+    }
+    if (!buktiFile && !buktiPath) {
+      toast.error("Bukti transfer wajib diunggah")
+      return
+    }
+    if (!pengirim.trim()) {
+      toast.error("Nama pengirim / pemilik rekening wajib diisi")
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      let finalBuktiPath = buktiPath
+
+      // Upload local file to Cloudinary/server now upon form submission
+      if (buktiFile) {
+        setIsUploading(true)
+        const formData = new FormData()
+        formData.append("file", buktiFile)
+        formData.append("kelas", selectedStudent.kelas || "")
+        formData.append("kelompok", selectedStudent.kelompok || "")
+        formData.append("nama", selectedStudent.nama || "")
+        formData.append("nis", selectedStudent.nis || "")
+
+        const uploadRes = await fetch("/api/portal/upload", {
+          method: "POST",
+          body: formData
+        })
+        const uploadData = await uploadRes.json()
+        if (!uploadRes.ok) throw new Error(uploadData.detail || "Gagal mengunggah bukti transfer ke server")
+        
+        finalBuktiPath = uploadData.path
+        setBuktiPath(finalBuktiPath)
+        setIsUploading(false)
+      }
+
+      const formattedMonthStrings = selectedMonths.map((m) => `${m} ${paymentYear}`)
+      const total = selectedMonths.length * selectedStudent.biaya
+
+      const res = await fetch("/api/portal/pembayaran", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nis: selectedStudent.nis,
+          bulan: formattedMonthStrings,
+          total,
+          buktiPath: finalBuktiPath,
+          pengirim: pengirim.trim(),
+          catatan: catatan.trim()
+        })
+      })
+
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || "Gagal mengirimkan pembayaran")
+
+      setSuccessData(data)
+      setWaConfirmed(false)
+      toast.success("Pembayaran SPP berhasil dikirim untuk verifikasi")
+
+      // Reset form fields
+      setSelectedMonths([])
+      setBuktiFile(null)
+      setBuktiPath("")
+      setCatatan("")
+    } catch (err: any) {
+      toast.error(err.message || "Gagal memproses pengajuan pembayaran")
+    } finally {
+      setIsUploading(false)
+      setIsSubmitting(false)
+    }
+  }
+
+  // Build WhatsApp Confirmation link
+  const handleWaConfirm = () => {
+    if (!selectedStudent || !successData) return
+
+    const formatRupiahStr = (n: number) =>
+      new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n)
+
+    const message = `Assalamualaikum Admin, saya ingin konfirmasi pembayaran SPP:\n\n*Nama Siswa:* ${selectedStudent.nama}\n*NIS:* ${selectedStudent.nis}\n*Kelas:* ${selectedStudent.kelas}\n*Kelompok:* ${selectedStudent.kelompok}\n*Bulan Pembayaran:* ${successData.bulan.join(", ")}\n*Total Nominal:* ${formatRupiahStr(successData.total)}\n*ID Transaksi:* ${successData.id}\n\nMohon untuk segera diverifikasi. Terima kasih.`
+    
+    const cleanPhone = adminPhone.replace(/[^0-9]/g, "")
+    const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+
+    window.open(waUrl, "_blank")
+    setWaConfirmed(true)
+  }
+
+  // Reset page state to pay again
+  const handlePayAgain = () => {
+    setSuccessData(null)
+    setWaConfirmed(false)
+    if (selectedStudent) {
+      handleSelectStudent(selectedStudent)
+    }
+  }
+
+  return {
+    // State
+    kelasList,
+    selectedKelasId,
+    kelompokList,
+    selectedKelompokId,
+    searchQuery,
+    setSearchQuery,
+    searchResults,
+    isSearching,
+    selectedStudent,
+    paymentStatus,
+    rekeningList,
+    isLoadingDetails,
+    selectedYear,
+    setSelectedYear,
+    paymentYear,
+    setPaymentYear,
+    selectedMonths,
+    buktiFile,
+    setBuktiFile,
+    buktiPath,
+    setBuktiPath,
+    pengirim,
+    setPengirim,
+    catatan,
+    setCatatan,
+    isSubmitting,
+    isUploading,
+    successData,
+    waConfirmed,
+    unpaidMonthsList,
+
+    // Handlers
+    handleSelectKelas,
+    handleSelectKelompok,
+    handleSelectStudent,
+    handleUploadBukti,
+    toggleMonthSelection,
+    handleSubmitPayment,
+    handleWaConfirm,
+    handlePayAgain,
+    setSelectedStudent
+  }
+}

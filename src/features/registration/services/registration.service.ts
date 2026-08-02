@@ -1,0 +1,610 @@
+import { prisma } from "@/lib/prisma"
+import { StatusPendaftar, StatusSiswa, Gender, DeleteMode } from "@prisma/client"
+import crypto from "crypto"
+import { formatDateIndo } from "@/utils/date-utils"
+import { NotificationService } from "@/services/notification.service"
+
+export class RegistrationService {
+  static async listPendaftar(filters: {
+    status?: string
+    kelasId?: string
+    periodeId?: string
+  }) {
+    const whereClause: any = {}
+
+    if (filters.status && filters.status !== "semua") {
+      let statusEnum: StatusPendaftar | undefined
+      if (filters.status === "Menunggu Pembayaran") statusEnum = StatusPendaftar.Menunggu_Pembayaran
+      else if (filters.status === "Menunggu Verifikasi") statusEnum = StatusPendaftar.Menunggu_Verifikasi
+      else if (filters.status === "Disetujui") statusEnum = StatusPendaftar.Disetujui
+      else if (filters.status === "Ditolak") statusEnum = StatusPendaftar.Ditolak
+      else if (filters.status === "Revisi Diperlukan") statusEnum = StatusPendaftar.Revisi_Diperlukan
+      else if (filters.status === "Siswa Aktif") statusEnum = StatusPendaftar.Siswa_Aktif
+
+      if (statusEnum) {
+        whereClause.status = statusEnum
+      }
+    }
+
+    if (filters.kelasId && filters.kelasId !== "semua") {
+      whereClause.kelasId = filters.kelasId
+    }
+
+    if (filters.periodeId && filters.periodeId !== "semua") {
+      whereClause.periodeId = filters.periodeId
+    }
+
+    const list = await prisma.pendaftarDinamis.findMany({
+      where: whereClause,
+      include: {
+        kelas: {
+          select: {
+            id: true,
+            nama: true,
+            slug: true,
+            formSchema: true
+          }
+        },
+        periode: {
+          select: {
+            nama: true,
+            aktif: true
+          }
+        }
+      },
+      orderBy: { createdAt: "desc" }
+    })
+
+    // Map to camelCase / flat format expected by frontend
+    return list.map((item) => ({
+      id: item.id,
+      kelas_id: item.kelasId,
+      kelas_nama: item.kelas?.nama || "—",
+      kelas_slug: item.kelas?.slug || "",
+      biaya: item.biaya,
+      formData: item.formData,
+      buktiPath: item.buktiPath,
+      status: item.status,
+      delete_mode: item.deleteMode,
+      auto_delete_at: item.autoDeleteAt,
+      periode_id: item.periodeId,
+      periode_nama: item.periode?.nama || null,
+      akun_generated: item.akunGenerated,
+      siswa_nis: item.siswaNis,
+      created_at: item.createdAt,
+      submitted_at: item.submittedAt,
+      approved_at: item.approvedAt,
+      approved_by: item.approvedBy,
+      rejected_at: item.rejectedAt,
+      rejected_by: item.rejectedBy,
+      alasan_tolak: item.alasanTolak,
+      revisi_catatan: item.revisiCatatan,
+      revisi_at: item.revisiAt,
+      akun_at: item.akunAt,
+      kelas: item.kelas
+    }))
+  }
+
+  static async getPendaftarDetail(id: string) {
+    const item = await prisma.pendaftarDinamis.findUnique({
+      where: { id },
+      include: {
+        kelas: true,
+        periode: true
+      }
+    })
+
+    if (!item) return null
+
+    return {
+      id: item.id,
+      kelas_id: item.kelasId,
+      kelas_nama: item.kelas?.nama || "—",
+      kelas_slug: item.kelas?.slug || "",
+      biaya: item.biaya,
+      formData: item.formData,
+      buktiPath: item.buktiPath,
+      status: item.status,
+      delete_mode: item.deleteMode,
+      auto_delete_at: item.autoDeleteAt,
+      periode_id: item.periodeId,
+      periode_nama: item.periode?.nama || null,
+      akun_generated: item.akunGenerated,
+      siswa_nis: item.siswaNis,
+      created_at: item.createdAt,
+      submitted_at: item.submittedAt,
+      approved_at: item.approvedAt,
+      approved_by: item.approvedBy,
+      rejected_at: item.rejectedAt,
+      rejected_by: item.rejectedBy,
+      alasan_tolak: item.alasanTolak,
+      revisi_catatan: item.revisiCatatan,
+      revisi_at: item.revisiAt,
+      akun_at: item.akunAt,
+      kelas: item.kelas
+    }
+  }
+
+  static async createPendaftar(
+    slug: string,
+    formData: any,
+    buktiPath?: string | null,
+    pendaftarId?: string | null
+  ) {
+    const kelas = await prisma.kelas.findFirst({
+      where: { slug, aktif: true }
+    })
+    if (!kelas) {
+      throw new Error("Kelas tidak ditemukan")
+    }
+
+    // Validate required fields
+    const formSchema = (kelas.formSchema as any[]) || []
+    for (const field of formSchema) {
+      if (field.required && !formData?.[field.id]) {
+        throw new Error(`Field '${field.label}' wajib diisi`)
+      }
+    }
+
+    if (pendaftarId) {
+      // Update existing registration
+      const existing = await prisma.pendaftarDinamis.findFirst({
+        where: { id: pendaftarId, kelas: { slug } }
+      })
+      if (!existing) {
+        throw new Error("Pendaftaran tidak ditemukan")
+      }
+
+      const updated = await prisma.pendaftarDinamis.update({
+        where: { id: pendaftarId },
+        data: {
+          formData: formData ?? {}
+        }
+      })
+
+      return {
+        ok: true,
+        id: pendaftarId,
+        status: updated.status
+      }
+    }
+
+    // Determine registration period
+    let periodId = kelas.periodeId
+    if (!periodId) {
+      const activePeriod = await prisma.periodePendaftaran.findFirst({
+        where: { aktif: true }
+      })
+      if (activePeriod) {
+        periodId = activePeriod.id
+      }
+    }
+
+    // Generate unique ID: PD-YYYYMMDD-XXXX
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "")
+    const randomSuffix = crypto.randomUUID().replace(/-/g, "").slice(0, 4).toUpperCase()
+    const generatedId = `PD-${dateStr}-${randomSuffix}`
+
+    const status = buktiPath ? StatusPendaftar.Menunggu_Verifikasi : StatusPendaftar.Menunggu_Pembayaran
+    const autoDeleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours expiry
+
+    const doc = await prisma.pendaftarDinamis.create({
+      data: {
+        id: generatedId,
+        kelasId: kelas.id,
+        biaya: kelas.biaya ?? 0,
+        formData: formData ?? {},
+        buktiPath: buktiPath || null,
+        status,
+        deleteMode: DeleteMode.otomatis,
+        autoDeleteAt,
+        periodeId: periodId,
+        submittedAt: buktiPath ? new Date() : null
+      }
+    })
+
+    // Only trigger push notification if payment proof (buktiPath) is attached/submitted
+    if (buktiPath) {
+      const pendaftarNama = (formData as any)?.nama || (formData as any)?.namaLengkap || `Pendaftar ${generatedId}`
+      NotificationService.notifyRegistrationReceived({
+        pendaftarNama,
+        pendaftarId: doc.id,
+        kelasNama: kelas.nama,
+      }).catch((err) => console.error("[RegistrationService] Push notification trigger error:", err))
+    }
+
+    return {
+      ok: true,
+      id: doc.id,
+      status: doc.status
+    }
+  }
+
+  static async attachBuktiPendaftar(slug: string, id: string, buktiPath: string) {
+    if (!buktiPath) {
+      throw new Error("Bukti wajib diunggah")
+    }
+
+    const pendaftar = await prisma.pendaftarDinamis.findFirst({
+      where: { id, kelas: { slug } }
+    })
+    if (!pendaftar) {
+      throw new Error("Pendaftaran tidak ditemukan")
+    }
+
+    // Note: Cloudinary/storage file deletion logic is handled outside in API router or skipped.
+    const updated = await prisma.pendaftarDinamis.update({
+      where: { id },
+      data: {
+        buktiPath,
+        status: StatusPendaftar.Menunggu_Verifikasi,
+        submittedAt: new Date()
+      }
+    })
+
+    const pendaftarNama = (pendaftar.formData as any)?.nama || (pendaftar.formData as any)?.namaLengkap || `Pendaftar ${pendaftar.id}`
+
+    NotificationService.notifyRegistrationReceived({
+      pendaftarNama,
+      pendaftarId: pendaftar.id,
+    }).catch((err) => console.error("[RegistrationService] Push notification trigger error:", err))
+
+    return {
+      ok: true,
+      status: updated.status
+    }
+  }
+
+  static async updatePendaftarStatus(
+    id: string,
+    data: {
+      status: "approve" | "reject" | "request-revisi" | "revert"
+      catatan?: string
+      performedByName: string
+    }
+  ) {
+    const existing = await prisma.pendaftarDinamis.findUnique({
+      where: { id }
+    })
+    if (!existing) {
+      throw new Error("Pendaftar tidak ditemukan")
+    }
+
+    const updateData: any = {}
+    if (data.status === "approve") {
+      updateData.status = StatusPendaftar.Disetujui
+      updateData.approvedAt = new Date()
+      updateData.approvedBy = data.performedByName
+    } else if (data.status === "reject") {
+      updateData.status = StatusPendaftar.Ditolak
+      updateData.rejectedAt = new Date()
+      updateData.rejectedBy = data.performedByName
+      updateData.alasanTolak = data.catatan || ""
+    } else if (data.status === "request-revisi") {
+      updateData.status = StatusPendaftar.Revisi_Diperlukan
+      updateData.revisiAt = new Date()
+      updateData.revisiCatatan = data.catatan || ""
+      updateData.approvedBy = data.performedByName
+    } else if (data.status === "revert") {
+      updateData.status = StatusPendaftar.Menunggu_Verifikasi
+      updateData.rejectedAt = null
+      updateData.rejectedBy = null
+      updateData.alasanTolak = null
+      updateData.revisiAt = null
+      updateData.revisiCatatan = null
+    }
+
+    const updated = await prisma.pendaftarDinamis.update({
+      where: { id },
+      data: updateData
+    })
+
+    return { ok: true, status: updated.status }
+  }
+
+  static async updateDeleteSettings(
+    id: string,
+    data: {
+      deleteMode: "otomatis" | "manual"
+      autoDeleteAt?: string | null
+    }
+  ) {
+    const existing = await prisma.pendaftarDinamis.findUnique({
+      where: { id }
+    })
+    if (!existing) {
+      throw new Error("Pendaftar tidak ditemukan")
+    }
+
+    const mode = data.deleteMode === "manual" ? DeleteMode.manual : DeleteMode.otomatis
+    const deleteTime = data.autoDeleteAt ? new Date(data.autoDeleteAt) : null
+
+    await prisma.pendaftarDinamis.update({
+      where: { id },
+      data: {
+        deleteMode: mode,
+        autoDeleteAt: deleteTime
+      }
+    })
+
+    return { ok: true }
+  }
+
+  static async deletePendaftar(id: string) {
+    const existing = await prisma.pendaftarDinamis.findUnique({
+      where: { id }
+    })
+    if (!existing) {
+      throw new Error("Pendaftar tidak ditemukan")
+    }
+
+    // Media deletion can be integrated here if Cloudinary is used, otherwise skipped.
+    await prisma.pendaftarDinamis.delete({
+      where: { id }
+    })
+
+    return { ok: true }
+  }
+
+  static async finalisasiKelompok(id: string, kelompokId: string) {
+    const pendaftar = await prisma.pendaftarDinamis.findUnique({
+      where: { id },
+      include: { kelas: true }
+    })
+    if (!pendaftar) {
+      throw new Error("Pendaftar tidak ditemukan")
+    }
+    if (pendaftar.status !== StatusPendaftar.Disetujui) {
+      throw new Error("Pendaftaran belum disetujui")
+    }
+    if (pendaftar.akunGenerated) {
+      throw new Error("Pendaftar ini sudah dikelompokkan")
+    }
+
+    const kelompok = await prisma.kelompok.findUnique({
+      where: { id: kelompokId }
+    })
+    if (!kelompok) {
+      throw new Error("Kelompok belajar tidak ditemukan")
+    }
+
+    const kelas = pendaftar.kelas
+    if (!kelas) {
+      throw new Error("Kelas pendaftar tidak ditemukan")
+    }
+
+    let prefix = kelompok.prefixNis || ""
+    if (!prefix) {
+      const year = new Date().getFullYear()
+      prefix = `RT-${year}-`
+    }
+
+    // Find unique NIS
+    let seq = kelompok.lastSeq || 1
+    let nis = ""
+    while (true) {
+      nis = `${prefix}${String(seq).padStart(4, "0")}`
+      const duplicate = await prisma.siswa.findUnique({
+        where: { nis }
+      })
+      if (!duplicate) {
+        break
+      }
+      seq++
+    }
+
+    // Heuristics: extract student fields from formData
+    let nama = ""
+    let whatsapp = ""
+    let alamat = ""
+    let ttl = ""
+    let namaAyah = ""
+    let hpAyah = ""
+    let namaIbu = ""
+    let hpIbu = ""
+    let jenisKelamin = pendaftar.formData ? (pendaftar.formData as any).jenisKelamin || "Laki-laki" : "Laki-laki"
+
+    const formSchema = (kelas.formSchema as any[]) || []
+    const rawData = (pendaftar.formData as any) || {}
+
+    for (const f of formSchema) {
+      const fid = f.id
+      const lbl = (f.label || "").toLowerCase()
+      const val = rawData[fid]
+      if (!val) continue
+      const valStr = String(val).trim()
+
+      if (lbl.includes("nama") && !nama) {
+        nama = valStr
+      }
+      if (
+        (lbl.includes("whatsapp") || lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp")) &&
+        !whatsapp &&
+        !lbl.includes("ayah") &&
+        !lbl.includes("ibu")
+      ) {
+        whatsapp = valStr
+      }
+      if (lbl.includes("alamat") || lbl.includes("address") || lbl.includes("tempat tinggal")) {
+        alamat = valStr
+      } else if (lbl.includes("ttl") || lbl.includes("lahir") || lbl.includes("birth")) {
+        ttl = valStr
+      } else if (lbl.includes("nama") && (lbl.includes("ayah") || lbl.includes("father") || lbl.includes("ortu") || lbl.includes("orang tua"))) {
+        if (!namaAyah) namaAyah = valStr
+      } else if (
+        (lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp") || lbl.includes("wa") || lbl.includes("whatsapp")) &&
+        (lbl.includes("ayah") || lbl.includes("father") || lbl.includes("ortu") || lbl.includes("orang tua"))
+      ) {
+        if (!hpAyah) hpAyah = valStr
+      } else if (lbl.includes("nama") && (lbl.includes("ibu") || lbl.includes("mother"))) {
+        namaIbu = valStr
+      } else if (
+        (lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp") || lbl.includes("wa") || lbl.includes("whatsapp")) &&
+        (lbl.includes("ibu") || lbl.includes("mother"))
+      ) {
+        hpIbu = valStr
+      } else if (lbl.includes("kelamin") || lbl.includes("gender")) {
+        if (valStr.toLowerCase().includes("perempuan") || valStr.toLowerCase().includes("wanita") || valStr.toLowerCase().startsWith("p")) {
+          jenisKelamin = "Perempuan"
+        } else {
+          jenisKelamin = "Laki-laki"
+        }
+      }
+    }
+
+    if (!nama) {
+      nama = `Siswa ${nis}`
+    }
+
+    const genderEnum = jenisKelamin === "Perempuan" ? Gender.Perempuan : Gender.Laki_laki
+    const dateNowStr = formatDateIndo(new Date(), "short")
+
+    // Database Transaction
+    await prisma.$transaction([
+      prisma.siswa.create({
+        data: {
+          nis,
+          nama,
+          status: StatusSiswa.Aktif,
+          tanggalDaftar: new Date(), // stored as @db.Date
+          whatsapp,
+          jenisKelamin: genderEnum,
+          ttl,
+          alamat,
+          namaAyah: namaAyah || null,
+          hpAyah: hpAyah || null,
+          namaIbu: namaIbu || null,
+          hpIbu: hpIbu || null,
+          formData: pendaftar.formData ?? {},
+          periodeId: pendaftar.periodeId
+        }
+      }),
+      prisma.siswaKelas.create({
+        data: {
+          siswaNis: nis,
+          kelasId: kelas.id
+        }
+      }),
+      prisma.siswaKelompok.create({
+        data: {
+          siswaNis: nis,
+          kelompokId
+        }
+      }),
+      prisma.pendaftarDinamis.update({
+        where: { id },
+        data: {
+          status: StatusPendaftar.Siswa_Aktif,
+          akunGenerated: true,
+          siswaNis: nis,
+          akunAt: new Date()
+        }
+      }),
+      prisma.kelompok.update({
+        where: { id: kelompokId },
+        data: {
+          lastSeq: seq + 1
+        }
+      })
+    ])
+
+    return { ok: true, nis, nama }
+  }
+
+  static async finalisasiKelompokBulk(ids: string[], kelompokId: string) {
+    const kelompok = await prisma.kelompok.findUnique({
+      where: { id: kelompokId }
+    })
+    if (!kelompok) {
+      throw new Error("Kelompok belajar tidak ditemukan")
+    }
+
+    const results: { nis: string; nama: string }[] = []
+    for (const id of ids) {
+      try {
+        const res = await this.finalisasiKelompok(id, kelompokId)
+        results.push({ nis: res.nis, nama: res.nama })
+      } catch (err: any) {
+        // Skip pendaftar that fails check (e.g. status not approved, or already converted)
+        console.warn(`Finalisasi gagal untuk pendaftar ${id}: ${err.message}`)
+      }
+    }
+
+    return results
+  }
+
+  // --- Legacy Pendaftaran ---
+  static async listPendaftaranLegacy() {
+    return await prisma.pendaftaranLegacy.findMany({
+      orderBy: { createdAt: "desc" }
+    })
+  }
+
+  static async createPendaftaranLegacy(data: {
+    nama: string
+    umur?: number | null
+    kelas: string
+    whatsapp: string
+    namaOrtu?: string | null
+    alamat?: string | null
+    catatan?: string | null
+  }) {
+    const randomSuffix = crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase()
+    const id = `PD-${randomSuffix}`
+
+    const doc = await prisma.pendaftaranLegacy.create({
+      data: {
+        id,
+        nama: data.nama,
+        umur: data.umur,
+        kelas: data.kelas,
+        whatsapp: data.whatsapp,
+        namaOrtu: data.namaOrtu,
+        alamat: data.alamat,
+        catatan: data.catatan,
+        status: "Menunggu Konfirmasi",
+        tanggal: formatDateIndo(new Date(), "short")
+      }
+    })
+
+    return { ok: true, id: doc.id }
+  }
+
+  static async approvePendaftaranLegacy(id: string) {
+    const pendaftar = await prisma.pendaftaranLegacy.findUnique({
+      where: { id }
+    })
+    if (!pendaftar) {
+      throw new Error("Pendaftaran tidak ditemukan")
+    }
+
+    await prisma.pendaftaranLegacy.update({
+      where: { id },
+      data: {
+        status: "Disetujui",
+        approvedAt: new Date()
+      }
+    })
+
+    return { ok: true }
+  }
+
+  static async rejectPendaftaranLegacy(id: string) {
+    const pendaftar = await prisma.pendaftaranLegacy.findUnique({
+      where: { id }
+    })
+    if (!pendaftar) {
+      throw new Error("Pendaftaran tidak ditemukan")
+    }
+
+    await prisma.pendaftaranLegacy.update({
+      where: { id },
+      data: {
+        status: "Ditolak",
+        rejectedAt: new Date()
+      }
+    })
+
+    return { ok: true }
+  }
+}
