@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const kelas = searchParams.get("kelas") || "semua"
     const kelompok = searchParams.get("kelompok") || "semua"
     const tahunStr = searchParams.get("tahun")
-    const tahun = tahunStr ? parseInt(tahunStr, 10) : new Date().getFullYear()
+    const tahun: number | "semua" = tahunStr === "semua" ? "semua" : (tahunStr ? parseInt(tahunStr, 10) : new Date().getFullYear())
 
     const data = await ReportService.getReportData({
       bulanAwal,

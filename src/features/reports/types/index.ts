@@ -37,11 +37,11 @@ export interface ReportResponseData {
   rows: (ReportSummaryRow | ReportDetailRow)[]
   kelas?: string
   kelompok?: string
-  tahun: number
+  tahun: number | "semua"
 }
 
 export interface ReportFilterState {
-  tahun: number
+  tahun: number | "semua"
   bulanAwal: string
   bulanAkhir: string
   kelas: string

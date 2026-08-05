@@ -12,7 +12,7 @@ export const formatRupiah = (val: number) => {
   }).format(val)
 }
 
-export function exportReportPDF(data: ReportResponseData, bulanAwal: string, bulanAkhir: string, tahun: number) {
+export function exportReportPDF(data: ReportResponseData, bulanAwal: string, bulanAkhir: string, tahun: number | "semua") {
   try {
     const doc = new jsPDF({ orientation: "landscape" })
 
@@ -26,7 +26,8 @@ export function exportReportPDF(data: ReportResponseData, bulanAwal: string, bul
     const kelasLabel = !data.kelas || data.kelas === "semua" ? "Semua Kelas" : data.kelas
     const kelompokLabel = !data.kelompok || data.kelompok === "semua" ? "Semua Kelompok" : data.kelompok
     const periodLabel = `Kelas: ${kelasLabel} · Kelompok: ${kelompokLabel}`
-    doc.text(`Rumah Tahsin Al Fatih · Periode: ${bulanAwal} – ${bulanAkhir} ${tahun} · ${periodLabel}`, 14, 25)
+    const yearStr = tahun === "semua" ? "Semua Tahun (s.d. Sekarang)" : String(tahun)
+    doc.text(`Rumah Tahsin Al Fatih · Periode: ${bulanAwal} – ${bulanAkhir} ${yearStr} · ${periodLabel}`, 14, 25)
 
     const activeBulan = data.bulan || []
     let head: string[][] = []
@@ -98,7 +99,7 @@ export function exportReportPDF(data: ReportResponseData, bulanAwal: string, bul
   }
 }
 
-export function exportReportExcel(data: ReportResponseData, bulanAwal: string, bulanAkhir: string, tahun: number) {
+export function exportReportExcel(data: ReportResponseData, bulanAwal: string, bulanAkhir: string, tahun: number | "semua") {
   try {
     const activeBulan = data.bulan || []
     const totals: Record<string, number> = {}

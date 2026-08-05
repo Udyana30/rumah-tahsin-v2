@@ -9,12 +9,14 @@ const BULAN_OPT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep"
 
 function isBeforeRegistration(
   tanggalDaftarInput: Date | string | null | undefined,
-  targetYear: number,
+  targetYear: number | "semua",
   monthName: string
 ): boolean {
   if (!tanggalDaftarInput) return false
   const d = new Date(tanggalDaftarInput)
   if (isNaN(d.getTime())) return false
+
+  const numericTargetYear = typeof targetYear === "number" ? targetYear : new Date().getFullYear()
 
   const monthIdx = BULAN_OPT.findIndex((m) => m.toLowerCase() === monthName.toLowerCase())
   if (monthIdx === -1) return false
@@ -22,8 +24,8 @@ function isBeforeRegistration(
   const regYear = d.getFullYear()
   const regMonth = d.getMonth()
 
-  if (regYear > targetYear) return true
-  if (regYear < targetYear) return false
+  if (regYear > numericTargetYear) return true
+  if (regYear < numericTargetYear) return false
   return monthIdx < regMonth
 }
 
@@ -51,6 +53,8 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
       : `Kelompok ${data.kelompok}`
     : ""
 
+  const yearLabel = data.tahun === "semua" ? "semua tahun (s.d. tahun ini)" : `tahun ${data.tahun}`
+
   return (
     <div className="overflow-hidden flex flex-col w-full transition-all duration-300">
       
@@ -63,9 +67,9 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
             {data.mode === "detail" && `Detail Pembayaran Siswa — ${kelompokTitle}`}
           </h3>
           <p className="text-xs text-muted-foreground font-medium mt-0.5">
-            {data.mode === "summary" && `Rekapitulasi pembayaran SPP per kelas tahun ${data.tahun}`}
-            {data.mode === "group_summary" && `Rekapitulasi pembayaran SPP per kelompok di kelas ${data.kelas} tahun ${data.tahun}`}
-            {data.mode === "detail" && `Rincian pembayaran per siswa di ${kelompokTitle.toLowerCase()} kelas ${data.kelas} tahun ${data.tahun}`}
+            {data.mode === "summary" && `Rekapitulasi pembayaran SPP per kelas ${yearLabel}`}
+            {data.mode === "group_summary" && `Rekapitulasi pembayaran SPP per kelompok di kelas ${data.kelas} ${yearLabel}`}
+            {data.mode === "detail" && `Rincian pembayaran per siswa di ${kelompokTitle.toLowerCase()} kelas ${data.kelas} ${yearLabel}`}
           </p>
         </div>
       </div>

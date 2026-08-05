@@ -50,14 +50,11 @@ export function ReportListFeature() {
       ]
     }
 
-    const activeBulan = reportData.bulan || []
     let totalPemasukan = 0
     let targetPeriode = 0
 
     reportData.rows.forEach((r: any) => {
-      activeBulan.forEach((b) => {
-        totalPemasukan += r[b.toLowerCase()] || 0
-      })
+      totalPemasukan += r.total || 0
       targetPeriode += r.target || 0
     })
 

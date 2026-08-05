@@ -24,12 +24,10 @@ export function ReportFilterBar({
   kelompokList,
   isLoading
 }: ReportFilterBarProps) {
-  // Generate year options from 2022 to currentYear + 1
-  const currentYear = new Date().getFullYear()
-  const yearOptions: number[] = []
-  for (let y = 2022; y <= currentYear + 1; y++) {
-    yearOptions.push(y)
-  }
+  // Generate year options from 2024 to 2030
+  const yearOptions: number[] = [2024, 2025, 2026, 2027, 2028, 2029, 2030]
+
+  const isAllYears = filters.tahun === "semua"
 
   // Filter available end months based on selected start month
   const availableEndMonths = React.useMemo(() => {
@@ -81,12 +79,21 @@ export function ReportFilterBar({
           </label>
           <Select
             value={String(filters.tahun)}
-            onValueChange={(v) => onFilterChange({ tahun: Number(v) })}
+            onValueChange={(v) => {
+              if (v === "semua") {
+                onFilterChange({ tahun: "semua", bulanAwal: "Jan", bulanAkhir: "Des" })
+              } else {
+                onFilterChange({ tahun: Number(v) })
+              }
+            }}
           >
             <SelectTrigger className="rounded-xl border-border/15 bg-card text-xs h-9.5">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="bg-card border-border/15 text-xs">
+              <SelectItem value="semua" className="font-bold text-rose-600 dark:text-rose-400">
+                Semua (s.d. Tahun Ini)
+              </SelectItem>
               {yearOptions.map((y) => (
                 <SelectItem key={y} value={String(y)}>{y}</SelectItem>
               ))}
@@ -100,6 +107,7 @@ export function ReportFilterBar({
             <Calendar className="w-3 h-3 text-rose-500" /> Bulan Awal
           </label>
           <Select
+            disabled={isAllYears}
             value={filters.bulanAwal}
             onValueChange={(val) => {
               const idxAwal = BULAN_OPT.indexOf(val)
@@ -111,7 +119,7 @@ export function ReportFilterBar({
               }
             }}
           >
-            <SelectTrigger className="rounded-xl border-border/15 bg-card text-xs h-9.5">
+            <SelectTrigger className={`rounded-xl border-border/15 bg-card text-xs h-9.5 ${isAllYears ? "opacity-50 cursor-not-allowed bg-muted/20" : ""}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="bg-card border-border/15 text-xs">
@@ -128,10 +136,11 @@ export function ReportFilterBar({
             <Calendar className="w-3 h-3 text-rose-500" /> Bulan Akhir
           </label>
           <Select
+            disabled={isAllYears}
             value={filters.bulanAkhir}
             onValueChange={(val) => onFilterChange({ bulanAkhir: val })}
           >
-            <SelectTrigger className="rounded-xl border-border/15 bg-card text-xs h-9.5">
+            <SelectTrigger className={`rounded-xl border-border/15 bg-card text-xs h-9.5 ${isAllYears ? "opacity-50 cursor-not-allowed bg-muted/20" : ""}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="bg-card border-border/15 text-xs">

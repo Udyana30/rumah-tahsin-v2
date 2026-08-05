@@ -25,15 +25,17 @@ function isStudentEnrolledInMonth(
 }
 
 export class ReportService {
-  static async getReportData(filters: {
-    tahun?: number
+  /**
+   * Helper function to calculate report data for a single specific year.
+   */
+  static async getReportDataSingleYear(filters: {
+    tahun: number
     bulanAwal?: string
     bulanAkhir?: string
     kelas?: string
     kelompok?: string
   }) {
-    const currentYear = new Date().getFullYear()
-    const targetYear = filters.tahun || currentYear
+    const targetYear = filters.tahun
     const bulanAwal = filters.bulanAwal || "Jan"
     const bulanAkhir = filters.bulanAkhir || "Des"
     const kelasParam = filters.kelas || "semua"
@@ -92,10 +94,8 @@ export class ReportService {
 
           if (classStatus.isCuti) {
             cutiMonths.push(mName)
-            // Cuti months: exempt from target, not counted
           } else if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) {
             inactiveMonths.push(mName)
-            // Lulus/Keluar: not counted in target after this point
           } else if (isPaid) {
             studentTarget += paidAmount
           } else {
@@ -262,6 +262,191 @@ export class ReportService {
         kelas: kelasParam,
         kelompok: kelompokParam,
         tahun: targetYear
+      }
+    }
+  }
+
+  /**
+   * Main entry point for getReportData.
+   * If filters.tahun === "semua", it fetches all single-year reports (from 2024 to currentYear)
+   * in parallel and mathematically merges them so that manual summation of individual year reports
+   * ALWAYS perfectly equals the "semua" mode result!
+   */
+  static async getReportData(filters: {
+    tahun?: number | "semua"
+    bulanAwal?: string
+    bulanAkhir?: string
+    kelas?: string
+    kelompok?: string
+  }) {
+    const currentYear = new Date().getFullYear()
+    const targetYearParam = filters.tahun ?? currentYear
+    const isAllYears = targetYearParam === "semua"
+
+    if (!isAllYears) {
+      const numericYear = typeof targetYearParam === "number" ? targetYearParam : parseInt(String(targetYearParam), 10) || currentYear
+      return this.getReportDataSingleYear({
+        tahun: numericYear,
+        bulanAwal: filters.bulanAwal,
+        bulanAkhir: filters.bulanAkhir,
+        kelas: filters.kelas,
+        kelompok: filters.kelompok
+      })
+    }
+
+    // ALL-YEARS ACCUMULATIVE MODE
+    const startYear = 2024
+    const years: number[] = Array.from(
+      { length: Math.max(1, currentYear - startYear + 1) },
+      (_, i) => startYear + i
+    )
+
+    // Execute single-year calculations for every year in parallel for 100% exact mathematical parity!
+    const yearReports = await Promise.all(
+      years.map((y) =>
+        this.getReportDataSingleYear({
+          tahun: y,
+          bulanAwal: "Jan",
+          bulanAkhir: "Des",
+          kelas: filters.kelas || "semua",
+          kelompok: filters.kelompok || "semua"
+        })
+      )
+    )
+
+    const mode = yearReports[0]?.mode || "summary"
+    const bulanLabels = BULAN_OPT
+
+    if (mode === "detail") {
+      const mergedMap = new Map<string, any>()
+
+      for (const rep of yearReports) {
+        for (const r of rep.rows) {
+          const key = r.nis
+          if (!mergedMap.has(key)) {
+            const initialMonthValues: Record<string, number> = {}
+            BULAN_OPT.forEach((b) => { initialMonthValues[b.toLowerCase()] = 0 })
+            mergedMap.set(key, {
+              nis: r.nis,
+              nama: r.nama,
+              kelas: r.kelas,
+              kelompok: r.kelompok,
+              tanggalDaftar: r.tanggalDaftar,
+              biaya: r.biaya,
+              target: 0,
+              total: 0,
+              cutiMonths: [],
+              inactiveMonths: [],
+              ...initialMonthValues
+            })
+          }
+
+          const merged = mergedMap.get(key)!
+          merged.target += r.target || 0
+          merged.total += r.total || 0
+
+          BULAN_OPT.forEach((b) => {
+            const mKey = b.toLowerCase()
+            merged[mKey] = (merged[mKey] || 0) + (r[mKey] || 0)
+          })
+
+          if (Array.isArray(r.cutiMonths)) {
+            for (const cm of r.cutiMonths) {
+              if (!merged.cutiMonths.includes(cm)) merged.cutiMonths.push(cm)
+            }
+          }
+          if (Array.isArray(r.inactiveMonths)) {
+            for (const im of r.inactiveMonths) {
+              if (!merged.inactiveMonths.includes(im)) merged.inactiveMonths.push(im)
+            }
+          }
+        }
+      }
+
+      return {
+        mode,
+        bulan: bulanLabels,
+        rows: Array.from(mergedMap.values()),
+        kelas: filters.kelas || "semua",
+        kelompok: filters.kelompok || "semua",
+        tahun: "semua" as const
+      }
+    } else if (mode === "group_summary") {
+      const mergedMap = new Map<string, any>()
+
+      for (const rep of yearReports) {
+        for (const r of rep.rows) {
+          const key = r.kelompok || "Tanpa Kelompok"
+          if (!mergedMap.has(key)) {
+            const initialMonthValues: Record<string, number> = {}
+            BULAN_OPT.forEach((b) => { initialMonthValues[b.toLowerCase()] = 0 })
+            mergedMap.set(key, {
+              kelompok: key,
+              kelas: filters.kelas || "semua",
+              siswa: 0,
+              target: 0,
+              total: 0,
+              ...initialMonthValues
+            })
+          }
+
+          const merged = mergedMap.get(key)!
+          merged.siswa = Math.max(merged.siswa, r.siswa || 0)
+          merged.target += r.target || 0
+          merged.total += r.total || 0
+
+          BULAN_OPT.forEach((b) => {
+            const mKey = b.toLowerCase()
+            merged[mKey] = (merged[mKey] || 0) + (r[mKey] || 0)
+          })
+        }
+      }
+
+      return {
+        mode,
+        bulan: bulanLabels,
+        rows: Array.from(mergedMap.values()),
+        kelas: filters.kelas || "semua",
+        kelompok: filters.kelompok || "semua",
+        tahun: "semua" as const
+      }
+    } else {
+      const mergedMap = new Map<string, any>()
+
+      for (const rep of yearReports) {
+        for (const r of rep.rows) {
+          const key = r.kelas || "Tanpa Kelas"
+          if (!mergedMap.has(key)) {
+            const initialMonthValues: Record<string, number> = {}
+            BULAN_OPT.forEach((b) => { initialMonthValues[b.toLowerCase()] = 0 })
+            mergedMap.set(key, {
+              kelas: key,
+              siswa: 0,
+              target: 0,
+              total: 0,
+              ...initialMonthValues
+            })
+          }
+
+          const merged = mergedMap.get(key)!
+          merged.siswa = Math.max(merged.siswa, r.siswa || 0)
+          merged.target += r.target || 0
+          merged.total += r.total || 0
+
+          BULAN_OPT.forEach((b) => {
+            const mKey = b.toLowerCase()
+            merged[mKey] = (merged[mKey] || 0) + (r[mKey] || 0)
+          })
+        }
+      }
+
+      return {
+        mode,
+        bulan: bulanLabels,
+        rows: Array.from(mergedMap.values()),
+        kelas: filters.kelas || "semua",
+        kelompok: filters.kelompok || "semua",
+        tahun: "semua" as const
       }
     }
   }
