@@ -45,6 +45,7 @@ export interface Kelompok {
   nama: string
   kelasId: string
   kapasitas: number
+  siswa_count?: number
 }
 
 export interface WhatsAppSettings {

@@ -323,16 +323,33 @@ export class PaymentService {
         }
       })
 
-      await tx.auditLog.create({
-        data: {
-          action: "validate_pembayaran",
-          pembayaranId: id,
-          nis: pay.nis,
-          performedByName: action.performedByName,
-          performedByEmail: action.performedByEmail,
-          catatan: action.catatan || null
-        }
+      const existingAudit = await tx.auditLog.findFirst({
+        where: { pembayaranId: id }
       })
+
+      if (existingAudit) {
+        await tx.auditLog.update({
+          where: { id: existingAudit.id },
+          data: {
+            action: "validate_pembayaran",
+            performedByName: action.performedByName,
+            performedByEmail: action.performedByEmail,
+            catatan: action.catatan || existingAudit.catatan,
+            createdAt: new Date()
+          }
+        })
+      } else {
+        await tx.auditLog.create({
+          data: {
+            action: "validate_pembayaran",
+            pembayaranId: id,
+            nis: pay.nis,
+            performedByName: action.performedByName,
+            performedByEmail: action.performedByEmail,
+            catatan: action.catatan || null
+          }
+        })
+      }
 
       return updated
     })
@@ -361,16 +378,33 @@ export class PaymentService {
         }
       })
 
-      await tx.auditLog.create({
-        data: {
-          action: "reject_pembayaran",
-          pembayaranId: id,
-          nis: pay.nis,
-          performedByName: action.performedByName,
-          performedByEmail: action.performedByEmail,
-          catatan: action.catatan || null
-        }
+      const existingAudit = await tx.auditLog.findFirst({
+        where: { pembayaranId: id }
       })
+
+      if (existingAudit) {
+        await tx.auditLog.update({
+          where: { id: existingAudit.id },
+          data: {
+            action: "reject_pembayaran",
+            performedByName: action.performedByName,
+            performedByEmail: action.performedByEmail,
+            catatan: action.catatan || existingAudit.catatan,
+            createdAt: new Date()
+          }
+        })
+      } else {
+        await tx.auditLog.create({
+          data: {
+            action: "reject_pembayaran",
+            pembayaranId: id,
+            nis: pay.nis,
+            performedByName: action.performedByName,
+            performedByEmail: action.performedByEmail,
+            catatan: action.catatan || null
+          }
+        })
+      }
 
       return updated
     })

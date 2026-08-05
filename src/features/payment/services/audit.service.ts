@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma"
 export class AuditService {
   static async listAuditLogs(limit = 100) {
     return prisma.auditLog.findMany({
+      where: {
+        OR: [
+          { action: { in: ["validate_pembayaran", "reject_pembayaran"] } },
+          { pembayaranId: null }
+        ]
+      },
       include: {
         pembayaran: {
           include: {

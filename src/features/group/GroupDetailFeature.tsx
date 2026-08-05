@@ -18,6 +18,7 @@ import { GroupDialogAssignCandidate } from "./components/GroupDialogAssignCandid
 import { GroupDialogMoveStudent } from "./components/GroupDialogMoveStudent"
 import { parseScheduleArray } from "@/utils/date-utils"
 import { IconKelasInduk } from "@/components/icons"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 
 interface GroupDetailFeatureProps {
   groupId: string
@@ -39,15 +40,25 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
 
   // Selected student for move action
   const [movingStudent, setMovingStudent] = React.useState<Siswa | null>(null)
+  const [removingStudent, setRemovingStudent] = React.useState<Siswa | null>(null)
+  const [removingLoading, setRemovingLoading] = React.useState(false)
 
   // Active student mutations
-  const handleRemoveStudent = async (student: Siswa) => {
-    if (!window.confirm(`Keluarkan ${student.nama} (${student.nis}) dari kelompok ${group?.nama}?`)) return
+  const handleRemoveStudent = (student: Siswa) => {
+    setRemovingStudent(student)
+  }
+
+  const handleConfirmRemove = async () => {
+    if (!removingStudent) return
+    setRemovingLoading(true)
     try {
-      await removeStudent(student.nis)
+      await removeStudent(removingStudent.nis)
       toast.success("Siswa berhasil dikeluarkan dari kelompok")
     } catch (err: any) {
       toast.error(err.response?.data?.detail || "Gagal mengeluarkan siswa")
+    } finally {
+      setRemovingLoading(false)
+      setRemovingStudent(null)
     }
   }
 
@@ -336,6 +347,19 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
           />
         </>
       )}
+
+      {/* Confirm Remove Student Global Alert Dialog */}
+      <ConfirmDialog
+        open={!!removingStudent}
+        onOpenChange={(open) => { if (!open) setRemovingStudent(null) }}
+        title="Keluarkan Siswa dari Kelompok?"
+        description={`Apakah Anda yakin ingin mengeluarkan ${removingStudent?.nama} (${removingStudent?.nis}) dari kelompok ${group?.nama}?`}
+        confirmText="Ya, Keluarkan Siswa"
+        cancelText="Batal"
+        variant="destructive"
+        loading={removingLoading}
+        onConfirm={handleConfirmRemove}
+      />
     </div>
   )
 }

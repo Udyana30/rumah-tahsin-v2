@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Kelompok } from "../types"
 
 interface RejectDialogProps {
@@ -118,6 +119,17 @@ export function FinalizeDialog({
   onSubmit,
   loading
 }: FinalizeDialogProps) {
+  const options = React.useMemo(() => {
+    return classGroups.map((g) => {
+      const enrolled = g.siswa_count ?? 0
+      const sisa = Math.max(0, g.kapasitas - enrolled)
+      return {
+        value: g.id,
+        label: `${g.nama} (Sisa Kuota: ${sisa})`
+      }
+    })
+  }, [classGroups])
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl p-6 text-foreground border-none">
@@ -129,28 +141,19 @@ export function FinalizeDialog({
         </DialogHeader>
         <div className="py-4 space-y-2">
           <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Pilih Kelompok (Halaqah)</label>
-          <Select 
-            value={selectedGroupId} 
+          <SearchableSelect
+            options={options}
+            value={selectedGroupId}
             onValueChange={onGroupIdChange}
-          >
-            <SelectTrigger className="rounded-xl border-border/15 bg-card text-xs h-9.5">
-              <SelectValue placeholder="Pilih kelompok..." />
-            </SelectTrigger>
-            <SelectContent className="bg-card border-border/15">
-              {classGroups.map((g) => (
-                <SelectItem key={g.id} value={g.id}>
-                  {g.nama} (Sisa Kuota: {g.kapasitas})
-                </SelectItem>
-              ))}
-              {classGroups.length === 0 && (
-                <SelectItem value="none" disabled>Tidak ada kelompok belajar aktif</SelectItem>
-              )}
-            </SelectContent>
-          </Select>
+            placeholder={classGroups.length > 0 ? "Pilih kelompok..." : "Tidak ada kelompok belajar aktif"}
+            searchPlaceholder="Cari nama kelompok..."
+            disabled={classGroups.length === 0}
+            threshold={0}
+          />
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="rounded-xl">Batal</Button>
-          <Button variant="default" size="sm" onClick={onSubmit} disabled={loading} className="rounded-xl font-bold">
+          <Button variant="default" size="sm" onClick={onSubmit} disabled={loading || !selectedGroupId} className="rounded-xl font-bold">
             Finalisasi & Buat Siswa Aktif
           </Button>
         </DialogFooter>

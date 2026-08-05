@@ -14,6 +14,7 @@ import { useGroupDetail } from "../hooks/useGroupDetail"
 import { useGroups } from "../hooks/useGroups"
 import { Kelompok, Kelas, ScheduleSlot } from "../types"
 import { parseDaysArray, parseScheduleArray } from "@/utils/date-utils"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 
 interface GroupDialogEditProps {
   open: boolean
@@ -164,10 +165,11 @@ export function GroupDialogEdit({
     }
   }
 
-  const handleDelete = async () => {
-    if (!confirm("Apakah Anda yakin ingin menghapus kelompok belajar ini? Seluruh data riwayat kelompok ini akan dihapus.")) {
-      return
-    }
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false)
+  const [deleteLoading, setDeleteLoading] = React.useState(false)
+
+  const handleConfirmDelete = async () => {
+    setDeleteLoading(true)
     try {
       await deleteGroup()
       toast.success("Kelompok belajar berhasil dihapus")
@@ -175,6 +177,9 @@ export function GroupDialogEdit({
       onDeleteSuccess()
     } catch (err: any) {
       toast.error(err.response?.data?.detail || "Gagal menghapus kelompok belajar")
+    } finally {
+      setDeleteLoading(false)
+      setDeleteConfirmOpen(false)
     }
   }
 
@@ -340,7 +345,7 @@ export function GroupDialogEdit({
               type="button"
               variant="destructiveLow"
               size="sm"
-              onClick={handleDelete}
+              onClick={() => setDeleteConfirmOpen(true)}
               className="w-full sm:w-auto rounded-xl text-xs font-bold gap-1.5 cursor-pointer h-9 order-last sm:order-first"
             >
               <Trash2 className="w-3.5 h-3.5" /> Hapus Kelompok
@@ -366,6 +371,19 @@ export function GroupDialogEdit({
           </DialogFooter>
         </form>
       </DialogContent>
+
+      {/* Confirm Delete Group Global Alert Dialog */}
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title="Hapus Kelompok Belajar?"
+        description={`Apakah Anda yakin ingin menghapus kelompok ${group?.nama}? Seluruh data riwayat kelompok ini akan dihapus.`}
+        confirmText="Ya, Hapus Kelompok"
+        cancelText="Batal"
+        variant="destructive"
+        loading={deleteLoading}
+        onConfirm={handleConfirmDelete}
+      />
     </Dialog>
   )
 }

@@ -148,8 +148,8 @@ function ActionBadge({ action, corrected, align = "left" }: { action: string; co
       </Badge>
       {corrected && (
         <Badge
-          variant="warning"
-          className="text-[9px] px-1.5 py-0.5 font-black uppercase tracking-wider shadow-none"
+          variant="outline"
+          className="text-[9px] px-2 py-0.5 font-bold uppercase tracking-wider shadow-none border-border/40 text-muted-foreground bg-muted/40 dark:bg-white/5"
         >
           KOREKSI
         </Badge>
