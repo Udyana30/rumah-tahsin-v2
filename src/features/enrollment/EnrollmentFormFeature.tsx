@@ -99,8 +99,12 @@ interface EnrollmentFormFeatureProps {
   initialPid?: string | null
 }
 
+import { useUtmTracker } from "@/hooks/useUtmTracker"
+import { MetaPixel } from "@/components/analytics/MetaPixel"
+
 export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatureProps) {
   const router = useRouter()
+  const utmParams = useUtmTracker()
   const [kelas, setKelas] = React.useState<PublicKelas | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
@@ -224,7 +228,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formData }),
+        body: JSON.stringify({ formData, utmParams }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.detail ?? "Gagal mengirim data")
@@ -305,6 +309,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
 
   return (
     <div className="min-h-screen bg-background" data-testid="daftar-page">
+      <MetaPixel />
       {/* ── Hero Banner — sidebar-inspired gradient ───────────────────── */}
       <div className="relative overflow-hidden text-white py-10">
         {/* Gradient layers matching sidebar */}

@@ -1,10 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { MessageCircle, Eye, Calendar, Layers, BookOpen } from "lucide-react"
+import { MessageCircle, Eye, Layers, BookOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Student } from "../types"
 import { IconKelasInduk } from "@/components/icons"
+import { StudentStatusBadge } from "@/components/ui/student-status-badge"
 
 interface StudentListItemProps {
   student: Student
@@ -29,23 +30,6 @@ export function StudentListItem({ student, waTemplate, onDetailClick }: StudentL
     template = template.replaceAll("{nama}", student.nama)
     return `https://wa.me/${formatted}?text=${encodeURIComponent(template)}`
   }, [student.whatsapp, student.nama, waTemplate])
-
-  const statusColors = {
-    Aktif: {
-      dot: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]",
-      text: "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-    },
-    Cuti: {
-      dot: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]",
-      text: "text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20"
-    },
-    Keluar: {
-      dot: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]",
-      text: "text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/20"
-    }
-  }
-
-  const currentStatus = statusColors[student.status] || statusColors.Aktif
 
   return (
     <tr className="border-t border-border/10 hover:bg-foreground/5 dark:hover:bg-white/5 transition-colors duration-200">
@@ -97,10 +81,7 @@ export function StudentListItem({ student, waTemplate, onDetailClick }: StudentL
 
       {/* Status Column */}
       <td className="px-6 py-4 select-none">
-        <div className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full border shadow-sm ${currentStatus.text}`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${currentStatus.dot}`} />
-          {student.status}
-        </div>
+        <StudentStatusBadge status={student.status} />
       </td>
 
       {/* Periode Column */}

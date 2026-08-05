@@ -145,8 +145,8 @@ export class PaymentService {
   static async pembayaranPerKelas(kelas?: string, tahun?: number, kelompok?: string, periode?: string) {
     const targetTahun = tahun || new Date().getFullYear()
 
-    // 1. Get student filter
-    const siswaFilter: any = { status: "Aktif" }
+    // 1. Get student filter (Include all active and mutated lifecycle status)
+    const siswaFilter: any = {}
     const andConditions: any[] = []
 
     if (kelas && kelas !== "semua") {
@@ -220,12 +220,15 @@ export class PaymentService {
         riwayatKelas: {
           include: { kelas: true, kelompok: true },
           orderBy: { tanggalMulai: "asc" }
+        },
+        riwayatStudi: {
+          orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
         }
-      },
+      } as any,
       orderBy: { nama: "asc" }
     })
 
-    // 3. Fetch validated payments only for target students and target year
+    // 3. Fetch all validated payments for target students across all years for multi-year arrear computation
     if (students.length === 0) {
       return []
     }
@@ -233,19 +236,10 @@ export class PaymentService {
     const payments = await prisma.pembayaran.findMany({
       where: {
         status: "Tervalidasi",
-        nis: { in: students.map((s) => s.nis) },
-        detailPembayaran: {
-          some: {
-            tahun: targetTahun
-          }
-        }
+        nis: { in: students.map((s) => s.nis) }
       },
       include: {
-        detailPembayaran: {
-          where: {
-            tahun: targetTahun
-          }
-        }
+        detailPembayaran: true
       }
     })
 
@@ -259,16 +253,20 @@ export class PaymentService {
     }
 
     const rows = []
-    for (const student of students) {
+    for (const student of (students as any[])) {
       const arr = Array(12).fill(0)
       const nominalArr = Array(12).fill(0)
-      const studentKelasObj = student.siswaKelas[0]?.kelas
+      const studentKelasObj = student.siswaKelas?.[0]?.kelas
       const studentKelas = studentKelasObj?.nama || ""
       const kelasBiaya = studentKelasObj?.biaya ?? 150000
+
+      const riwayatPembayaran: Array<{ bulan: string; tahun: number }> = []
 
       const studentPayments = paymentsByNis.get(student.nis) || []
       for (const pay of studentPayments) {
         for (const detail of pay.detailPembayaran) {
+          riwayatPembayaran.push({ bulan: detail.bulan, tahun: detail.tahun })
+
           const p = parseMonthStr(detail.bulan, detail.tahun)
           if (p && p.year === targetTahun) {
             const idx = getMonthIndex(detail.bulan)
@@ -292,7 +290,10 @@ export class PaymentService {
         nominalPembayaran: nominalArr,
         tanggalDaftar: student.tanggalDaftar,
         whatsapp: student.whatsapp,
-        riwayatKelas: student.riwayatKelas || []
+        status: student.status,
+        riwayatKelas: student.riwayatKelas || [],
+        riwayatStudi: student.riwayatStudi || [],
+        riwayatPembayaran
       })
     }
 

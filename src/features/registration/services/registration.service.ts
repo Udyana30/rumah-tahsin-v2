@@ -3,6 +3,7 @@ import { StatusPendaftar, StatusSiswa, Gender, DeleteMode } from "@prisma/client
 import crypto from "crypto"
 import { formatDateIndo } from "@/utils/date-utils"
 import { NotificationService } from "@/services/notification.service"
+import { MetaCapiService } from "@/features/marketing/services/meta-capi.service"
 
 export class RegistrationService {
   static async listPendaftar(filters: {
@@ -129,7 +130,15 @@ export class RegistrationService {
     slug: string,
     formData: any,
     buktiPath?: string | null,
-    pendaftarId?: string | null
+    pendaftarId?: string | null,
+    utmParams?: {
+      utmSource?: string
+      utmMedium?: string
+      utmCampaign?: string
+      utmContent?: string
+      utmTerm?: string
+      fbclid?: string
+    }
   ) {
     const kelas = await prisma.kelas.findFirst({
       where: { slug, aktif: true }
@@ -158,7 +167,13 @@ export class RegistrationService {
       const updated = await prisma.pendaftarDinamis.update({
         where: { id: pendaftarId },
         data: {
-          formData: formData ?? {}
+          formData: formData ?? {},
+          utmSource: utmParams?.utmSource || existing.utmSource,
+          utmMedium: utmParams?.utmMedium || existing.utmMedium,
+          utmCampaign: utmParams?.utmCampaign || existing.utmCampaign,
+          utmContent: utmParams?.utmContent || existing.utmContent,
+          utmTerm: utmParams?.utmTerm || existing.utmTerm,
+          fbclid: utmParams?.fbclid || existing.fbclid,
         }
       })
 
@@ -199,15 +214,39 @@ export class RegistrationService {
         deleteMode: DeleteMode.otomatis,
         autoDeleteAt,
         periodeId: periodId,
-        submittedAt: buktiPath ? new Date() : null
+        submittedAt: buktiPath ? new Date() : null,
+        utmSource: utmParams?.utmSource || null,
+        utmMedium: utmParams?.utmMedium || null,
+        utmCampaign: utmParams?.utmCampaign || null,
+        utmContent: utmParams?.utmContent || null,
+        utmTerm: utmParams?.utmTerm || null,
+        fbclid: utmParams?.fbclid || null,
       }
     })
 
+    // Asynchronously dispatch Meta CAPI Lead Event in background (Non-blocking)
+    const pendaftarNama = (formData as any)?.nama || (formData as any)?.namaLengkap || ""
+    const pendaftarPhone = (formData as any)?.whatsapp || (formData as any)?.phone || ""
+    
+    MetaCapiService.sendEvent({
+      eventName: "Lead",
+      eventId: doc.id,
+      userData: {
+        name: pendaftarNama,
+        phone: pendaftarPhone,
+        fbclid: utmParams?.fbclid,
+      },
+      customData: {
+        contentName: kelas.nama,
+        currency: "IDR",
+        value: kelas.biaya,
+      },
+    }).catch((err) => console.error("[RegistrationService] Meta CAPI Lead error:", err))
+
     // Only trigger push notification if payment proof (buktiPath) is attached/submitted
     if (buktiPath) {
-      const pendaftarNama = (formData as any)?.nama || (formData as any)?.namaLengkap || `Pendaftar ${generatedId}`
       NotificationService.notifyRegistrationReceived({
-        pendaftarNama,
+        pendaftarNama: pendaftarNama || `Pendaftar ${generatedId}`,
         pendaftarId: doc.id,
         kelasNama: kelas.nama,
       }).catch((err) => console.error("[RegistrationService] Push notification trigger error:", err))

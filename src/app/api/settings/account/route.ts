@@ -28,6 +28,7 @@ export async function PUT(req: NextRequest) {
     const updated = await UserSettingsService.updateUserProfile(session.user.id, {
       name: body.name || "",
       username: body.username !== undefined ? body.username : undefined,
+      email: body.email !== undefined ? body.email : undefined,
     })
     return NextResponse.json({ profile: updated })
   } catch (error: any) {

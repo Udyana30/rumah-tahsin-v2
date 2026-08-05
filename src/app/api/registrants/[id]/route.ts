@@ -35,7 +35,7 @@ export async function DELETE(
       return NextResponse.json({ detail: "Sesi habis, silakan login ulang" }, { status: 401 })
     }
 
-    if (session.user.role !== "admin" && session.user.role !== "bendahara") {
+    if (session.user.role !== "admin" && session.user.role !== "bendahara" && session.user.role !== "master_admin") {
       return NextResponse.json({ detail: "Akses ditolak" }, { status: 403 })
     }
 

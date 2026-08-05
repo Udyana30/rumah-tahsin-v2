@@ -30,6 +30,7 @@ export function AccountTab() {
 
   const [name, setName] = React.useState("")
   const [username, setUsername] = React.useState("")
+  const [email, setEmail] = React.useState("")
   const [loading, setLoading] = React.useState(false)
   const [securityModalOpen, setSecurityModalOpen] = React.useState(false)
   const [confirmOpen, setConfirmOpen] = React.useState(false)
@@ -38,6 +39,7 @@ export function AccountTab() {
     if (profile) {
       setName(profile.name || "")
       setUsername(profile.username || "")
+      setEmail(profile.email || "")
     }
   }, [profile])
 
@@ -47,14 +49,14 @@ export function AccountTab() {
       const res = await fetch("/api/settings/account", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, username }),
+        body: JSON.stringify({ name, username, email }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.detail)
 
       await mutate()
       // Refresh NextAuth session so name in topbar updates
-      await update({ name: data.profile.name, username: data.profile.username })
+      await update({ name: data.profile.name, username: data.profile.username, email: data.profile.email })
       toast.success("Informasi akun pengguna berhasil diperbarui")
     } catch (err: any) {
       toast.error(err.message || "Gagal memperbarui akun")
@@ -66,10 +68,12 @@ export function AccountTab() {
   const handleSaveSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return toast.error("Nama tidak boleh kosong")
+    if (!email.trim()) return toast.error("Email tidak boleh kosong")
     setConfirmOpen(true)
   }
 
   const user = session?.user
+  const isMasterAdmin = user?.role === "master_admin"
 
   return (
     <>
@@ -98,12 +102,14 @@ export function AccountTab() {
           {/* Row 1 Kanan: Email */}
           <div className="space-y-2">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Alamat Email <span className="text-muted-foreground/50 normal-case font-normal">(tidak dapat diubah)</span>
+              Alamat Email {!isMasterAdmin && <span className="text-muted-foreground/50 normal-case font-normal">(hanya Master Admin)</span>}
             </Label>
             <Input
-              value={user?.email || ""}
-              disabled
-              className="rounded-xl bg-muted/40 text-muted-foreground"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="cth. owner@tahsin.com"
+              disabled={fetching || loading || !isMasterAdmin}
+              className={isMasterAdmin ? "rounded-xl text-sm" : "rounded-xl text-sm bg-muted/40 text-muted-foreground cursor-not-allowed"}
             />
           </div>
 

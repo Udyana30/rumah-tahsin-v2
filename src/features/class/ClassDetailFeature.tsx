@@ -57,46 +57,44 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
 
   const user = session?.user
   const isAdmin = user?.role === "admin"
-  const isStaff = user?.role === "admin" || user?.role === "bendahara"
+  const canManageClass = user?.role === "master_admin" || user?.role === "admin"
 
-  // Initialize states from fetched data
+  // Initialize states synchronously from fetched data to prevent layout flickering & toggle state jumps
   const initialLoadedIdRef = React.useRef<string | null>(null)
-  React.useEffect(() => {
-    if (kelas && initialLoadedIdRef.current !== kelas.id) {
-      initialLoadedIdRef.current = kelas.id
-      setInfoState({
-        nama: kelas.nama,
-        biaya: kelas.biaya,
-        biayaBerlakuMulai: kelas.biayaBerlakuMulai,
-        kapasitas: kelas.kapasitas,
-        periodeId: kelas.periodeId || "global",
-        deskripsi: kelas.deskripsi || "",
-        instruksi: kelas.instruksi || "",
-        aktif: kelas.aktif,
-        jadwal: Array.isArray(kelas.jadwal) ? kelas.jadwal : [],
-        gambarUrls: kelas.gambarUrls || [],
-        prerequisiteIds: kelas.prerequisiteIds || []
-      })
+  if (kelas && initialLoadedIdRef.current !== kelas.id) {
+    initialLoadedIdRef.current = kelas.id
+    setInfoState({
+      nama: kelas.nama,
+      biaya: kelas.biaya,
+      biayaBerlakuMulai: kelas.biayaBerlakuMulai,
+      kapasitas: kelas.kapasitas,
+      periodeId: kelas.periodeId || "global",
+      deskripsi: kelas.deskripsi || "",
+      instruksi: kelas.instruksi || "",
+      aktif: kelas.aktif,
+      jadwal: Array.isArray(kelas.jadwal) ? kelas.jadwal : [],
+      gambarUrls: kelas.gambarUrls || [],
+      prerequisiteIds: kelas.prerequisiteIds || []
+    })
 
-      let parsed: FormFieldSchema[] = []
-      if (kelas.formSchema) {
-        if (Array.isArray(kelas.formSchema)) {
-          parsed = kelas.formSchema
-        } else {
-          try {
-            parsed = JSON.parse(kelas.formSchema as unknown as string)
-          } catch {
-            parsed = []
-          }
+    let parsed: FormFieldSchema[] = []
+    if (kelas.formSchema) {
+      if (Array.isArray(kelas.formSchema)) {
+        parsed = kelas.formSchema
+      } else {
+        try {
+          parsed = JSON.parse(kelas.formSchema as unknown as string)
+        } catch {
+          parsed = []
         }
       }
-      const normalized = parsed.map((f) => ({
-        ...f,
-        type: f.type === ("select" as any) ? "dropdown" : f.type,
-      }))
-      setFormSchema(normalized)
     }
-  }, [kelas])
+    const normalized = parsed.map((f) => ({
+      ...f,
+      type: f.type === ("select" as any) ? "dropdown" : f.type,
+    }))
+    setFormSchema(normalized)
+  }
 
   // Compute if form has unsaved changes
   const hasUnsavedChanges = React.useMemo(() => {
@@ -384,18 +382,20 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
               <RotateCcw className="w-4 h-4" /> Refresh
             </Button>
           )}
-          <Button 
-            onClick={handleSave} 
-            disabled={saving} 
-            data-testid="btn-save-kelas" 
-            className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-sm text-xs font-bold h-9 px-4"
-          >
-            {saving ? (
-              <><Loader2 className="w-4 h-4 animate-spin" /> Menyimpan...</>
-            ) : (
-              <><Save className="w-4 h-4" /> Simpan Form</>
-            )}
-          </Button>
+          {canManageClass && (
+            <Button 
+              onClick={handleSave} 
+              disabled={saving} 
+              data-testid="btn-save-kelas" 
+              className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-sm text-xs font-bold h-9 px-4"
+            >
+              {saving ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Menyimpan...</>
+              ) : (
+                <><Save className="w-4 h-4" /> Simpan Form</>
+              )}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -432,7 +432,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
           <ClassInfoTab 
             kelas={kelas} 
             periodes={periodes} 
-            isStaff={isStaff}
+            isStaff={canManageClass}
             infoState={infoState}
             setInfoState={setInfoState}
             pendingFiles={pendingFiles}

@@ -8,9 +8,9 @@ interface LoadingSpinnerProps {
 }
 
 const sizes = {
-  sm: { outer: "w-10 h-10", badge: "w-4 h-4", text: "text-[8px]", label: "text-[9px]" },
-  md: { outer: "w-16 h-16", badge: "w-6 h-6", text: "text-[8px]", label: "text-xs" },
-  lg: { outer: "w-24 h-24", badge: "w-9 h-9", text: "text-[10px]", label: "text-sm" },
+  sm: { outer: "w-10 h-10", badge: "w-5 h-5", label: "text-[9px]" },
+  md: { outer: "w-16 h-16", badge: "w-8 h-8", label: "text-xs" },
+  lg: { outer: "w-24 h-24", badge: "w-12 h-12", label: "text-sm" },
 }
 
 export function LoadingSpinner({
@@ -26,7 +26,7 @@ export function LoadingSpinner({
     : { outer: "border-primary/20", mid: "border-t-primary border-r-primary/40 border-b-transparent border-l-transparent", inner: "border-b-primary/60 border-t-transparent border-l-transparent border-r-transparent" }
 
   const orbitColor = isWhite ? "bg-white" : "bg-primary"
-  const badgeBg = isWhite ? "bg-white/15 border-white/30 text-white" : "bg-primary/15 border-primary/25 text-primary"
+  const badgeBg = isWhite ? "bg-white/15 border-white/30" : "bg-primary/15 border-primary/25"
   const labelColor = isWhite ? "text-white/60" : "text-muted-foreground"
   const dotColor = isWhite ? "bg-white/60" : "bg-primary/60"
 
@@ -66,16 +66,21 @@ export function LoadingSpinner({
           }}
         />
 
-        {/* Centre badge */}
+        {/* Centre badge — logo RTA */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div
             className={cn(
-              "rounded-[6px] border flex items-center justify-center font-black",
-              s.badge, s.text, badgeBg,
+              "rounded-lg border overflow-hidden flex items-center justify-center p-1",
+              s.badge, badgeBg,
             )}
             style={{ animation: "pulse 2s ease-in-out infinite" }}
           >
-            RT
+            <img
+              src="/RTA.webp"
+              alt="Logo RTA"
+              draggable={false}
+              className="w-full h-full object-contain select-none"
+            />
           </div>
         </div>
       </div>

@@ -27,7 +27,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
   const router = useRouter()
   const { data: session } = useSession()
   const user = session?.user
-  const isAdmin = user?.role === "admin"
+  const canManageGroup = user?.role === "master_admin" || user?.role === "admin"
 
   const { group, isLoading, removeStudent, mutate } = useGroupDetail(groupId)
   const { groups, classes } = useGroups()
@@ -108,7 +108,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
           >
             <RefreshCw className="w-4 h-4" /> Segarkan
           </Button>
-          {isAdmin && (
+          {canManageGroup && (
             <>
               <Button
                 variant="outline"
@@ -128,22 +128,32 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
         </div>
       </div>
 
-      {/* Row 2: Class Induk Badge on the left, Group Name on the right */}
-      <div className="flex flex-row items-center gap-3.5 pt-1 pb-2">
-        <div 
-          onClick={() => router.push(`/classes/${group.kelasId}`)}
-          className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary cursor-pointer transition-all duration-200 shadow-sm shrink-0"
-          title="Buka Kelas Induk"
-        >
-          <IconKelasInduk className="w-5 h-5" />
-          <span className="text-sm font-extrabold font-mono tracking-tight">
-            {group.kelas_nama || "—"}
-          </span>
+      {/* Row 2: Header with Class Induk Badge, Group Title, and Periode Badge aligned on the far right */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1 pb-2">
+        <div className="flex flex-wrap items-center gap-3.5">
+          <div 
+            onClick={() => router.push(`/classes/${group.kelasId}`)}
+            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary cursor-pointer transition-all duration-200 shadow-sm shrink-0"
+            title="Buka Kelas Induk"
+          >
+            <IconKelasInduk className="w-5 h-5" />
+            <span className="text-sm font-extrabold font-mono tracking-tight">
+              {group.kelas_nama || "—"}
+            </span>
+          </div>
+
+          <h1 className="text-3xl font-black tracking-tight text-foreground">
+            {group.nama}
+          </h1>
         </div>
 
-        <h1 className="text-3xl font-black tracking-tight text-foreground">
-          {group.nama}
-        </h1>
+        {/* Badge Periode aligned on the far right */}
+        {group.periode_nama && (
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border/15 bg-card/70 backdrop-blur-sm text-foreground text-xs font-bold shrink-0 shadow-sm">
+            <span className="text-[9px] text-muted-foreground font-black uppercase tracking-wider">Periode:</span>
+            <span className="font-extrabold text-foreground">{group.periode_nama}</span>
+          </div>
+        )}
       </div>
 
       {/* Columns: Info Left, Students Right */}
@@ -153,12 +163,12 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
         <div className="space-y-6">
           
           {/* Card Info Kelompok */}
-          <div className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 p-5 rounded-2xl space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground border-b border-border/10 pb-2">
+          <div className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 p-5 rounded-2xl space-y-2.5">
+            <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground border-b border-border/10 pb-1.5">
               Detail Kelompok
             </h3>
             
-            <div className="space-y-3.5">
+            <div className="space-y-3 pt-0.5">
               <div>
                 <Label className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Kapasitas Slot</Label>
                 <div className="flex items-center gap-1.5 mt-0.5">
@@ -179,14 +189,18 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
                 </div>
               </div>
 
-              {group.deskripsi && (
-                <div>
-                  <Label className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Deskripsi Kelompok</Label>
+              <div>
+                <Label className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Deskripsi Kelompok</Label>
+                {group.deskripsi ? (
                   <p className="text-xs text-foreground/80 mt-1 leading-relaxed bg-background/40 p-3 rounded-xl border border-border/10 shadow-inner">
                     {group.deskripsi}
                   </p>
-                </div>
-              )}
+                ) : (
+                  <p className="text-xs text-muted-foreground/60 italic mt-1 leading-relaxed bg-background/20 p-3 rounded-xl border border-dashed border-border/15">
+                    Belum ada rincian deskripsi untuk kelompok belajar ini.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -233,13 +247,13 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
                     <th className="px-4 py-3">Nama Siswa</th>
                     <th className="px-4 py-3">Gender</th>
                     <th className="px-4 py-3">No. WhatsApp</th>
-                    {isAdmin && <th className="px-4 py-3 text-right">Aksi</th>}
+                    {canManageGroup && <th className="px-4 py-3 text-right">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/10">
                   {studentsList.length === 0 ? (
                     <tr>
-                      <td colSpan={isAdmin ? 5 : 4} className="px-4 py-12 text-center text-muted-foreground italic font-semibold">
+                      <td colSpan={canManageGroup ? 5 : 4} className="px-4 py-12 text-center text-muted-foreground italic font-semibold">
                         Belum ada siswa aktif terdaftar di kelompok ini.
                       </td>
                     </tr>
@@ -252,7 +266,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
                           <td className="px-4 py-3 font-extrabold text-foreground">{s.nama}</td>
                           <td className="px-4 py-3 text-muted-foreground">{s.jenisKelamin === "Laki_laki" ? "Laki-laki" : s.jenisKelamin === "Perempuan" ? "Perempuan" : s.jenisKelamin}</td>
                           <td className="px-4 py-3 text-muted-foreground font-mono">{s.whatsapp || "-"}</td>
-                          {isAdmin && (
+                          {canManageGroup && (
                             <td className="px-4 py-3 text-right flex justify-end gap-1.5">
                               <Button
                                 onClick={() => handleOpenMove(s)}
@@ -286,7 +300,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
       </div>
 
       {/* Modular Dialog Components */}
-      {isAdmin && (
+      {canManageGroup && (
         <>
           {/* Edit Group Dialog */}
           <GroupDialogEdit

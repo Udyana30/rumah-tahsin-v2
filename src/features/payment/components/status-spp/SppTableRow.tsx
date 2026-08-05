@@ -5,10 +5,9 @@ import { UserRoundX, Layers, Calendar, GraduationCap } from "lucide-react"
 import { IconWhatsApp, IconKelasInduk } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { SppPerKelasRow } from "../../types"
-import { ArrearEntry, formatDynamicArrearMonths } from "../../utils/spp-arrears"
+import { ArrearEntry, formatDynamicArrearMonths, formatDynamicArrearMonthsWithYear } from "../../utils/spp-arrears"
 import { INDO_MONTHS_LONG, INDO_MONTHS_SHORT } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
-import { cn } from "@/lib/utils"
 
 export interface SppTableRowProps {
   mode?: "rekap" | "tunggakan"
@@ -131,8 +130,10 @@ export const SppTableRow = React.memo(function SppTableRow({
         kelompok: entry.kelompok,
         whatsapp: entry.whatsapp,
         tanggalDaftar: entry.tanggalDaftar,
+        status: (entry.row as any)?.status || row?.status || "Aktif",
         pembayaran: entry.row?.pembayaran || row?.pembayaran || [],
         riwayatKelas: entry.row?.riwayatKelas || row?.riwayatKelas || [],
+        riwayatStudi: (entry.row as any)?.riwayatStudi || (row as any)?.riwayatStudi || [],
       }
     }
     return {
@@ -142,8 +143,10 @@ export const SppTableRow = React.memo(function SppTableRow({
       kelompok: row?.kelompok ?? "",
       whatsapp: row?.whatsapp ?? null,
       tanggalDaftar: row?.tanggalDaftar ?? null,
+      status: row?.status || "Aktif",
       pembayaran: row?.pembayaran || [],
       riwayatKelas: row?.riwayatKelas || [],
+      riwayatStudi: (row as any)?.riwayatStudi || [],
     }
   }, [entry, row])
 
@@ -186,6 +189,9 @@ export const SppTableRow = React.memo(function SppTableRow({
 
   const monthRangeText = React.useMemo(() => {
     if (!entry) return ""
+    if (entry.overdueMonths && entry.overdueMonths.length > 0) {
+      return formatDynamicArrearMonthsWithYear(entry.overdueMonths, INDO_MONTHS_LONG)
+    }
     return formatDynamicArrearMonths(entry.overdueMonthIndices, INDO_MONTHS_LONG)
   }, [entry])
 
@@ -286,12 +292,24 @@ export const SppTableRow = React.memo(function SppTableRow({
             return (
               <td key={index} className="px-0.5 py-3 text-center w-9 whitespace-nowrap">
                 <div className="flex items-center justify-center">
-                  {classStatus.isGraduatedFromClass ? (
+                  {classStatus.isCuti ? (
                     <div
-                      title={`Lulus dari ${classStatus.graduatedFromNama || studentData.kelas}`}
+                      title="Cuti Studi"
+                      className="w-5.5 h-5.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 dark:from-amber-600 dark:to-orange-600 border-t border-l border-white/40 dark:border-white/10 border-r border-b border-black/15 shadow-[1px_1px_3px_rgba(245,158,11,0.3),_inset_0_1.5px_2px_rgba(255,255,255,0.4)] dark:shadow-[1px_1px_2px_rgba(0,0,0,0.3)] hover:scale-105 transition-transform"
+                    />
+                  ) : (classStatus.isLulusSystem || classStatus.isGraduatedFromClass) ? (
+                    <div
+                      title={`Lulus (${classStatus.graduatedFromNama || studentData.kelas || "Studi"})`}
                       className="w-5.5 h-5.5 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 dark:from-purple-600 dark:to-indigo-800 text-white flex items-center justify-center border-t border-l border-white/40 dark:border-white/10 border-r border-b border-black/15 shadow-[1px_1px_3px_rgba(147,51,234,0.3),_inset_0_1.5px_2px_rgba(255,255,255,0.4)] dark:shadow-[1px_1px_2px_rgba(0,0,0,0.3)] hover:scale-105 transition-transform"
                     >
                       <GraduationCap className="w-3 h-3 text-white" />
+                    </div>
+                  ) : classStatus.isKeluarSystem ? (
+                    <div
+                      title="Keluar / Berhenti Studi"
+                      className="w-5.5 h-5.5 rounded-full bg-gradient-to-br from-rose-600 to-red-700 text-white flex items-center justify-center border-t border-l border-white/40 border-r border-b border-black/15 shadow-[1px_1px_3px_rgba(225,29,72,0.3)] hover:scale-105 transition-transform text-[8px] font-black"
+                    >
+                      K
                     </div>
                   ) : isLunas ? (
                     <div
@@ -301,7 +319,7 @@ export const SppTableRow = React.memo(function SppTableRow({
                   ) : isOverdue ? (
                     <div
                       title="Menunggak SPP"
-                      className="w-5.5 h-5.5 rounded-full bg-gradient-to-br from-amber-400 to-amber-500 dark:from-amber-500 dark:to-amber-600 border-t border-l border-white/60 dark:border-white/20 border-r border-b border-black/15 shadow-[1px_1px_3px_rgba(245,158,11,0.3),_inset_0_1.5px_2px_rgba(255,255,255,0.5)] dark:shadow-[1px_1px_2px_rgba(0,0,0,0.4)] hover:scale-105 transition-transform"
+                      className="w-5.5 h-5.5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 dark:from-rose-600 dark:to-red-700 border-t border-l border-white/40 dark:border-white/10 border-r border-b border-black/15 shadow-[1px_1px_3px_rgba(225,29,72,0.3),_inset_0_1.5px_2px_rgba(255,255,255,0.4)] dark:shadow-[1px_1px_2px_rgba(0,0,0,0.3)] hover:scale-105 transition-transform"
                     />
                   ) : (
                     <div

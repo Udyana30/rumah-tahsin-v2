@@ -27,6 +27,8 @@ export interface Kelompok {
   id: string
   kelasId: string
   kelas_nama?: string
+  periodeId?: string | null
+  periode_nama?: string | null
   nama: string
   deskripsi?: string | null
   jadwal: ScheduleSlot[] | any
@@ -48,4 +50,10 @@ export interface Kelas {
   jadwal: string[] | any
   aktif: boolean
   periodeId?: string | null
+}
+
+export interface PeriodePendaftaran {
+  id: string
+  nama: string
+  aktif: boolean
 }

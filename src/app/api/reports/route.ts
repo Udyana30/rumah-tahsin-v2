@@ -1,18 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/app/api/auth/[...nextauth]/route"
 import { ReportService } from "@/features/reports/services/report.service"
+import { authorizeRequest } from "@/utils/auth-utils"
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session || !session.user) {
-      return NextResponse.json({ detail: "Sesi habis, silakan login ulang" }, { status: 401 })
-    }
-
-    if (session.user.role !== "admin" && session.user.role !== "bendahara") {
-      return NextResponse.json({ detail: "Akses ditolak" }, { status: 403 })
-    }
+    const { authorized, response } = await authorizeRequest("report:view")
+    if (!authorized) return response!
 
     const { searchParams } = new URL(req.url)
     const bulanAwal = searchParams.get("bulanAwal") || "Jan"

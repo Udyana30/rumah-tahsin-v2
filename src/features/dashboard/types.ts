@@ -52,6 +52,14 @@ export interface PendaftarTerbaru {
   tanggalDaftar: string
   kelasNama: string
   submittedAt: string
+  utmSource?: string | null
+}
+
+export interface MarketingAttributionItem {
+  name: string
+  count: number
+  percentage: number
+  color: string
 }
 
 export interface DashboardStats {
@@ -69,6 +77,7 @@ export interface DashboardStats {
   pendaftarBelumKelompokClasses?: PendaftarBelumKelompokClass[]
   rekapPendaftaranPeriode?: RekapPendaftaranPeriode[]
   pendaftarTerbaruList?: PendaftarTerbaru[]
+  marketingAttribution?: MarketingAttributionItem[]
   verifikasiSPP: number
   rekapKeuangan: RekapKeuangan[]
   statusSPP: StatusSPP[]

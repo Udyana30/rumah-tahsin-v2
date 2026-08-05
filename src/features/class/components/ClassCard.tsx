@@ -103,7 +103,7 @@ export function ClassCard({ kelas }: ClassCardProps) {
                 Kapasitas
               </span>
               <span className="text-xs font-extrabold text-foreground truncate block">
-                {kelas.siswa_count || 0} / {kelas.kapasitas}
+                {kelas.total_kelompok_kapasitas ?? 0} / {kelas.kapasitas}
               </span>
             </div>
           </div>

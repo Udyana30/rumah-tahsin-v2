@@ -3,16 +3,21 @@ import { prisma } from "@/lib/prisma"
 export class GroupService {
   static async listAllKelompok() {
     const kelompokList = await prisma.kelompok.findMany({
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: "desc" },
+      include: {
+        periode: { select: { id: true, nama: true } },
+        kelas: {
+          select: {
+            nama: true,
+            periodeId: true,
+            periode: { select: { id: true, nama: true } }
+          }
+        }
+      }
     })
 
     return Promise.all(
       kelompokList.map(async (k) => {
-        const kelasDoc = await prisma.kelas.findUnique({
-          where: { id: k.kelasId },
-          select: { nama: true }
-        })
-
         const siswaCount = await prisma.siswaKelompok.count({
           where: {
             kelompokId: k.id,
@@ -20,9 +25,23 @@ export class GroupService {
           }
         })
 
+        const periodeNama = k.periode?.nama || k.kelas.periode?.nama || null
+        const effectivePeriodeId = k.periodeId || k.kelas.periodeId || null
+
         return {
-          ...k,
-          kelas_nama: kelasDoc?.nama || "—",
+          id: k.id,
+          kelasId: k.kelasId,
+          periodeId: effectivePeriodeId,
+          nama: k.nama,
+          deskripsi: k.deskripsi,
+          jadwal: k.jadwal,
+          kapasitas: k.kapasitas,
+          prefixNis: k.prefixNis,
+          lastSeq: k.lastSeq,
+          createdAt: k.createdAt,
+          updatedAt: k.updatedAt,
+          kelas_nama: k.kelas?.nama || "—",
+          periode_nama: periodeNama,
           siswa_count: siswaCount
         }
       })
@@ -31,14 +50,19 @@ export class GroupService {
 
   static async getKelompokDetail(id: string) {
     const kelompok = await prisma.kelompok.findUnique({
-      where: { id }
+      where: { id },
+      include: {
+        periode: { select: { id: true, nama: true } },
+        kelas: {
+          select: {
+            nama: true,
+            periodeId: true,
+            periode: { select: { id: true, nama: true } }
+          }
+        }
+      }
     })
     if (!kelompok) return null
-
-    const kelasDoc = await prisma.kelas.findUnique({
-      where: { id: kelompok.kelasId },
-      select: { nama: true }
-    })
 
     const studentJunctions = await prisma.siswaKelompok.findMany({
       where: {
@@ -56,10 +80,23 @@ export class GroupService {
     })
 
     const students = studentJunctions.map((j) => j.siswa)
+    const periodeNama = kelompok.periode?.nama || kelompok.kelas.periode?.nama || null
+    const effectivePeriodeId = kelompok.periodeId || kelompok.kelas.periodeId || null
 
     return {
-      ...kelompok,
-      kelas_nama: kelasDoc?.nama || "—",
+      id: kelompok.id,
+      kelasId: kelompok.kelasId,
+      periodeId: effectivePeriodeId,
+      nama: kelompok.nama,
+      deskripsi: kelompok.deskripsi,
+      jadwal: kelompok.jadwal,
+      kapasitas: kelompok.kapasitas,
+      prefixNis: kelompok.prefixNis,
+      lastSeq: kelompok.lastSeq,
+      createdAt: kelompok.createdAt,
+      updatedAt: kelompok.updatedAt,
+      kelas_nama: kelompok.kelas?.nama || "—",
+      periode_nama: periodeNama,
       siswa: students
     }
   }
@@ -68,6 +105,7 @@ export class GroupService {
     nama: string
     deskripsi?: string
     kelasId: string
+    periodeId?: string | null
     jadwal: any
     kapasitas?: number
     prefixNis?: string
@@ -82,6 +120,7 @@ export class GroupService {
     return prisma.kelompok.create({
       data: {
         kelasId: data.kelasId,
+        periodeId: data.periodeId || null,
         nama: data.nama,
         deskripsi: data.deskripsi || "",
         jadwal: data.jadwal ?? [],
@@ -96,6 +135,7 @@ export class GroupService {
     nama: string
     deskripsi?: string
     kelasId: string
+    periodeId?: string | null
     jadwal: any
     kapasitas?: number
     prefixNis?: string
@@ -114,10 +154,11 @@ export class GroupService {
       throw new Error("Kelas induk tidak ditemukan")
     }
 
-    return prisma.kelompok.update({
+    await prisma.kelompok.update({
       where: { id },
       data: {
         kelasId: data.kelasId,
+        ...(data.periodeId !== undefined ? { periodeId: data.periodeId || null } : {}),
         nama: data.nama,
         deskripsi: data.deskripsi || "",
         jadwal: data.jadwal ?? [],
@@ -125,6 +166,8 @@ export class GroupService {
         prefixNis: data.prefixNis || ""
       }
     })
+
+    return this.getKelompokDetail(id)
   }
 
   static async deleteKelompok(id: string) {

@@ -11,6 +11,8 @@ import { PeriodeTab } from "./components/tabs/PeriodeTab"
 import { WhatsAppTab } from "./components/tabs/WhatsAppTab"
 import { AppearanceTab } from "./components/tabs/AppearanceTab"
 import { NotificationTab } from "./components/tabs/NotificationTab"
+import { MetaAdsTab } from "./components/tabs/MetaAdsTab"
+import { Target } from "lucide-react"
 
 import { usePersistedQueryState } from "@/hooks/usePersistedQueryState"
 
@@ -18,13 +20,14 @@ const SECTIONS = [
   { id: "account", label: "Akun Pengguna", icon: User },
   { id: "rekening", label: "Kelola Rekening", icon: CreditCard },
   { id: "periode", label: "Periode Pendaftaran", icon: Calendar },
+  { id: "meta", label: "Meta Ads", icon: Target },
   { id: "notifikasi", label: "Notifikasi Push", icon: Bell },
   { id: "whatsapp", label: "Template WA", icon: IconWhatsApp },
   { id: "tampilan", label: "Tampilan", icon: Palette },
 ] as const
 
 type SectionId = (typeof SECTIONS)[number]["id"]
-const VALID_TABS: readonly SectionId[] = ["account", "rekening", "periode", "notifikasi", "whatsapp", "tampilan"]
+const VALID_TABS: readonly SectionId[] = ["account", "rekening", "periode", "meta", "notifikasi", "whatsapp", "tampilan"]
 
 export function SettingsFeature() {
   const [active, setActive] = usePersistedQueryState<SectionId>("tab", "account", VALID_TABS)
@@ -34,6 +37,7 @@ export function SettingsFeature() {
       case "account":    return <AccountTab />
       case "rekening":   return <BankAccountsTab />
       case "periode":    return <PeriodeTab />
+      case "meta":       return <MetaAdsTab />
       case "notifikasi": return <NotificationTab />
       case "whatsapp":   return <WhatsAppTab />
       case "tampilan":   return <AppearanceTab />

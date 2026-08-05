@@ -7,9 +7,6 @@ import { formatRupiah } from "../utils/export-reports"
 
 const BULAN_OPT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
-/**
- * Checks whether a month is prior to a student's registration date.
- */
 function isBeforeRegistration(
   tanggalDaftarInput: Date | string | null | undefined,
   targetYear: number,
@@ -19,13 +16,11 @@ function isBeforeRegistration(
   const d = new Date(tanggalDaftarInput)
   if (isNaN(d.getTime())) return false
 
-  const monthIdx = BULAN_OPT.findIndex(
-    (m) => m.toLowerCase() === monthName.toLowerCase()
-  )
+  const monthIdx = BULAN_OPT.findIndex((m) => m.toLowerCase() === monthName.toLowerCase())
   if (monthIdx === -1) return false
 
   const regYear = d.getFullYear()
-  const regMonth = d.getMonth() // 0 = Jan, 1 = Feb, ..., 11 = Des
+  const regMonth = d.getMonth()
 
   if (regYear > targetYear) return true
   if (regYear < targetYear) return false
@@ -50,6 +45,12 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
   const grandTotal = Object.values(totals).reduce((s, v) => s + v, 0)
   const isSummary = data.mode === "summary" || data.mode === "group_summary"
 
+  const kelompokTitle = data.kelompok
+    ? data.kelompok.toLowerCase().startsWith("kelompok")
+      ? data.kelompok
+      : `Kelompok ${data.kelompok}`
+    : ""
+
   return (
     <div className="overflow-hidden flex flex-col w-full transition-all duration-300">
       
@@ -59,12 +60,12 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
           <h3 className="text-sm font-black text-foreground">
             {data.mode === "summary" && "Pratinjau Rangkuman Kelas"}
             {data.mode === "group_summary" && `Rangkuman Kelompok — Kelas ${data.kelas}`}
-            {data.mode === "detail" && `Detail Pembayaran Siswa — Kelompok ${data.kelompok}`}
+            {data.mode === "detail" && `Detail Pembayaran Siswa — ${kelompokTitle}`}
           </h3>
           <p className="text-xs text-muted-foreground font-medium mt-0.5">
             {data.mode === "summary" && `Rekapitulasi pembayaran SPP per kelas tahun ${data.tahun}`}
             {data.mode === "group_summary" && `Rekapitulasi pembayaran SPP per kelompok di kelas ${data.kelas} tahun ${data.tahun}`}
-            {data.mode === "detail" && `Rincian pembayaran per siswa di kelompok ${data.kelompok} kelas ${data.kelas} tahun ${data.tahun}`}
+            {data.mode === "detail" && `Rincian pembayaran per siswa di ${kelompokTitle.toLowerCase()} kelas ${data.kelas} tahun ${data.tahun}`}
           </p>
         </div>
       </div>
@@ -145,8 +146,11 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
                     )}
 
                     {activeBulan.map((b) => {
-                      const val = row[b.toLowerCase()] || 0
+                      const mKey = b.toLowerCase()
+                      const val = row[mKey] || 0
                       const isBeforeReg = isBeforeRegistration(row.tanggalDaftar, data.tahun, b)
+                      const isCutiMonth = !isSummary && Array.isArray(row.cutiMonths) && row.cutiMonths.includes(mKey)
+                      const isInactiveMonth = !isSummary && Array.isArray(row.inactiveMonths) && row.inactiveMonths.includes(mKey)
 
                       return (
                         <td key={b} className="px-3 py-3.5 text-right font-mono text-[11px]">
@@ -154,6 +158,24 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
                             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                               {formatRupiah(val)}
                             </span>
+                          ) : isCutiMonth ? (
+                            <div className="flex items-center justify-end">
+                              <span
+                                title="Masa Cuti Studi (Bebas SPP)"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 select-none"
+                              >
+                                Cuti
+                              </span>
+                            </div>
+                          ) : isInactiveMonth ? (
+                            <div className="flex items-center justify-end">
+                              <span
+                                title="Siswa Lulus / Keluar"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/20 select-none"
+                              >
+                                —
+                              </span>
+                            </div>
                           ) : isBeforeReg ? (
                             <div title="Belum Terdaftar" className="flex items-center justify-end">
                               <UserRoundX className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
@@ -184,7 +206,12 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
                     </td>
                   </>
                 ) : (
-                  <td colSpan={2} className="px-5 py-4 text-xs text-rose-700 dark:text-rose-300">TOTAL</td>
+                  <>
+                    <td className="px-5 py-4 text-xs text-rose-700 dark:text-rose-300">TOTAL</td>
+                    <td className="px-5 py-4 text-xs text-rose-700 dark:text-rose-300 font-extrabold">
+                      {rows.length} Siswa
+                    </td>
+                  </>
                 )}
 
                 {activeBulan.map((b) => (

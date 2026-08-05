@@ -17,9 +17,12 @@ export class ClassService {
 
     return Promise.all(
       classes.map(async (k) => {
-        const kelompokCount = await prisma.kelompok.count({
-          where: { kelasId: k.id }
+        const kelompokList = await prisma.kelompok.findMany({
+          where: { kelasId: k.id },
+          select: { kapasitas: true }
         })
+        const kelompokCount = kelompokList.length
+        const totalKelompokKapasitas = kelompokList.reduce((sum, g) => sum + (g.kapasitas || 0), 0)
 
         const pendaftarCount = await prisma.pendaftarDinamis.count({
           where: {
@@ -41,6 +44,7 @@ export class ClassService {
         return {
           ...k,
           kelompok_count: kelompokCount,
+          total_kelompok_kapasitas: totalKelompokKapasitas,
           pendaftar_count: pendaftarCount,
           siswa_count: siswaCount,
           prerequisiteClasses,

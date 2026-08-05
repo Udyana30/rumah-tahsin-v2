@@ -3,9 +3,9 @@
 import * as React from "react"
 import { BookOpen, FolderGit2, Layers } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { SelectItem } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { FilterButton, FilterSelect } from "@/components/ui/filter-controls"
+import { FilterButton } from "@/components/ui/filter-controls"
+import { SearchableSelect, SearchableSelectOption } from "@/components/ui/searchable-select"
 import { Kelas, Kelompok, Periode } from "../../types"
 
 interface FilterAkademikDialogProps {
@@ -53,10 +53,28 @@ export function FilterAkademikDialog({
     }
   }, [tempKelas, kelompokList, tempKelompok])
 
-  const filteredKelompokOptions = React.useMemo(() => {
+  const filteredKelompokList = React.useMemo(() => {
     if (tempKelas === "semua") return kelompokList
     return kelompokList.filter((k) => k.kelasId === tempKelas)
   }, [kelompokList, tempKelas])
+
+  const kelasOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "semua", label: "Semua Kelas" }]
+    kelasList.filter((k) => k.aktif).forEach((k) => opts.push({ value: k.id, label: k.nama }))
+    return opts
+  }, [kelasList])
+
+  const kelompokOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "semua", label: "Semua Kelompok" }]
+    filteredKelompokList.forEach((k) => opts.push({ value: k.id, label: k.nama }))
+    return opts
+  }, [filteredKelompokList])
+
+  const periodeOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "semua", label: "Semua Periode" }]
+    periodeList.forEach((p) => opts.push({ value: p.id, label: p.nama }))
+    return opts
+  }, [periodeList])
 
   const hasActiveFilter = selectedKelas !== "semua" || selectedKelompok !== "semua" || selectedPeriode !== "semua"
 
@@ -79,53 +97,47 @@ export function FilterAkademikDialog({
         <div className="space-y-4 py-2">
           {/* Class Filter */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Kelas</label>
-            <FilterSelect
+            <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <BookOpen className="w-3.5 h-3.5 text-primary" /> Kelas
+            </label>
+            <SearchableSelect
+              options={kelasOptions}
               value={tempKelas}
               onValueChange={setTempKelas}
               placeholder="Pilih Kelas"
-              icon={<BookOpen className="w-3.5 h-3.5 text-primary shrink-0" />}
-              width="w-full"
-            >
-              <SelectItem value="semua" className="text-xs">Semua Kelas</SelectItem>
-              {kelasList.filter((k) => k.aktif).map((k) => (
-                <SelectItem key={k.id} value={k.id} className="text-xs">{k.nama}</SelectItem>
-              ))}
-            </FilterSelect>
+              searchPlaceholder="Cari kelas..."
+              threshold={15}
+            />
           </div>
 
           {/* Kelompok Filter */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Kelompok</label>
-            <FilterSelect
+            <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <FolderGit2 className="w-3.5 h-3.5 text-amber-500" /> Kelompok
+            </label>
+            <SearchableSelect
+              options={kelompokOptions}
               value={tempKelompok}
               onValueChange={setTempKelompok}
               placeholder="Pilih Kelompok"
-              icon={<FolderGit2 className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-              width="w-full"
-            >
-              <SelectItem value="semua" className="text-xs">Semua Kelompok</SelectItem>
-              {filteredKelompokOptions.map((k) => (
-                <SelectItem key={k.id} value={k.id} className="text-xs">{k.nama}</SelectItem>
-              ))}
-            </FilterSelect>
+              searchPlaceholder="Cari kelompok..."
+              threshold={15}
+            />
           </div>
 
           {/* Periode Filter */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Periode</label>
-            <FilterSelect
+            <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5 text-emerald-500" /> Periode
+            </label>
+            <SearchableSelect
+              options={periodeOptions}
               value={tempPeriode}
               onValueChange={setTempPeriode}
               placeholder="Pilih Periode"
-              icon={<Layers className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
-              width="w-full"
-            >
-              <SelectItem value="semua" className="text-xs">Semua Periode</SelectItem>
-              {periodeList.map((p) => (
-                <SelectItem key={p.id} value={p.id} className="text-xs">{p.nama}</SelectItem>
-              ))}
-            </FilterSelect>
+              searchPlaceholder="Cari periode..."
+              threshold={15}
+            />
           </div>
         </div>
 

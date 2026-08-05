@@ -1,15 +1,18 @@
 "use client"
 
 import * as React from "react"
-import { Calendar, UserRoundX } from "lucide-react"
+import { Calendar, UserRoundX, Info } from "lucide-react"
 import { StudentPaymentStatusResponse } from "../types/spp.types"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 
 const BULAN_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 6 }, (_, i) => String(currentYear - 3 + i))
 
 interface SppMonthStatusGridProps {
+  student?: any
   studentTanggalDaftar?: string | null
   paymentStatus: StudentPaymentStatusResponse | null
   selectedYear: string
@@ -113,6 +116,7 @@ function PreRegResponsiveGrid({ preRegCount, registrationLabel }: { preRegCount:
 }
 
 export function SppMonthStatusGrid({
+  student,
   studentTanggalDaftar,
   paymentStatus,
   selectedYear,
@@ -121,7 +125,7 @@ export function SppMonthStatusGrid({
   const targetYearNum = parseInt(selectedYear, 10)
 
   // Map month index (0..11) to payment status (0: Belum, 1: Lunas, 2: Menunggu)
-  const monthStatusMap = React.useMemo(() => {
+  const rawPaymentMap = React.useMemo(() => {
     const map = Array(12).fill(0)
     if (!paymentStatus) return map
 
@@ -146,18 +150,46 @@ export function SppMonthStatusGrid({
     return map
   }, [paymentStatus, targetYearNum])
 
-  const activeMonthsCount = BULAN_SHORT.filter(
-    (_, idx) => !isBeforeRegistration(studentTanggalDaftar, targetYearNum, idx)
-  ).length
+  const studentData = React.useMemo(() => {
+    return {
+      ...(student || {}),
+      ...(paymentStatus || {})
+    }
+  }, [student, paymentStatus])
 
-  const lunasCount = BULAN_SHORT.filter((_, idx) => {
-    const isBeforeReg = isBeforeRegistration(studentTanggalDaftar, targetYearNum, idx)
-    return !isBeforeReg && monthStatusMap[idx] === 1
-  }).length
+  // Evaluated status map for 12 months taking study history (Cuti, Lulus, Keluar) into account
+  const monthDetails = React.useMemo(() => {
+    return BULAN_SHORT.map((bName, idx) => {
+      const isBeforeReg = isBeforeRegistration(studentTanggalDaftar, targetYearNum, idx)
+      const rawPay = rawPaymentMap[idx]
+      const classStatus = getStudentClassStatusInMonth(studentData, targetYearNum, idx, studentData.kelas)
+
+      let type: "pre_reg" | "lunas" | "verif" | "cuti" | "lulus" | "keluar" | "belum" = "belum"
+
+      if (isBeforeReg) {
+        type = "pre_reg"
+      } else if (classStatus.isCuti) {
+        type = "cuti"
+      } else if (classStatus.isLulusSystem || classStatus.isGraduatedFromClass) {
+        type = "lulus"
+      } else if (classStatus.isKeluarSystem) {
+        type = "keluar"
+      } else if (rawPay === 1) {
+        type = "lunas"
+      } else if (rawPay === 2) {
+        type = "verif"
+      }
+
+      return { bName, idx, type }
+    })
+  }, [studentTanggalDaftar, targetYearNum, rawPaymentMap, studentData])
+
+  const activeMonthsCount = monthDetails.filter((m) => m.type !== "pre_reg" && m.type !== "cuti" && m.type !== "lulus" && m.type !== "keluar").length
+  const lunasCount = monthDetails.filter((m) => m.type === "lunas").length
 
   const preRegCount = React.useMemo(() => {
-    return BULAN_SHORT.filter((_, idx) => isBeforeRegistration(studentTanggalDaftar, targetYearNum, idx)).length
-  }, [studentTanggalDaftar, targetYearNum])
+    return monthDetails.filter((m) => m.type === "pre_reg").length
+  }, [monthDetails])
 
   const isWholeYearPreReg = preRegCount === 12
   const regLabel = formatRegisterMonthYear(studentTanggalDaftar)
@@ -166,7 +198,7 @@ export function SppMonthStatusGrid({
     <div className="bg-card rounded-2xl shadow-outset p-5 sm:p-6 space-y-4 border border-border/60 dark:border-white/15">
       {/* Header Bar */}
       <div className="border-b border-border/40 pb-3.5 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between">
-        {/* Top Row on Mobile: Title + Badge */}
+        {/* Top Row on Mobile: Title + Info Popover + Badge */}
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <Calendar className="w-4 h-4 text-primary shrink-0" />
@@ -178,6 +210,51 @@ export function SppMonthStatusGrid({
                 SPP Bulanan
               </span>
             </div>
+
+            {/* Info Popover Legend Button */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="w-5 h-5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-colors cursor-pointer shrink-0 ml-0.5"
+                  title="Informasi Indikator Status SPP"
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-3.5 text-xs space-y-2 shadow-xl border-border/60">
+                <div className="font-extrabold text-foreground border-b border-border/40 pb-1.5 flex items-center justify-between">
+                  <span>Keterangan Status SPP</span>
+                  <span className="text-[10px] text-muted-foreground font-semibold">Tahun {selectedYear}</span>
+                </div>
+                <div className="space-y-1.5 font-semibold text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span>Lunas (Sudah Diverifikasi)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+                    <span>Menunggu Verifikasi Pembayaran</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 border border-amber-600 shrink-0" />
+                    <span>Cuti Studi (Bebas Kewajiban SPP)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0" />
+                    <span>Siswa Lulus</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+                    <span>Siswa Keluar</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-400 dark:bg-slate-600 shrink-0" />
+                    <span>Belum Terbayar</span>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Badge aligned with Title on Mobile */}
@@ -226,38 +303,45 @@ export function SppMonthStatusGrid({
           )}
 
           {/* Render active months only (indices from preRegCount to 11) */}
-          {BULAN_SHORT.map((bName, idx) => {
+          {monthDetails.map(({ bName, idx, type }) => {
             if (idx < preRegCount) return null
-            const status = monthStatusMap[idx]
+
+            let containerStyles = "bg-background border-border/40 text-muted-foreground"
+            let labelText = "Belum"
+            let titleText = "Belum Bayar"
+
+            if (type === "lunas") {
+              containerStyles = "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold"
+              labelText = "Lunas"
+              titleText = "Lunas SPP"
+            } else if (type === "verif") {
+              containerStyles = "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold"
+              labelText = "Menunggu"
+              titleText = "Menunggu Verifikasi"
+            } else if (type === "cuti") {
+              containerStyles = "bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-400 font-extrabold"
+              labelText = "Cuti"
+              titleText = "Masa Cuti Studi (Bebas SPP)"
+            } else if (type === "lulus") {
+              containerStyles = "bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-300 font-extrabold"
+              labelText = "Lulus"
+              titleText = "Status Siswa Lulus"
+            } else if (type === "keluar") {
+              containerStyles = "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300 font-extrabold"
+              labelText = "Keluar"
+              titleText = "Status Siswa Keluar"
+            }
 
             return (
               <div
                 key={bName}
-                title={
-                  status === 1
-                    ? "Lunas SPP"
-                    : status === 2
-                    ? "Menunggu Verifikasi"
-                    : "Belum Bayar"
-                }
-                className={`p-2.5 rounded-xl border text-center transition-all duration-200 flex flex-col items-center justify-center min-h-[58px] ${
-                  status === 1
-                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold"
-                    : status === 2
-                    ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold"
-                    : "bg-background border-border/40 text-muted-foreground"
-                }`}
+                title={titleText}
+                className={`p-2.5 rounded-xl border text-center transition-all duration-200 flex flex-col items-center justify-center min-h-[58px] ${containerStyles}`}
               >
                 <div className="text-xs font-black uppercase tracking-wider">{bName}</div>
 
                 <div className="mt-1 flex items-center justify-center text-[9px] font-bold">
-                  {status === 1 ? (
-                    <span className="text-emerald-600 dark:text-emerald-400">Lunas</span>
-                  ) : status === 2 ? (
-                    <span className="text-amber-600 dark:text-amber-400">Menunggu</span>
-                  ) : (
-                    <span className="text-muted-foreground/60">Belum</span>
-                  )}
+                  <span>{labelText}</span>
                 </div>
               </div>
             )

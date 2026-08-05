@@ -21,24 +21,31 @@ interface GroupDialogCreateProps {
 }
 
 export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialogCreateProps) {
-  const { groups, classes, createGroup } = useGroups()
+  const { groups, classes, periodes, createGroup } = useGroups()
   
   const [nama, setNama] = React.useState("")
   const [deskripsi, setDeskripsi] = React.useState("")
   const [kelasId, setKelasId] = React.useState("")
+  const [periodeId, setPeriodeId] = React.useState("auto")
   const [kapasitas, setKapasitas] = React.useState(30)
   const [prefixNis, setPrefixNis] = React.useState("")
   const [slots, setSlots] = React.useState<ScheduleSlot[]>([])
 
+  const safeClasses = React.useMemo(() => (Array.isArray(classes) ? classes : []), [classes])
+  const safePeriodes = React.useMemo(() => (Array.isArray(periodes) ? periodes : []), [periodes])
+
   const selectedClass = React.useMemo(() => {
-    return classes.find((c) => c.id === kelasId)
-  }, [classes, kelasId])
+    return safeClasses.find((c) => c.id === kelasId)
+  }, [safeClasses, kelasId])
 
   const remainingCapacity = React.useMemo(() => {
     if (!selectedClass) return 0
     const classGroups = groups.filter((g) => g.kelasId === kelasId)
-    const usedCapacity = classGroups.reduce((sum, g) => sum + g.kapasitas, 0)
-    return Math.max(0, selectedClass.kapasitas - usedCapacity)
+    const totalAllocated = classGroups.reduce(
+      (sum, g) => sum + (g.kapasitas || 0),
+      0
+    )
+    return Math.max(0, selectedClass.kapasitas - totalAllocated)
   }, [selectedClass, groups, kelasId])
 
   React.useEffect(() => {
@@ -72,6 +79,15 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  // Automatically focus on active global period corresponding to the selected class when creation dialog is opened or class changes
+  React.useEffect(() => {
+    if (open && periodes.length > 0) {
+      const activeGlobalPeriod = periodes.find((p) => p.aktif)
+      const targetPeriodId = selectedClass?.periodeId || activeGlobalPeriod?.id || periodes[0]?.id || ""
+      setPeriodeId(targetPeriodId)
+    }
+  }, [open, kelasId, selectedClass, periodes])
 
   // Compute allowed days based on the selected class
   const allowedDays = React.useMemo(() => {
@@ -124,8 +140,12 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
       toast.error("Pilih kelas induk kelompok terlebih dahulu")
       return
     }
+    if (selectedClass && remainingCapacity <= 0) {
+      toast.error("Sisa kuota alokasi kelas induk sudah habis (0 slot). Naikkan kapasitas kelas induk terlebih dahulu.")
+      return
+    }
     if (selectedClass && kapasitas > remainingCapacity) {
-      toast.error(`Kapasitas tidak boleh melebihi sisa slot kelas induk (${remainingCapacity} siswa)`)
+      toast.error(`Kapasitas tidak boleh melebihi sisa kuota alokasi kelas (${remainingCapacity} siswa)`)
       return
     }
 
@@ -135,6 +155,7 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
         nama,
         deskripsi,
         kelas_id: kelasId,
+        periode_id: periodeId || undefined,
         jadwal: slots,
         kapasitas,
         prefix_nis: prefixNis || undefined
@@ -170,7 +191,7 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
                     <SelectValue placeholder="Pilih Kelas Induk" />
                   </SelectTrigger>
                   <SelectContent className="bg-card border border-border/15 rounded-xl shadow-lg">
-                    {classes.map((c) => (
+                    {safeClasses.map((c) => (
                       <SelectItem key={c.id} value={c.id} className="text-xs">
                         {c.nama}
                       </SelectItem>
@@ -179,8 +200,25 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
                 </Select>
               </div>
 
-              {/* Nama Kelompok */}
+              {/* Periode Akademik / Penanda Angkatan */}
               <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Periode Akademik / Angkatan *</Label>
+                <Select value={periodeId} onValueChange={setPeriodeId}>
+                  <SelectTrigger className="rounded-xl border-border/15 bg-background h-10 text-xs">
+                    <SelectValue placeholder="Pilih Periode Akademik" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-card border border-border/15 rounded-xl shadow-lg">
+                    {safePeriodes.map((p) => (
+                      <SelectItem key={p.id} value={p.id} className="text-xs font-bold">
+                        {p.nama}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Nama Kelompok */}
+              <div className="space-y-2 md:col-span-2">
                 <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Nama Kelompok *</Label>
                 <Input
                   value={nama}
@@ -211,10 +249,11 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
                   onChange={setKapasitas}
                   min={1}
                   max={selectedClass ? remainingCapacity : 200}
+                  className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10"
                 />
                 {selectedClass && (
                   <p className="text-[9px] text-muted-foreground leading-tight mt-1">
-                    Kapasitas kelas induk: <span className="font-extrabold text-foreground">{selectedClass.kapasitas}</span>. Sisa kuota kelompok: <span className="font-extrabold text-primary">{remainingCapacity}</span>.
+                    Kapasitas kelas: <span className="font-extrabold text-foreground">{selectedClass.kapasitas}</span>. Maksimal alokasi: <span className="font-extrabold text-primary">{remainingCapacity}</span>.
                   </p>
                 )}
               </div>

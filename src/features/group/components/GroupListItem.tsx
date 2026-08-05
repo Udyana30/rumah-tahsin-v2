@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Users, ArrowRight } from "lucide-react"
+import { Users, ArrowRight, Calendar } from "lucide-react"
 import { Kelompok } from "../types"
 
 import { IconKelasInduk } from "@/components/icons"
@@ -39,6 +39,14 @@ export function GroupListItem({ kelompok }: GroupListItemProps) {
           <IconKelasInduk className="w-3.5 h-3.5 shrink-0" />
           <span>{kelompok.kelas_nama || "Kelas Umum"}</span>
         </span>
+        
+        {/* Period Badge (disamping kanan kelas dan disamping kiri status tersedia) */}
+        {kelompok.periode_nama && (
+          <span className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground bg-muted/60 dark:bg-muted/40 border border-border/20 px-2 py-0.5 rounded-md shrink-0 select-none">
+            <Calendar className="w-3 h-3 shrink-0 text-muted-foreground/80" />
+            <span>{kelompok.periode_nama}</span>
+          </span>
+        )}
         
         {/* Availability Badge */}
         <span className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border shadow-sm shrink-0 select-none ${

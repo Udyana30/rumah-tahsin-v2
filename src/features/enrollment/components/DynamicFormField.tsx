@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import type { FormFieldSchema } from "@/features/class/types"
-import { Input } from "@/components/ui/input"
+import { Input, NumberInput } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { Check, Upload } from "lucide-react"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 
 interface DynamicFormFieldProps {
   field: FormFieldSchema
@@ -72,16 +73,19 @@ export function DynamicFormField({
 
   // ── number ────────────────────────────────────────────────────────────────
   if (normType === "number" || normType === ("numeric" as any)) {
+    const rawVal = value === undefined || value === null ? "" : String(value)
+    const numVal = parseInt(rawVal, 10) || 0
+
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
-        <Input
-          type="number"
+        <NumberInput
           data-testid={`field-${field.id}`}
-          value={String(value ?? "")}
-          onChange={(e) => onChange(e.target.value)}
+          value={numVal}
+          onChange={(val) => onChange(val)}
           placeholder={field.placeholder}
           disabled={disabled}
+          min={0}
           className="rounded-xl h-10"
         />
       </div>
@@ -108,28 +112,19 @@ export function DynamicFormField({
 
   // ── dropdown / select ─────────────────────────────────────────────────────
   if (normType === "dropdown") {
+    const dropdownOptions = optionsList.map((opt) => ({ value: opt, label: opt }))
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
-        <Select
+        <SearchableSelect
+          options={dropdownOptions}
           value={String(value ?? "")}
-          onValueChange={onChange}
+          onValueChange={(val) => onChange(val)}
           disabled={disabled}
-        >
-          <SelectTrigger
-            data-testid={`field-${field.id}`}
-            className="rounded-xl h-10"
-          >
-            <SelectValue placeholder="Pilih opsi..." />
-          </SelectTrigger>
-          <SelectContent>
-            {optionsList.map((opt) => (
-              <SelectItem key={opt} value={opt}>
-                {opt}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          placeholder="Pilih opsi..."
+          searchPlaceholder={`Cari ${field.label}...`}
+          threshold={15}
+        />
       </div>
     )
   }

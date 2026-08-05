@@ -2,7 +2,7 @@ import { Metadata } from "next"
 import { ClassDetailFeature } from "@/features/class/ClassDetailFeature"
 
 export const metadata: Metadata = {
-  title: "Detail Kelas - Rumah Tahsin",
+  title: "Detail Kelas",
   description: "Kelola detail kelas, kelompok belajar, dan form kustom pendaftaran."
 }
 

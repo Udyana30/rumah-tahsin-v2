@@ -7,7 +7,7 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: "Credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        email: { label: "Email atau Username", type: "text" },
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
@@ -15,21 +15,29 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
-        const authenticatedUser = await AuthService.authenticate(
-          credentials.email,
-          credentials.password
-        )
+        try {
+          const authenticatedUser = await AuthService.authenticate(
+            credentials.email,
+            credentials.password
+          )
 
-        if (!authenticatedUser) {
+          if (!authenticatedUser) {
+            return null
+          }
+
+          return {
+            id: authenticatedUser.id,
+            email: authenticatedUser.email,
+            name: authenticatedUser.name,
+            role: authenticatedUser.role,
+            username: authenticatedUser.username || "",
+            mustChangePassword: authenticatedUser.mustChangePassword
+          }
+        } catch (err: any) {
+          if (err.message === "AKUN_NONAKTIF") {
+            throw new Error("AKUN_NONAKTIF")
+          }
           return null
-        }
-
-        return {
-          id: authenticatedUser.id,
-          email: authenticatedUser.email,
-          name: authenticatedUser.name,
-          role: authenticatedUser.role,
-          mustChangePassword: authenticatedUser.mustChangePassword
         }
       }
     })
@@ -38,16 +46,18 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id
-        token.role = user.role
+        token.role = (user as any).role
+        token.username = (user as any).username
         token.mustChangePassword = user.mustChangePassword
       }
       return token
     },
     async session({ session, token }) {
       if (token && session.user) {
-        session.user.id = token.id
-        session.user.role = token.role
-        session.user.mustChangePassword = token.mustChangePassword
+        session.user.id = token.id as string
+        session.user.role = token.role as string
+        session.user.username = token.username as string
+        session.user.mustChangePassword = token.mustChangePassword as boolean
       }
       return session
     }

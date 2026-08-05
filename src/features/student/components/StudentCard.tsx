@@ -5,6 +5,7 @@ import { MessageCircle, Eye, Calendar, Layers, BookOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Student } from "../types"
 import { IconKelasInduk } from "@/components/icons"
+import { StudentStatusBadge } from "@/components/ui/student-status-badge"
 
 interface StudentCardProps {
   student: Student
@@ -30,23 +31,6 @@ export function StudentCard({ student, waTemplate, onDetailClick }: StudentCardP
     return `https://wa.me/${formatted}?text=${encodeURIComponent(template)}`
   }, [student.whatsapp, student.nama, waTemplate])
 
-  const statusColors = {
-    Aktif: {
-      dot: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]",
-      text: "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-    },
-    Cuti: {
-      dot: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]",
-      text: "text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20"
-    },
-    Keluar: {
-      dot: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]",
-      text: "text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/20"
-    }
-  }
-
-  const currentStatus = statusColors[student.status] || statusColors.Aktif
-
   return (
     <div className="bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl p-5 shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] hover:shadow-[4px_4px_8px_#cfd4df,-4px_-4px_8px_#ffffff] dark:hover:shadow-[4px_4px_8px_#0a0d13,-4px_-4px_8px_#1e2433] transition-all duration-300 relative group flex flex-col justify-between gap-4.5 h-full min-h-[220px]">
       {/* Header Info */}
@@ -65,11 +49,8 @@ export function StudentCard({ student, waTemplate, onDetailClick }: StudentCardP
           </div>
         </div>
 
-        {/* Status Badge */}
-        <div className={`inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full border shadow-sm shrink-0 select-none ${currentStatus.text}`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${currentStatus.dot}`} />
-          {student.status}
-        </div>
+        {/* Reusable Status Badge */}
+        <StudentStatusBadge status={student.status} size="sm" />
       </div>
 
       {/* Middle Grid Stats: Polos tanpa background dimensi, sejajar dengan teks nama */}

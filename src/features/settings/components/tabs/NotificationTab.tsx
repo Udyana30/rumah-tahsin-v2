@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { Bell, ShieldCheck, Smartphone, Laptop } from "lucide-react"
+import { Bell, Smartphone, Laptop } from "lucide-react"
 import { NotificationToggle } from "@/features/notification"
 
 export function NotificationTab() {
@@ -43,15 +43,7 @@ export function NotificationTab() {
         </div>
       </div>
 
-      <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-        <div className="text-xs space-y-1">
-          <p className="font-semibold text-foreground">Privasi & Keamanan Terjamin (Role-Based Push)</p>
-          <p className="text-muted-foreground leading-relaxed">
-            Sistem secara ketat membatasi notifikasi finansial hanya untuk akun berotoritas (Admin & Bendahara). Token push tersimpan dengan terenkripsi VAPID W3C Standard.
-          </p>
-        </div>
-      </div>
+
     </div>
   )
 }

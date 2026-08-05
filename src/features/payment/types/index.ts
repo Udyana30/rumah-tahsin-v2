@@ -109,11 +109,16 @@ export interface SppPerKelasRow {
   nis: string
   nama: string
   kelas: string
+  biaya: number
   kelompok: string
   pembayaran: number[] // Array of 12, 0 = belum, 1 = lunas
+  nominalPembayaran: number[]
   tanggalDaftar: string | null
   whatsapp: string | null
+  status?: string
   riwayatKelas?: any[]
+  riwayatStudi?: any[]
+  riwayatPembayaran?: Array<{ bulan: string; tahun: number }>
 }
 
 export interface PaginatedAuditLogs {

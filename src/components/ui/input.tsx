@@ -22,7 +22,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <input
           type={actualType}
           className={cn(
-            "peer flex h-11 w-full rounded-lg border border-border bg-input py-2 text-base text-input-foreground shadow-inset placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+            "peer flex h-11 w-full rounded-lg border border-border bg-input py-2 text-base text-input-foreground shadow-inset placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&::-ms-reveal]:hidden [&::-ms-clear]:hidden [&::-webkit-contacts-auto-fill-button]:hidden",
             hasLeftIcon ? "pl-10" : "px-4",
             hasRightIcon ? "pr-10" : "pr-4",
             className
@@ -146,64 +146,105 @@ export interface NumberInputProps extends Omit<React.InputHTMLAttributes<HTMLInp
 }
 
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
-  ({ value, onChange, min = 1, max = 999, step = 1, className, disabled, ...props }, ref) => {
+  ({ value, onChange, min = 1, max = 999, step = 1, className, disabled, onBlur, ...props }, ref) => {
+    // Local string state to allow clearing input & fluid typing without forced leading zeros
+    const [displayVal, setDisplayVal] = React.useState<string>(
+      value !== undefined && value !== null ? String(value) : ""
+    )
+
+    // Synchronize local display value when parent value changes
+    React.useEffect(() => {
+      setDisplayVal(value !== undefined && value !== null ? String(value) : "")
+    }, [value])
+
     const handleIncrement = () => {
       if (disabled) return
-      const newVal = Math.min(max, value + step)
+      const currentNum = parseInt(displayVal, 10) || 0
+      const newVal = Math.min(max, currentNum + step)
+      setDisplayVal(String(newVal))
       onChange(newVal)
     }
 
     const handleDecrement = () => {
       if (disabled) return
-      const newVal = Math.max(min, value - step)
+      const currentNum = parseInt(displayVal, 10) || 0
+      const newVal = Math.max(min, currentNum - step)
+      setDisplayVal(String(newVal))
       onChange(newVal)
     }
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const val = parseInt(e.target.value)
-      if (isNaN(val)) {
-        onChange(min)
+      const rawText = e.target.value
+
+      // Allow empty field while user is clearing/editing text
+      if (rawText === "") {
+        setDisplayVal("")
+        onChange(0)
         return
       }
-      const safeVal = Math.max(min, Math.min(max, val))
+
+      // Extract numeric digits
+      const digits = rawText.replace(/\D/g, "")
+      if (digits === "") {
+        setDisplayVal("")
+        onChange(0)
+        return
+      }
+
+      // Parse integer (automatically strips leading zeros, e.g. "05" -> 5)
+      const parsedNum = parseInt(digits, 10)
+      const safeVal = Math.min(max, parsedNum)
+      setDisplayVal(String(safeVal))
       onChange(safeVal)
     }
 
+    const handleInputBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      // Normalize empty or out-of-bounds value on blur
+      if (displayVal === "" || parseInt(displayVal, 10) < min) {
+        const fallback = Math.max(min, 1)
+        setDisplayVal(String(fallback))
+        onChange(fallback)
+      }
+      if (onBlur) {
+        onBlur(e)
+      }
+    }
+
+    const numericVal = parseInt(displayVal, 10) || 0
+
     return (
-      <div className={cn("relative flex items-center w-full", className)}>
-        <input
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={value}
-          onChange={handleInputChange}
-          disabled={disabled}
-          className={cn(
-            "peer flex h-10 w-full rounded-xl border border-border bg-input py-2 text-base text-input-foreground shadow-inset placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent disabled:cursor-not-allowed disabled:opacity-50 md:text-sm pl-4 pr-12 font-semibold",
-            disabled && "opacity-50 cursor-not-allowed"
-          )}
-          ref={ref}
-          {...props}
-        />
-        <div className="absolute right-1 top-1 bottom-1 flex flex-col gap-0.5 justify-center z-10">
-          <button
-            type="button"
-            onClick={handleIncrement}
-            disabled={disabled || value >= max}
-            className="flex items-center justify-center w-7 h-[15px] rounded-t-md btn-3d-secondary text-muted-foreground hover:text-primary active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-          >
-            <ChevronUp className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={handleDecrement}
-            disabled={disabled || value <= min}
-            className="flex items-center justify-center w-7 h-[15px] rounded-b-md btn-3d-secondary text-muted-foreground hover:text-primary active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-          >
-            <ChevronDown className="w-3 h-3" />
-          </button>
-        </div>
-      </div>
+      <Input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={displayVal}
+        onChange={handleInputChange}
+        onBlur={handleInputBlur}
+        disabled={disabled}
+        className={cn("pr-10 font-semibold", className)}
+        rightIcon={
+          <div className="flex flex-col gap-0.5 justify-center py-1">
+            <button
+              type="button"
+              onClick={handleIncrement}
+              disabled={disabled || numericVal >= max}
+              className="flex items-center justify-center w-5 h-3 rounded-t text-muted-foreground hover:text-primary active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-colors"
+            >
+              <ChevronUp className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDecrement}
+              disabled={disabled || numericVal <= min}
+              className="flex items-center justify-center w-5 h-3 rounded-b text-muted-foreground hover:text-primary active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-colors"
+            >
+              <ChevronDown className="w-3 h-3" />
+            </button>
+          </div>
+        }
+        ref={ref}
+        {...props}
+      />
     )
   }
 )

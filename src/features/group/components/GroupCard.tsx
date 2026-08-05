@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Users, AlertCircle, ArrowRight } from "lucide-react"
+import { Users, AlertCircle, ArrowRight, Calendar } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Kelompok } from "../types"
 
@@ -85,12 +85,23 @@ export function GroupCard({ kelompok }: GroupCardProps) {
           </div>
         </div>
 
-        {/* Interactive Click Indicator */}
-        <div className="flex justify-end items-center gap-1.5 pt-0.5">
-          <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors duration-200">
-            Kelola Kelompok
-          </span>
-          <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all duration-200" />
+        {/* Bottom Area: Period Badge on the left, Kelola Kelompok on the right */}
+        <div className="flex justify-between items-center gap-1.5 pt-0.5">
+          {kelompok.periode_nama ? (
+            <span className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground bg-muted/60 dark:bg-muted/40 border border-border/20 px-2 py-0.5 rounded-md shrink-0 select-none max-w-[140px] truncate">
+              <Calendar className="w-3 h-3 shrink-0 text-muted-foreground/80" />
+              <span className="truncate">{kelompok.periode_nama}</span>
+            </span>
+          ) : (
+            <div />
+          )}
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors duration-200">
+              Kelola Kelompok
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all duration-200" />
+          </div>
         </div>
       </div>
     </Card>

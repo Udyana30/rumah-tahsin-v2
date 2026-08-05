@@ -2,7 +2,7 @@ import { Metadata } from "next"
 import { RegistrantDetailFeature } from "@/features/registration"
 
 export const metadata: Metadata = {
-  title: "Detail Pendaftar - Rumah Tahsin",
+  title: "Detail Pendaftar",
   description: "Kelola detail formulir, transfer pembayaran, dan aksi kelulusan pendaftar santri baru."
 }
 

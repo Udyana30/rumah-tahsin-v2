@@ -93,7 +93,8 @@ export async function POST(
       slug,
       body.formData,
       body.buktiPath || body.bukti_path || null,
-      pendaftarId
+      pendaftarId,
+      body.utmParams
     )
     return NextResponse.json(result)
   } catch (error: any) {

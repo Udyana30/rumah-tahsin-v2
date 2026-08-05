@@ -47,6 +47,7 @@ export interface Kelas {
   siswa_count?: number
   pendaftar_count?: number
   kelompok_count?: number
+  total_kelompok_kapasitas?: number
   
   // Custom joined list fields from class detail
   kelompok?: Kelompok[]

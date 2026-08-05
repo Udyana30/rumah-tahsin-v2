@@ -56,6 +56,7 @@ export function SppPublicFeature() {
     successData,
     waConfirmed,
     unpaidMonthsList,
+    monthStatusDetails,
 
     handleSelectKelas,
     handleSelectKelompok,
@@ -258,6 +259,7 @@ export function SppPublicFeature() {
                 {activeTab === "history" && (
                   <div className="space-y-6 animate-in fade-in duration-200">
                     <SppMonthStatusGrid
+                      student={selectedStudent}
                       studentTanggalDaftar={selectedStudent.tanggalDaftar}
                       paymentStatus={paymentStatus}
                       selectedYear={selectedYear}

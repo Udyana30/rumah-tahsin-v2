@@ -3,9 +3,10 @@
 import * as React from "react"
 import useSWR from "swr"
 import axios from "axios"
-import { AlertTriangle, BarChart3 } from "lucide-react"
+import { AlertTriangle, BarChart3, Info, GraduationCap, UserRoundX } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { FilterSearchInput, FilterSelect } from "@/components/ui/filter-controls"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { useSppPerKelas } from "../hooks/usePayments"
@@ -240,17 +241,17 @@ export function StatusSppTab() {
   const taglineColor = viewMode === "rekap" ? "text-primary" : "text-rose-500 dark:text-rose-400"
 
   return (
-    <div className="bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[4px_4px_8px_#0b0d12,-4px_-4px_8px_#1e2533] border border-black/5 dark:border-white/5 overflow-hidden select-none">
+    <div className="bg-card text-card-foreground rounded-2xl border-0 shadow-sm overflow-hidden select-none transition-all duration-300">
 
       {/* ── Controls (single row at desktop) ─────────── */}
       <div className="p-4 w-full">
         <div className="flex flex-col lg:flex-row gap-3 items-center justify-between w-full">
 
-          {/* Left: Tagline & Dot Legend */}
-          <div className="flex flex-col xl:flex-row xl:items-center gap-2">
+          {/* Left: Tagline & Info Popover Button */}
+          <div className="flex items-center gap-2">
             <div
               className={cn(
-                "-ml-4 h-9 shrink-0 select-none rounded-r-lg pl-4 pr-6 py-2 flex items-center border-none transition-colors duration-300 ease-in-out",
+                "-ml-4 h-9 shrink-0 select-none rounded-r-lg pl-4 pr-5 py-2 flex items-center border-none transition-colors duration-300 ease-in-out",
                 viewMode === "rekap"
                   ? "bg-gradient-to-r from-primary/15 via-primary/6 to-transparent text-primary"
                   : "bg-gradient-to-r from-rose-500/20 via-rose-500/10 to-transparent text-rose-700 dark:text-rose-300"
@@ -261,22 +262,86 @@ export function StatusSppTab() {
               </span>
             </div>
 
-            {/* Dot Legend for Monitor Mode */}
+            {/* Info Button with Minimalist Legend Popover */}
             {viewMode === "rekap" && (
-              <div className="flex items-center gap-3 px-1 py-1 text-[9.5px] font-extrabold text-muted-foreground/80 select-none">
-                <div className="flex items-center gap-1.5" title="Sudah Dibayar">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs" />
-                  <span>Lunas</span>
-                </div>
-                <div className="flex items-center gap-1.5" title="Tunggakan SPP (Bulan aktif s/d saat ini belum dibayar)">
-                  <div className="w-2.5 h-2.5 rounded-full bg-amber-400 dark:bg-amber-500 shadow-xs" />
-                  <span>Menunggak</span>
-                </div>
-                <div className="flex items-center gap-1.5" title="Belum Jatuh Tempo (Bulan Mendatang)">
-                  <div className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700 shadow-xs" />
-                  <span>Belum Bayar</span>
-                </div>
-              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="w-6 h-6 rounded-full bg-primary/10 hover:bg-primary/20 dark:bg-primary/20 dark:hover:bg-primary/30 text-primary flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer shadow-xs border border-primary/20 shrink-0"
+                    title="Informasi Indikator Status SPP"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 p-4 rounded-2xl bg-card border border-border/20 shadow-xl space-y-3" align="start">
+                  <div className="flex items-center gap-2 border-b border-border/10 pb-2">
+                    <Info className="w-4 h-4 text-primary shrink-0" />
+                    <h4 className="text-xs font-black text-foreground uppercase tracking-wider">Keterangan Indikator Status</h4>
+                  </div>
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-3 h-3 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                      <div>
+                        <span className="font-bold text-foreground block">Lunas</span>
+                        <span className="text-[10px] text-muted-foreground">Pembayaran SPP bulan tersebut sudah tervalidasi.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-3 h-3 rounded-full bg-gradient-to-br from-rose-500 to-red-600 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                      <div>
+                        <span className="font-bold text-rose-600 dark:text-rose-400 block">Menunggak / Belum Bayar</span>
+                        <span className="text-[10px] text-muted-foreground">Sudah jatuh tempo hingga bulan berjalan belum dibayar.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-3 h-3 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                      <div>
+                        <span className="font-bold text-amber-600 dark:text-amber-400 block">Cuti Studi</span>
+                        <span className="text-[10px] text-muted-foreground">Bebas dari kewajiban SPP selama masa cuti.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0 mt-0.5 shadow-xs text-white">
+                        <GraduationCap className="w-2.5 h-2.5 text-white" />
+                      </div>
+                      <div>
+                        <span className="font-bold text-purple-600 dark:text-purple-400 block">Lulus</span>
+                        <span className="text-[10px] text-muted-foreground">Telah menyelesaikan masa studi / lulus kelas.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-rose-600 to-red-700 text-white flex items-center justify-center shrink-0 mt-0.5 text-[7.5px] font-black shadow-xs">
+                        K
+                      </div>
+                      <div>
+                        <span className="font-bold text-rose-700 dark:text-rose-300 block">Keluar</span>
+                        <span className="text-[10px] text-muted-foreground">Berhenti dari pembelajaran.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-3 h-3 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-700 dark:to-slate-800 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                      <div>
+                        <span className="font-bold text-slate-600 dark:text-slate-400 block">Belum Bayar (Mendatang)</span>
+                        <span className="text-[10px] text-muted-foreground">Bulan mendatang / belum jatuh tempo.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5 pt-1.5 border-t border-border/10">
+                      <UserRoundX className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-slate-500 block">Belum Terdaftar</span>
+                        <span className="text-[10px] text-muted-foreground">Siswa belum terdaftar pada periode bulan tersebut.</span>
+                      </div>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             )}
           </div>
 

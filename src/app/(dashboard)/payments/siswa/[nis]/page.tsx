@@ -8,7 +8,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { nis } = await params
   return {
-    title: `Riwayat SPP ${nis} - Rumah Tahsin`,
+    title: `Riwayat SPP ${nis}`,
     description: `Riwayat pembayaran SPP bulanan siswa dengan NIS ${nis}.`,
   }
 }

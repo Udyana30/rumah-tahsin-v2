@@ -2,17 +2,28 @@ import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 
 export class AuthService {
-  static async authenticate(email: string, password: string) {
-    if (!email || !password) {
+  static async authenticate(identifier: string, password: string) {
+    if (!identifier || !password) {
       return null
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() }
+    const clean = identifier.toLowerCase().trim()
+
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: clean },
+          { username: clean }
+        ]
+      }
     })
 
     if (!user) {
       return null
+    }
+
+    if (user.isActive === false) {
+      throw new Error("AKUN_NONAKTIF")
     }
 
     const isValid = await bcrypt.compare(password, user.passwordHash)
@@ -23,8 +34,10 @@ export class AuthService {
     return {
       id: user.id,
       email: user.email,
+      username: user.username,
       name: user.name,
       role: user.role,
+      isActive: user.isActive,
       mustChangePassword: user.mustChangePassword
     }
   }

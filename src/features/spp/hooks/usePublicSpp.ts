@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useEffect, useTransition } from "react"
+import { useState, useEffect, useTransition, useMemo } from "react"
 import { toast } from "sonner"
+import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 import {
   PublicClassOption,
   PublicGroupOption,
@@ -174,59 +175,61 @@ export function usePublicSpp() {
     toast.success("Bukti transfer berhasil dipilih")
   }
 
-  // Calculate unpaid month list for selected payment year
-  const getUnpaidMonthsForYear = () => {
-    if (!selectedStudent || !paymentStatus) return []
-
-    const regDateStr = selectedStudent.tanggalDaftar
-    if (!regDateStr) return []
-
-    const regDate = new Date(regDateStr)
-    if (isNaN(regDate.getTime())) return []
-
-    const regYear = regDate.getFullYear()
-    const regMonth = regDate.getMonth()
+  // Detailed month status calculation for the payment year (including cuti, lulus, keluar)
+  const monthStatusDetails = useMemo(() => {
+    if (!selectedStudent) return []
     const targetYr = parseInt(paymentYear, 10)
+    const studentObj = {
+      ...selectedStudent,
+      ...(paymentStatus || {})
+    }
+    const regDateStr = selectedStudent.tanggalDaftar
+    const regDate = regDateStr ? new Date(regDateStr) : null
+    const regYear = regDate && !isNaN(regDate.getTime()) ? regDate.getFullYear() : null
+    const regMonth = regDate && !isNaN(regDate.getTime()) ? regDate.getMonth() : null
 
-    // Validated or waiting months map
-    const paidMap: Record<number, number> = {} // monthIndex -> status (1: Lunas, 2: Menunggu)
-    paymentStatus.payments.forEach((p) => {
-      p.bulan.forEach((bStr) => {
-        const parts = bStr.trim().split(" ")
-        const monthName = parts[0]
-        const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
-        if (yr === targetYr) {
-          const idx = BULAN_SHORT.findIndex((m) => m.toLowerCase() === monthName.slice(0, 3).toLowerCase())
-          if (idx !== -1) {
-            paidMap[idx] = p.status === "Tervalidasi" ? 1 : 2
+    const paidMap: Record<number, number> = {}
+    if (paymentStatus) {
+      paymentStatus.payments.forEach((p) => {
+        p.bulan.forEach((bStr) => {
+          const parts = bStr.trim().split(" ")
+          const monthName = parts[0]
+          const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
+          if (yr === targetYr) {
+            const idx = BULAN_SHORT.findIndex((m) => m.toLowerCase() === monthName.slice(0, 3).toLowerCase())
+            if (idx !== -1) {
+              paidMap[idx] = p.status === "Tervalidasi" ? 1 : 2
+            }
           }
-        }
+        })
       })
-    })
+    }
 
-    const unpaid: { index: number; shortName: string; fullName: string }[] = []
+    return BULAN_SHORT.map((shortName, idx) => {
+      const isBeforeReg = regYear !== null && regMonth !== null && (targetYr < regYear || (targetYr === regYear && idx < regMonth))
+      const classStatus = getStudentClassStatusInMonth(studentObj, targetYr, idx, selectedStudent.kelas)
 
-    BULAN_SHORT.forEach((shortName, idx) => {
-      // Check if month is prior to registration date
-      if (targetYr < regYear || (targetYr === regYear && idx < regMonth)) {
-        return // Skip months before registration
-      }
-      // Check if already paid or waiting
-      if (paidMap[idx] === 1 || paidMap[idx] === 2) {
-        return // Skip paid or waiting months
-      }
+      let type: "pre_reg" | "lunas" | "verif" | "cuti" | "lulus" | "keluar" | "unpaid" = "unpaid"
+      if (isBeforeReg) type = "pre_reg"
+      else if (classStatus.isCuti) type = "cuti"
+      else if (classStatus.isLulusSystem || classStatus.isGraduatedFromClass) type = "lulus"
+      else if (classStatus.isKeluarSystem) type = "keluar"
+      else if (paidMap[idx] === 1) type = "lunas"
+      else if (paidMap[idx] === 2) type = "verif"
 
-      unpaid.push({
+      return {
         index: idx,
         shortName,
-        fullName: BULAN_LBL[idx]
-      })
+        fullName: BULAN_LBL[idx],
+        type
+      }
     })
+  }, [selectedStudent, paymentStatus, paymentYear])
 
-    return unpaid
-  }
-
-  const unpaidMonthsList = getUnpaidMonthsForYear()
+  // Calculate unpaid month list for selected payment year (excluding cuti, lulus, keluar)
+  const unpaidMonthsList = useMemo(() => {
+    return monthStatusDetails.filter((m) => m.type === "unpaid")
+  }, [monthStatusDetails])
 
   // Toggle month selection (Sequential constraint)
   const toggleMonthSelection = (shortName: string) => {
@@ -396,6 +399,7 @@ export function usePublicSpp() {
     successData,
     waConfirmed,
     unpaidMonthsList,
+    monthStatusDetails,
 
     // Handlers
     handleSelectKelas,

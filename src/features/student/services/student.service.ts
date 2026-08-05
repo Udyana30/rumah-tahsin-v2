@@ -103,6 +103,9 @@ export class StudentService {
           include: {
             kelompok: true
           }
+        },
+        riwayatStudi: {
+          orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
         }
       }
     })
@@ -123,8 +126,8 @@ export class StudentService {
       jenisKelamin: s.jenisKelamin === "Laki_laki" ? "Laki-laki" : "Perempuan",
       periode: period ? { id: period.id, nama: period.nama, aktif: period.aktif } : null,
       periode_nama: period?.nama || null,
-      kelas_ids: s.siswaKelas.map((cj) => cj.kelasId),
-      kelompok_ids: s.siswaKelompok.map((gj) => gj.kelompokId)
+      kelas_ids: s.siswaKelas.map((cj: { kelasId: string }) => cj.kelasId),
+      kelompok_ids: s.siswaKelompok.map((gj: { kelompokId: string }) => gj.kelompokId)
     }
   }
 

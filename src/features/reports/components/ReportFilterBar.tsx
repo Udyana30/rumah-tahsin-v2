@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Calendar, Filter } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SearchableSelect, SearchableSelectOption } from "@/components/ui/searchable-select"
 import { Kelas, Kelompok } from "@/features/payment/types"
 import { ReportFilterState } from "../types"
 
@@ -55,6 +56,18 @@ export function ReportFilterBar({
       return true
     })
   }, [kelompokList])
+
+  const kelasOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "semua", label: "Semua Kelas" }]
+    uniqueClasses.forEach((k) => opts.push({ value: k.nama, label: k.nama }))
+    return opts
+  }, [uniqueClasses])
+
+  const kelompokOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "semua", label: "Semua Kelompok" }]
+    uniqueGroups.forEach((g) => opts.push({ value: g.nama, label: g.nama }))
+    return opts
+  }, [uniqueGroups])
 
   return (
     <div className="p-4 w-full select-none">
@@ -134,20 +147,14 @@ export function ReportFilterBar({
           <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
             <Filter className="w-3 h-3 text-rose-500" /> Kelas
           </label>
-          <Select
+          <SearchableSelect
+            options={kelasOptions}
             value={filters.kelas}
             onValueChange={(val) => onFilterChange({ kelas: val, kelompok: "semua" })}
-          >
-            <SelectTrigger className="rounded-xl border-border/15 bg-card text-xs h-9.5">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-card border-border/15 text-xs">
-              <SelectItem value="semua">Semua Kelas</SelectItem>
-              {uniqueClasses.map((k) => (
-                <SelectItem key={k.nama} value={k.nama}>{k.nama}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            placeholder="Pilih Kelas"
+            searchPlaceholder="Cari kelas..."
+            threshold={15}
+          />
         </div>
 
         {/* 5. Kelompok Filter */}
@@ -155,21 +162,15 @@ export function ReportFilterBar({
           <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
             <Filter className="w-3 h-3 text-rose-500" /> Kelompok
           </label>
-          <Select
+          <SearchableSelect
+            options={kelompokOptions}
             value={filters.kelompok}
             onValueChange={(val) => onFilterChange({ kelompok: val })}
             disabled={filters.kelas === "semua"}
-          >
-            <SelectTrigger className="rounded-xl border-border/15 bg-card text-xs h-9.5">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-card border-border/15 text-xs">
-              <SelectItem value="semua">Semua Kelompok</SelectItem>
-              {uniqueGroups.map((g) => (
-                <SelectItem key={g.nama} value={g.nama}>{g.nama}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            placeholder="Pilih Kelompok"
+            searchPlaceholder="Cari kelompok..."
+            threshold={15}
+          />
         </div>
 
       </div>

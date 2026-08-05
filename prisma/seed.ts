@@ -9,8 +9,23 @@ const adapter = new PrismaPg(pool)
 const prisma = new PrismaClient({ adapter })
 
 async function main() {
+  const masterAdminPassword = await bcrypt.hash('owner123', 10)
   const adminPassword = await bcrypt.hash('admin123', 10)
   const bendaharaPassword = await bcrypt.hash('bendahara123', 10)
+
+  // Buat User Master Admin Default (Owner)
+  const masterAdmin = await prisma.user.upsert({
+    where: { email: 'owner@tahsin.com' },
+    update: { role: 'master_admin' },
+    create: {
+      email: 'owner@tahsin.com',
+      username: 'owner',
+      name: 'Owner Utama',
+      role: 'master_admin',
+      passwordHash: masterAdminPassword,
+      isActive: true,
+    },
+  })
 
   // Buat User Admin Default
   const admin = await prisma.user.upsert({
@@ -18,9 +33,11 @@ async function main() {
     update: {},
     create: {
       email: 'admin@tahsin.com',
-      name: 'Super Admin Tahsin',
+      username: 'admin',
+      name: 'Admin Tahsin',
       role: 'admin',
       passwordHash: adminPassword,
+      isActive: true,
     },
   })
 
@@ -30,31 +47,33 @@ async function main() {
     update: {},
     create: {
       email: 'bendahara@tahsin.com',
+      username: 'bendahara',
       name: 'Bendahara Utama',
       role: 'bendahara',
       passwordHash: bendaharaPassword,
+      isActive: true,
     },
   })
 
-  // Buat WhatsApp Settings Default
   await prisma.settingsWhatsApp.upsert({
     where: { id: 'whatsapp_config' },
     update: {},
     create: {
       id: 'whatsapp_config',
       adminPhone: '628123456789',
-      templateSiswaKontak: "Assalamu'alaikum wr. wb. Data siswa atas nama {{nama}} telah berhasil dimasukkan ke kelas {{kelas}}.",
-      templateRejection: "Assalamu'alaikum wr. wb. Pendaftaran atas nama {{nama}} untuk kelas {{kelas}} belum dapat disetujui karena: {{alasan}}.",
-      templateInvoice: "Assalamu'alaikum wr. wb. Pembayaran SPP untuk {{nama}} senilai Rp{{total}} telah dikonfirmasi.",
-      templateConfirm: "Assalamu'alaikum wr. wb. Terima kasih {{nama}}, pembayaran Anda sedang divalidasi oleh bendahara.",
-      templateReminderSimple: "Assalamu'alaikum wr. wb. Diingatkan untuk tagihan SPP {{nama}} yang belum lunas.",
-      templateReminderTable: "Assalamu'alaikum wr. wb. Rincian tunggakan SPP {{nama}} adalah sebagai berikut.",
+      templateSiswaKontak: "Assalamu'alaikum {nama},",
+      templateRejection: "Assalamu'alaikum {nama},\n\nMohon maaf, bukti pembayaran pendaftaran Anda untuk kelas {kelas} di Rumah Tahsin Al Fatih ditolak oleh admin dengan alasan:\n\n\"{alasan}\"\n\nSilakan unggah kembali bukti transfer yang benar melalui tautan berikut:\n{daftar_url}\n\nTerima kasih.",
+      templateInvoice: "Assalamu'alaikum {nama},\n\nTerima kasih telah melakukan pendaftaran di kelas {kelas} di Rumah Tahsin Al Fatih.\n\nBerikut detail pendaftaran Anda:\n- ID Pendaftaran: {id_pendaftaran}\n- Nama Calon Siswa: {nama}\n- Kelas Tujuan: {kelas}\n- Total Pembayaran: {nominal}\n\nSilakan selesaikan pembayaran dan unggah bukti transfer melalui tautan pendaftaran berikut:\n{daftar_url}\n\nTerima kasih.",
+      templateConfirm: "Assalamu'alaikum {nama}, kami dari panitia pendaftaran Rumah Tahsin Al Fatih ingin mengonfirmasi pendaftaran Anda.",
+      templateReminderSimple: "Assalamu'alaikum, mohon izin mengingatkan SPP atas nama {nama} ({kelas}) sebesar {nominal} untuk bulan {bulan} belum diselesaikan. Mohon untuk segera melakukan pembayaran. Terima kasih — Rumah Tahsin Al Fatih.",
+      templateReminderTable: "Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n\n*Rincian Tagihan SPP:*\n`\n--------------------------------------\n| No | Bulan       |        Nominal |\n|----+-------------+----------------|\n| 1  | Juli        |     Rp 150.000 |\n|----+-------------+----------------|\n|    | *TOTAL*     |     Rp 150.000 |\n--------------------------------------\n`\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Yayasan Al Fatih*\n\nSetelah transfer, mohon kirimkan bukti pembayaran ke nomor ini.\n\nSyukran jazakumullah khairan.",
     }
   })
 
   console.log('Seed data created successfully:')
-  console.log('- Admin:', admin.email, '(password: admin123)')
-  console.log('- Bendahara:', bendahara.email, '(password: bendahara123)')
+  console.log('- Master Admin:', masterAdmin.email, '(username: owner / password: owner123)')
+  console.log('- Admin:', admin.email, '(username: admin / password: admin123)')
+  console.log('- Bendahara:', bendahara.email, '(username: bendahara / password: bendahara123)')
 }
 
 main()

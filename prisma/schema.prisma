@@ -13,6 +13,7 @@ model User {
   name               String
   role               Role
   username           String?  @unique
+  isActive           Boolean            @default(true) @map("is_active")
   mustChangePassword Boolean            @default(false) @map("must_change_password")
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -33,6 +34,7 @@ model PeriodePendaftaran {
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   kelas               Kelas[]
+  kelompok            Kelompok[]
   pendaftarDinamis    PendaftarDinamis[]
   siswa               Siswa[]
 
@@ -82,17 +84,19 @@ model KelasPrerequisite {
 }
 
 model Kelompok {
-  id            String          @id @default(uuid()) @db.Uuid
-  kelasId       String          @map("kelas_id") @db.Uuid
+  id            String              @id @default(uuid()) @db.Uuid
+  kelasId       String              @map("kelas_id") @db.Uuid
+  periodeId     String?             @map("periode_id") @db.Uuid
   nama          String
   deskripsi     String?
-  jadwal        Json            @default("[]")
-  kapasitas     Int             @default(30)
-  prefixNis     String?         @map("prefix_nis")
-  lastSeq       Int             @default(1) @map("last_seq")
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  kelas         Kelas           @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  jadwal        Json                @default("[]")
+  kapasitas     Int                 @default(10)
+  prefixNis     String?             @map("prefix_nis")
+  lastSeq       Int                 @default(1) @map("last_seq")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  kelas         Kelas               @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  periode       PeriodePendaftaran? @relation(fields: [periodeId], references: [id], onDelete: SetNull)
   siswaKelompok SiswaKelompok[]
   riwayatSiswaKelas RiwayatSiswaKelas[]
 
@@ -124,6 +128,7 @@ model Siswa {
   siswaKelas       SiswaKelas[]
   siswaKelompok    SiswaKelompok[]
   riwayatKelas     RiwayatSiswaKelas[]
+  riwayatStudi     RiwayatStudiSiswa[]
 
   @@map("siswa")
 }
@@ -172,6 +177,13 @@ model PendaftarDinamis {
   rejectedBy    String?             @map("rejected_by")
   alasanTolak   String?             @map("alasan_tolak")
   revisiCatatan String?             @map("revisi_catatan")
+  // Data Atribusi Marketing / Meta Ads
+  utmSource     String?             @map("utm_source")
+  utmMedium     String?             @map("utm_medium")
+  utmCampaign   String?             @map("utm_campaign")
+  utmContent    String?             @map("utm_content")
+  utmTerm       String?             @map("utm_term")
+  fbclid        String?             @map("fbclid")
   updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   kelas         Kelas               @relation(fields: [kelasId], references: [id])
   periode       PeriodePendaftaran? @relation(fields: [periodeId], references: [id])
@@ -299,6 +311,7 @@ model PendaftaranLegacy {
 }
 
 enum Role {
+  master_admin
   admin
   bendahara
 }
@@ -374,4 +387,28 @@ model RiwayatSiswaKelas {
 
   @@map("riwayat_siswa_kelas")
 }
+
+enum StatusStudiSiswa {
+  Aktif
+  Cuti
+  Lulus
+  Keluar
+}
+
+model RiwayatStudiSiswa {
+  id             String           @id @default(uuid()) @db.Uuid
+  siswaNis       String           @map("siswa_nis")
+  status         StatusStudiSiswa
+  tanggalMulai   DateTime         @map("tanggal_mulai") @db.Date
+  tanggalSelesai DateTime?        @map("tanggal_selesai") @db.Date
+  alasan         String?
+  approvedBy     String?          @map("approved_by")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  siswa Siswa @relation(fields: [siswaNis], references: [nis], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("riwayat_studi_siswa")
+}
+
 

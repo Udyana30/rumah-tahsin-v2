@@ -18,6 +18,7 @@ export function useGroupDetail(groupId: string) {
     nama: string
     deskripsi?: string
     kelas_id: string
+    periode_id?: string
     jadwal: any
     kapasitas?: number
     prefix_nis?: string

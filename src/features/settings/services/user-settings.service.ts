@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs"
 export interface UserProfileUpdate {
   name: string
   username?: string
+  email?: string
 }
 
 export interface PasswordChangeInput {
@@ -51,6 +52,22 @@ export class UserSettingsService {
           throw new Error("Username sudah digunakan oleh pengguna lain")
         }
         updateData.username = cleanUsername
+      }
+    }
+
+    if (data.email !== undefined) {
+      const cleanEmail = data.email.trim().toLowerCase()
+      if (cleanEmail) {
+        const existing = await prisma.user.findFirst({
+          where: {
+            email: cleanEmail,
+            id: { not: userId }
+          }
+        })
+        if (existing) {
+          throw new Error("Email sudah digunakan oleh pengguna lain")
+        }
+        updateData.email = cleanEmail
       }
     }
 

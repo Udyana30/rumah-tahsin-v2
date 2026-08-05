@@ -4,7 +4,7 @@ import { Trash2, ImageIcon, Upload, Loader2, Calendar, Plus, UploadCloud, GitFor
 import { toast } from "sonner"
 import axios from "axios"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input, NumberInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
@@ -104,17 +104,17 @@ export function ClassInfoTab({
     setEffectiveDate(initialEffectiveDate)
   }, [initialEffectiveDate])
 
-  // Map values from parent state
-  const nama = infoState.nama ?? ""
-  const biaya = infoState.biaya ?? 0
-  const kapasitas = infoState.kapasitas ?? 0
-  const periodeId = infoState.periodeId ?? "global"
-  const deskripsi = infoState.deskripsi ?? ""
-  const instruksi = infoState.instruksi ?? ""
-  const aktif = infoState.aktif ?? false
-  const gambarUrls = infoState.gambarUrls ?? []
-  const jadwal = infoState.jadwal ?? []
-  const prerequisiteIds = infoState.prerequisiteIds ?? []
+  // Map values from parent state, falling back directly to fetched `kelas` data to prevent 1-frame hydration flicker
+  const nama = infoState.nama !== undefined ? infoState.nama : (kelas?.nama ?? "")
+  const biaya = infoState.biaya !== undefined ? infoState.biaya : (kelas?.biaya ?? 0)
+  const kapasitas = infoState.kapasitas !== undefined ? infoState.kapasitas : (kelas?.kapasitas ?? 30)
+  const periodeId = (infoState.periodeId !== undefined ? infoState.periodeId : (kelas?.periodeId || "global")) || "global"
+  const deskripsi = (infoState.deskripsi !== undefined ? infoState.deskripsi : (kelas?.deskripsi ?? "")) || ""
+  const instruksi = (infoState.instruksi !== undefined ? infoState.instruksi : (kelas?.instruksi ?? "")) || ""
+  const aktif = infoState.aktif !== undefined ? infoState.aktif : (kelas?.aktif ?? false)
+  const gambarUrls = infoState.gambarUrls !== undefined ? infoState.gambarUrls : (kelas?.gambarUrls ?? [])
+  const jadwal = infoState.jadwal !== undefined ? infoState.jadwal : (Array.isArray(kelas?.jadwal) ? kelas.jadwal : [])
+  const prerequisiteIds = infoState.prerequisiteIds !== undefined ? infoState.prerequisiteIds : (kelas?.prerequisiteIds ?? [])
 
   // Filter out current class from prerequisite options
   const classOptions: MultiSelectOption[] = React.useMemo(() => {
@@ -319,10 +319,11 @@ export function ClassInfoTab({
           {/* Capacity limit */}
           <div className="space-y-2">
             <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Kapasitas Maksimal</Label>
-            <Input 
-              type="number" 
+            <NumberInput 
               value={kapasitas} 
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInfoState((prev) => ({ ...prev, kapasitas: parseInt(e.target.value) || 0 }))} 
+              onChange={(val) => setInfoState((prev) => ({ ...prev, kapasitas: val }))}
+              min={1}
+              max={9999}
               className="rounded-xl bg-[#e4e8f1] dark:bg-[#131722] border-black/5 dark:border-white/5 shadow-[inset_1px_1px_2.5px_rgba(0,0,0,0.06),inset_-1px_-1px_2.5px_rgba(255,255,255,0.7)] dark:shadow-[inset_1.5px_1.5px_3px_rgba(0,0,0,0.4),inset_-1.5px_-1.5px_3px_rgba(255,255,255,0.05)] h-10 text-xs font-bold focus-visible:ring-primary/20"
             />
           </div>
@@ -450,8 +451,8 @@ export function ClassInfoTab({
       <div className="flex flex-col gap-6 lg:h-full justify-between">
         
         {/* Pamflet Uploader Box (Tactile Outset Card) */}
-        <div className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 p-6 rounded-2xl flex flex-col flex-1 gap-4 overflow-hidden">
-          <div className="flex items-center justify-between gap-4">
+        <div className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 p-6 rounded-2xl flex flex-col flex-1 gap-4 overflow-hidden min-h-0">
+          <div className="flex items-center justify-between gap-4 shrink-0">
             <div className="flex-1">
               <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground block">
                 Pamflet / Brosur Informasi
@@ -481,52 +482,57 @@ export function ClassInfoTab({
           </div>
 
           {gambarUrls.length === 0 ? (
-            <FileUpload
-              accept="image/*"
-              autoCompress={false}
-              maxSizeMB={5}
-              multiple={false}
-              loading={uploading}
-              showProgress={false}
-              hideFileList={true}
-              onFilesSelected={(files) => {
-                if (files.length > 0) {
-                  handleFileUpload(files[0])
+            <div className="flex-1 flex flex-col min-h-0 w-full">
+              <FileUpload
+                accept="image/*"
+                autoCompress={false}
+                maxSizeMB={5}
+                multiple={false}
+                loading={uploading}
+                showProgress={false}
+                hideFileList={true}
+                onFilesSelected={(files) => {
+                  if (files.length > 0) {
+                    handleFileUpload(files[0])
+                  }
+                }}
+                className="flex-1 flex flex-col h-full w-full min-h-0"
+                dropzoneClassName="p-6 flex-1 flex flex-col justify-center items-center h-full w-full min-h-[220px] transition-all duration-300"
+                labelClassName="text-xs font-bold"
+                descriptionClassName="text-[10px]"
+                placeholder={
+                  <>
+                    Belum ada pamflet, klik untuk <span className="text-primary hover:underline font-extrabold">Pilih File</span>
+                  </>
                 }
-              }}
-              dropzoneClassName="p-6 flex-1 min-h-[300px]"
-              labelClassName="text-xs"
-              descriptionClassName="text-[10px]"
-              placeholder={
-                <>
-                  Belum ada pamflet, klik untuk <span className="text-primary hover:underline">Pilih File</span>
-                </>
-              }
-              description="Maksimal ukuran file 5MB"
-            />
+                description="Maksimal ukuran file 5MB"
+              />
+            </div>
           ) : (
-            <div className="flex-1 flex gap-4 overflow-x-auto py-2 px-1 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
-              {gambarUrls.map((imgUrl: string, imgIdx: number) => {
-                const isDraft = imgUrl.startsWith("blob:")
-                return (
-                  <div key={imgIdx} className="relative group shrink-0">
-                    <ImageCard
-                      src={imgUrl}
-                      alt={`Pamflet ${imgIdx + 1}`}
-                      width={210}
-                      height={300}
-                      enablePreview={true}
-                      onRemove={() => handleRemoveImage(imgIdx)}
-                      timestamp={sessionTimestamp}
-                    />
-                    {isDraft && (
-                      <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase bg-amber-500 text-white shadow-md pointer-events-none">
-                        Draf (Belum Disimpan)
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
+            <div className="flex-1 flex flex-col min-h-0 justify-center">
+              <div className="flex-1 flex gap-4 overflow-x-auto py-2 px-1 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent items-center">
+                {gambarUrls.map((imgUrl: string, imgIdx: number) => {
+                  const isDraft = imgUrl.startsWith("blob:")
+                  return (
+                    <div key={imgIdx} className="relative group shrink-0">
+                      <ImageCard
+                        src={imgUrl}
+                        alt={`Pamflet ${imgIdx + 1}`}
+                        width={210}
+                        height={300}
+                        enablePreview={true}
+                        onRemove={() => handleRemoveImage(imgIdx)}
+                        timestamp={sessionTimestamp}
+                      />
+                      {isDraft && (
+                        <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase bg-amber-500 text-white shadow-md pointer-events-none">
+                          Draf (Belum Disimpan)
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -594,10 +600,12 @@ export function ClassInfoTab({
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
               <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Nominal SPP Baru (Rp)</Label>
-              <Input
-                type="number"
+              <NumberInput
                 value={tempBiaya}
-                onChange={(e) => setTempBiaya(parseInt(e.target.value) || 0)}
+                onChange={setTempBiaya}
+                min={0}
+                max={100000000}
+                step={10000}
                 className="rounded-xl text-xs font-bold"
                 placeholder="200000"
               />

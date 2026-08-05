@@ -4,7 +4,7 @@ import * as path from 'path';
 
 const prisma = new PrismaClient();
 
-const seedDir = path.join(process.cwd(), '.data-seed', 'tahfidz');
+const seedDir = path.join(process.cwd(), '.data-seed', 'data', 'tahfidz');
 
 const INDO_MONTHS: Record<string, number> = {
   'JANUARI': 0, 'FEBRUARI': 1, 'MARET': 2, 'APRIL': 3, 'MEI': 4, 'JUNI': 5,

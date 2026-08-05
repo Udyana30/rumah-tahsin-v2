@@ -301,3 +301,17 @@ export function IconAutoPeriode(props: IconProps) {
     </Icon>
   )
 }
+
+export function IconStaff(props: IconProps) {
+  const sw = Number(props.strokeWidth ?? 1.65)
+  return (
+    <Icon {...props}>
+      {/* Head */}
+      <circle cx="9" cy="7.5" r="3.5" />
+      {/* Body / Shoulders */}
+      <path d="M2 20.5v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1.5" />
+      {/* Verified Checkmark */}
+      <polyline points="15.5 12 17.5 14 21.5 10" strokeWidth={sw + 0.25} />
+    </Icon>
+  )
+}

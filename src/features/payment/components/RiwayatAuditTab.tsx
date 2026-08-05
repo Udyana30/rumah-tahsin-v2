@@ -579,7 +579,7 @@ export function RiwayatAuditTab() {
   React.useEffect(() => { setPage(1) }, [search, selectedKelas, selectedKelompok, selectedStatus, selectedValidator])
 
   return (
-    <div className="bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[4px_4px_8px_#0b0d12,-4px_-4px_8px_#1e2533] border border-black/5 dark:border-white/5 overflow-hidden select-none">
+    <div className="bg-card text-card-foreground rounded-2xl border-0 shadow-sm overflow-hidden select-none transition-all duration-300">
       {/* Controls */}
       <div className="p-4 w-full">
         <div className="flex flex-col lg:flex-row gap-3 items-center justify-between w-full">

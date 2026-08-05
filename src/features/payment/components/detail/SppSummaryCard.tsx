@@ -4,7 +4,9 @@ import * as React from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Payment } from "../../types"
 import { INDO_MONTHS_SHORT, INDO_MONTHS_LONG } from "@/utils/date-utils"
-import { UserRoundX } from "lucide-react"
+import { UserRoundX, Info, GraduationCap } from "lucide-react"
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
+import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 import {
   isBeforeRegistration,
   isRegistrationMonth,
@@ -21,6 +23,7 @@ interface SppSummaryCardProps {
   selectedYear: number
   onYearChange: (year: number) => void
   years: number[]
+  studentData?: any
 }
 
 /** Number of pre-registration months for the selected year. */
@@ -57,6 +60,7 @@ export function SppSummaryCard({
   selectedYear,
   onYearChange,
   years,
+  studentData,
 }: SppSummaryCardProps) {
   const monthStatus = React.useMemo(() => {
     return calculateMonthStatus(payments, selectedYear)
@@ -96,7 +100,86 @@ export function SppSummaryCard({
   return (
     <div className="bg-[#f0f2f8] dark:bg-[#161b25] border border-border/10 rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] p-5">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-sm font-black text-foreground">Ringkasan SPP</h4>
+        <div className="flex items-center gap-2">
+          <h4 className="text-sm font-black text-foreground">Ringkasan SPP</h4>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="w-5 h-5 rounded-full bg-primary/10 hover:bg-primary/20 dark:bg-primary/20 dark:hover:bg-primary/30 text-primary flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer shadow-xs border border-primary/20 shrink-0"
+                title="Informasi Indikator Ringkasan SPP"
+              >
+                <Info className="w-3 h-3" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-72 p-4 rounded-2xl bg-card border border-border/20 shadow-xl space-y-3" align="start">
+              <div className="flex items-center gap-2 border-b border-border/10 pb-2">
+                <Info className="w-4 h-4 text-primary shrink-0" />
+                <h4 className="text-xs font-black text-foreground uppercase tracking-wider">Keterangan Indikator Status</h4>
+              </div>
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-3 h-3 rounded-full bg-green-500 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                  <div>
+                    <span className="font-bold text-foreground block">Lunas</span>
+                    <span className="text-[10px] text-muted-foreground">Pembayaran SPP bulan tersebut sudah tervalidasi.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <div className="w-3 h-3 rounded-full bg-amber-500 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                  <div>
+                    <span className="font-bold text-amber-600 dark:text-amber-400 block">Verif</span>
+                    <span className="text-[10px] text-muted-foreground">Pembayaran menunggu verifikasi administrator.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <div className="w-3 h-3 rounded-full bg-amber-500/80 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                  <div>
+                    <span className="font-bold text-amber-600 dark:text-amber-400 block">Cuti</span>
+                    <span className="text-[10px] text-muted-foreground">Bebas kewajiban SPP selama periode cuti studi.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <div className="w-3.5 h-3.5 rounded-full bg-purple-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                    <GraduationCap className="w-2.5 h-2.5 text-white" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-purple-600 dark:text-purple-400 block">Lulus</span>
+                    <span className="text-[10px] text-muted-foreground">Telah menyelesaikan masa studi / lulus kelas.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <div className="w-3 h-3 rounded-full bg-rose-500 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                  <div>
+                    <span className="font-bold text-rose-600 dark:text-rose-400 block">Keluar</span>
+                    <span className="text-[10px] text-muted-foreground">Berhenti dari pembelajaran.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <div className="w-3 h-3 rounded-full bg-foreground/10 border border-black/10 shrink-0 mt-0.5 shadow-xs" />
+                  <div>
+                    <span className="font-bold text-slate-600 dark:text-slate-400 block">Belum</span>
+                    <span className="text-[10px] text-muted-foreground">Belum membayar tagihan SPP.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5 pt-1.5 border-t border-border/10">
+                  <UserRoundX className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-slate-500 block">Belum Terdaftar</span>
+                    <span className="text-[10px] text-muted-foreground">Siswa belum terdaftar pada periode bulan tersebut.</span>
+                  </div>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+
         <Select
           value={String(selectedYear)}
           onValueChange={(v) => onYearChange(parseInt(v, 10))}
@@ -152,20 +235,39 @@ export function SppSummaryCard({
             const isLunas = monthStatus[i] === 1
             const isWaiting = monthStatus[i] === 2
 
+            // Evaluate student class status in month for Cuti, Lulus, Keluar
+            const classStatus = studentData
+              ? getStudentClassStatusInMonth(studentData, selectedYear, i, studentData.kelas)
+              : null
+
+            let badgeClass = "bg-foreground/3 border-border/10 text-muted-foreground/50"
+            let statusText = "Belum"
+
+            if (classStatus?.isCuti) {
+              badgeClass = "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-400 font-extrabold"
+              statusText = "Cuti"
+            } else if (classStatus?.isLulusSystem || classStatus?.isGraduatedFromClass) {
+              badgeClass = "bg-purple-500/15 border-purple-500/30 text-purple-700 dark:text-purple-400 font-extrabold"
+              statusText = "Lulus"
+            } else if (classStatus?.isKeluarSystem) {
+              badgeClass = "bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-400 font-extrabold"
+              statusText = "Keluar"
+            } else if (isLunas) {
+              badgeClass = "bg-green-500/10 border-green-500/25 text-green-700 dark:text-green-400"
+              statusText = "Lunas"
+            } else if (isWaiting) {
+              badgeClass = "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+              statusText = "Verif"
+            }
+
             return (
               <div
                 key={m}
-                className={`p-2 rounded-xl border text-center transition-all min-h-[46px] flex flex-col items-center justify-center ${
-                  isLunas
-                    ? "bg-green-500/10 border-green-500/25 text-green-700 dark:text-green-400"
-                    : isWaiting
-                    ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
-                    : "bg-foreground/3 border-border/10 text-muted-foreground/50"
-                }`}
+                className={`p-2 rounded-xl border text-center transition-all min-h-[46px] flex flex-col items-center justify-center ${badgeClass}`}
               >
                 <div className="text-[9px] uppercase font-black tracking-wider">{m}</div>
                 <div className="text-[8px] mt-0.5 font-bold">
-                  {isLunas ? "Lunas" : isWaiting ? "Verif" : "Belum"}
+                  {statusText}
                 </div>
               </div>
             )
@@ -175,3 +277,4 @@ export function SppSummaryCard({
     </div>
   )
 }
+

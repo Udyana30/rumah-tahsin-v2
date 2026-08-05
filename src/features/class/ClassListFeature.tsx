@@ -18,7 +18,7 @@ export function ClassListFeature() {
   const [rekeningOpen, setRekeningOpen] = React.useState(false)
 
   const user = session?.user
-  const isStaff = user?.role === "admin" || user?.role === "bendahara"
+  const canManageClass = user?.role === "master_admin" || user?.role === "admin"
 
   const filtered = React.useMemo(() => {
     return classes.filter((c) =>
@@ -50,7 +50,7 @@ export function ClassListFeature() {
             placeholder="Cari kelas..."
             containerClassName="w-full sm:w-64"
           />
-          {isStaff && (
+          {canManageClass && (
             <Button
               onClick={() => setCreateOpen(true)}
               data-testid="btn-create-kelas"
@@ -85,7 +85,7 @@ export function ClassListFeature() {
               <p className="text-xs font-bold text-muted-foreground">
                 {search ? "Tidak ditemukan kelas yang cocok." : "Belum ada kelas yang terdaftar."}
               </p>
-              {isStaff && !search && (
+              {canManageClass && !search && (
                 <Button
                   onClick={() => setCreateOpen(true)}
                   variant="link"

@@ -15,6 +15,7 @@ import { FilterSearchInput } from "@/components/ui/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
+import { SearchableSelect, SearchableSelectOption } from "@/components/ui/searchable-select"
 import { Student } from "./types"
 import { motion, AnimatePresence } from "framer-motion"
 import { LoadingSpinner } from "@/components/loading-spinner"
@@ -67,6 +68,18 @@ export function StudentListFeature() {
     if (selectedClassId === "all") return groups
     return groups.filter((g) => g.kelasId === selectedClassId)
   }, [selectedClassId, groups])
+
+  const classSelectOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "all", label: "Semua Kelas" }]
+    classes.forEach((c) => opts.push({ value: c.id, label: c.nama }))
+    return opts
+  }, [classes])
+
+  const groupSelectOptions: SearchableSelectOption[] = React.useMemo(() => {
+    const opts = [{ value: "all", label: "Semua Kelompok" }]
+    filteredGroupsDropdown.forEach((g) => opts.push({ value: g.id, label: g.nama }))
+    return opts
+  }, [filteredGroupsDropdown])
 
   // Process filters and sorting client-side
   const filteredAndSortedStudents = React.useMemo(() => {
@@ -217,45 +230,29 @@ export function StudentListFeature() {
 
                 {/* Kelas */}
                 <div>
-                  <Select value={selectedClassId} onValueChange={(val) => {
-                    setSelectedClassId(val)
-                    setSelectedGroupId("all")
-                  }}>
-                    <SelectTrigger className="w-full rounded-xl border-border/15 bg-card h-9.5 text-[10px] sm:text-xs shadow-sm">
-                      <div className="flex items-center w-full min-w-0 mr-1">
-                        <BookOpen className="w-4 h-4 mr-1.5 text-amber-500 shrink-0" />
-                        <span className="truncate text-left flex-1">
-                          <SelectValue placeholder="Kelas" />
-                        </span>
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent className="bg-card border border-border/15 rounded-xl shadow-lg">
-                      <SelectItem value="all" className="text-xs">Semua Kelas</SelectItem>
-                      {classes.map((c) => (
-                        <SelectItem key={c.id} value={c.id} className="text-xs">{c.nama}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    options={classSelectOptions}
+                    value={selectedClassId}
+                    onValueChange={(val) => {
+                      setSelectedClassId(val)
+                      setSelectedGroupId("all")
+                    }}
+                    placeholder="Semua Kelas"
+                    searchPlaceholder="Cari kelas..."
+                    threshold={15}
+                  />
                 </div>
 
                 {/* Kelompok */}
                 <div>
-                  <Select value={selectedGroupId} onValueChange={setSelectedGroupId}>
-                    <SelectTrigger className="w-full rounded-xl border-border/15 bg-card h-9.5 text-[10px] sm:text-xs shadow-sm">
-                      <div className="flex items-center w-full min-w-0 mr-1">
-                        <Layers className="w-4 h-4 mr-1.5 text-emerald-500 shrink-0" />
-                        <span className="truncate text-left flex-1">
-                          <SelectValue placeholder="Kelompok" />
-                        </span>
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent className="bg-card border border-border/15 rounded-xl shadow-lg">
-                      <SelectItem value="all" className="text-xs">Semua Kelompok</SelectItem>
-                      {filteredGroupsDropdown.map((g) => (
-                        <SelectItem key={g.id} value={g.id} className="text-xs">{g.nama}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    options={groupSelectOptions}
+                    value={selectedGroupId}
+                    onValueChange={setSelectedGroupId}
+                    placeholder="Semua Kelompok"
+                    searchPlaceholder="Cari kelompok..."
+                    threshold={15}
+                  />
                 </div>
 
                 {/* Status */}
@@ -360,7 +357,7 @@ export function StudentListFeature() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.2, ease: "easeInOut" }}
-                className="bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[4px_4px_8px_#0b0d12,-4px_-4px_8px_#1e2533] border border-black/5 dark:border-white/5 overflow-hidden select-none flex flex-col transition-all duration-300"
+                className="bg-card text-card-foreground rounded-2xl border-0 shadow-sm overflow-hidden select-none flex flex-col transition-all duration-300"
               >
                 {/* Filter Controls Header */}
                 <div className="p-4 w-full">
@@ -436,7 +433,7 @@ export function StudentListFeature() {
                 className="space-y-6"
               >
                 {/* Standalone Filter Card */}
-                <div className="bg-[#f0f2f8] dark:bg-[#161b25] p-4 rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[4px_4px_8px_#0b0d12,-4px_-4px_8px_#1e2533] border border-black/5 dark:border-white/5 overflow-hidden select-none">
+                <div className="bg-card text-card-foreground p-4 rounded-2xl border-0 shadow-sm overflow-hidden select-none">
                   {renderFilters(false)}
                 </div>
                   {/* Cards Grid */}

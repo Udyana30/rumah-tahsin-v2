@@ -35,7 +35,7 @@ export async function PUT(
       return NextResponse.json({ detail: "Sesi habis, silakan login ulang" }, { status: 401 })
     }
 
-    if (session.user.role !== "admin") {
+    if (session.user.role !== "admin" && session.user.role !== "master_admin") {
       return NextResponse.json({ detail: "Akses ditolak" }, { status: 403 })
     }
 
@@ -45,6 +45,7 @@ export async function PUT(
       nama: body.nama,
       deskripsi: body.deskripsi,
       kelasId: body.kelas_id,
+      periodeId: body.periode_id ?? body.periodeId,
       jadwal: body.jadwal,
       kapasitas: body.kapasitas,
       prefixNis: body.prefix_nis
@@ -65,7 +66,7 @@ export async function DELETE(
       return NextResponse.json({ detail: "Sesi habis, silakan login ulang" }, { status: 401 })
     }
 
-    if (session.user.role !== "admin") {
+    if (session.user.role !== "admin" && session.user.role !== "master_admin") {
       return NextResponse.json({ detail: "Akses ditolak" }, { status: 403 })
     }
 

@@ -20,10 +20,21 @@ function urlBase64ToUint8Array(base64String: string) {
 }
 
 export function usePushNotification() {
+  const isSupportedSync =
+    typeof window !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+
+  const isGrantedSync =
+    typeof window !== "undefined" &&
+    "Notification" in window &&
+    Notification.permission === "granted"
+
   const [status, setStatus] = useState<NotificationStatus>({
-    isSupported: false,
-    permission: 'default',
-    isSubscribed: false,
+    isSupported: isSupportedSync,
+    permission: typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default",
+    isSubscribed: isGrantedSync,
     isLoading: true,
     error: null,
   })

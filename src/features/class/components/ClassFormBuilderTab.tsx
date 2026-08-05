@@ -4,7 +4,7 @@ import {
   Upload, Plus, Trash2, ArrowUp, ArrowDown, Undo, Redo
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input, NumberInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
@@ -126,14 +126,13 @@ export function ClassFormBuilderTab({ formSchema, onChange }: ClassFormBuilderTa
     }
   }, [handleUndo, handleRedo])
 
-  // Default text field initialization
+  // Default text field initialization when user explicitly clears or visits empty schema
   const hasInitializedRef = React.useRef(false)
   React.useEffect(() => {
     if (formSchema.length === 0 && !hasInitializedRef.current) {
       hasInitializedRef.current = true
-      onChange([makeNewField("text")])
     }
-  }, [formSchema, onChange])
+  }, [formSchema])
 
   const handleAddField = (type: FormFieldSchema["type"]) => {
     const field = makeNewField(type)
@@ -522,7 +521,7 @@ function renderPreviewField(field: FormFieldSchema) {
     <Textarea placeholder={field.placeholder || "Tulis jawaban panjang..."} rows={2} className="rounded-lg border-border/15 bg-background text-xs" disabled />
   )
   if (field.type === "number") return (
-    <Input type="number" placeholder={field.placeholder || "Contoh: 12"} className="rounded-lg border-border/15 bg-background h-9 text-xs" disabled />
+    <NumberInput value={12} onChange={() => {}} placeholder={field.placeholder || "Contoh: 12"} className="rounded-lg border-border/15 bg-background h-9 text-xs" disabled />
   )
   if (field.type === "dropdown") return (
     <Select disabled>

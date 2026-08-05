@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import axios from "axios"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter, DialogHeader } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input, NumberInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { MultiSelect, MultiSelectOption } from "@/components/ui/multi-select"
@@ -138,20 +138,19 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Biaya bulanan (Rp)</Label>
-                <Input
-                  type="number"
+                <NumberInput
                   value={biaya}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBiaya(parseInt(e.target.value || "0"))}
+                  onChange={setBiaya}
                   className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10"
                   min={0}
+                  step={10000}
                 />
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Kapasitas Maksimal</Label>
-                <Input
-                  type="number"
+                <NumberInput
                   value={kapasitas}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setKapasitas(parseInt(e.target.value || "0"))}
+                  onChange={setKapasitas}
                   className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10"
                   min={1}
                 />

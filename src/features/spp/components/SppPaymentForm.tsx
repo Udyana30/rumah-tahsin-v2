@@ -292,7 +292,7 @@ export function SppPaymentForm({
           {unpaidMonthsList.length === 0 ? (
             <div className="py-6 text-center text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              <span>Semua bulan SPP tahun {paymentYear} telah lunas atau dalam proses verifikasi!</span>
+              <span>Semua bulan SPP tahun {paymentYear} telah lunas, dalam verifikasi, atau dalam masa cuti!</span>
             </div>
           ) : (
             <div className="space-y-3">

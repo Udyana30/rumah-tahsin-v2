@@ -2,7 +2,7 @@ import { Metadata } from "next"
 import { GroupDetailFeature } from "@/features/group"
 
 export const metadata: Metadata = {
-  title: "Detail Kelompok Belajar - Rumah Tahsin",
+  title: "Detail Kelompok Belajar",
   description: "Kelola detail kelompok belajar, daftar siswa aktif, pemindahan kelompok, dan alokasi calon siswa."
 }
 

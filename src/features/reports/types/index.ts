@@ -19,6 +19,8 @@ export interface ReportDetailRow {
   kelas?: string
   kelompok?: string
   target: number
+  cutiMonths?: string[]      // lowercase month keys where student is on Cuti, e.g. ["agu"]
+  inactiveMonths?: string[]  // lowercase month keys where student is Lulus/Keluar (no target)
   [monthKey: string]: any
 }
 

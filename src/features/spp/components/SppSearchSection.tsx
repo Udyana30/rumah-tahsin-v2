@@ -3,10 +3,8 @@
 import * as React from "react"
 import { Search, GraduationCap, Layers, Check, Loader2, Info } from "lucide-react"
 import { PublicClassOption, PublicGroupOption, PublicStudentSearchResult } from "../types/spp.types"
-import { FilterSelect } from "@/components/ui/filter-controls"
 import { SearchInput } from "@/components/ui/input"
-import { SelectItem } from "@/components/ui/select"
-
+import { SearchableSelect, SearchableSelectOption } from "@/components/ui/searchable-select"
 import { StudentAvatar } from "@/components/student-avatar"
 import { LoadingSpinner } from "@/components/loading-spinner"
 
@@ -39,6 +37,22 @@ export function SppSearchSection({
   selectedStudent,
   onSelectStudent
 }: SppSearchSectionProps) {
+  const kelasOptions: SearchableSelectOption[] = React.useMemo(() => {
+    return kelasList.map((k) => ({
+      value: k.id,
+      label: k.nama,
+      sublabel: `Rp ${k.biaya.toLocaleString("id-ID")}/Bln`
+    }))
+  }, [kelasList])
+
+  const kelompokOptions: SearchableSelectOption[] = React.useMemo(() => {
+    return kelompokList.map((g) => ({
+      value: g.id,
+      label: g.nama,
+      sublabel: `${g.jumlahSiswa ?? 0} Siswa`
+    }))
+  }, [kelompokList])
+
   return (
     <div className="bg-card rounded-2xl shadow-outset p-5 sm:p-6 space-y-5 transition-all duration-300 border border-border/60 dark:border-white/15">
       {/* Header Title */}
@@ -54,65 +68,37 @@ export function SppSearchSection({
         </div>
       </div>
 
-      {/* Reusable FilterSelect Controls Grid */}
+      {/* Reusable SearchableSelect Controls Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* 1. Kelas FilterSelect */}
+        {/* 1. Kelas SearchableSelect */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
-            1. Pilih Kelas Induk
+          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block flex items-center gap-1">
+            <GraduationCap className="w-3.5 h-3.5 text-primary" /> 1. Pilih Kelas Induk
           </label>
-          <FilterSelect
+          <SearchableSelect
+            options={kelasOptions}
             value={selectedKelasId}
             onValueChange={onSelectKelas}
             placeholder="Pilih Kelas Induk..."
-            icon={<GraduationCap className="w-3.5 h-3.5 text-primary shrink-0" />}
-            width="w-full"
-            active={!!selectedKelasId}
-          >
-            {kelasList.map((k) => (
-              <SelectItem
-                key={k.id}
-                value={k.id}
-                extraRight={
-                  <span className="text-[10px] group-data-[state=checked]:text-white/90 text-muted-foreground font-normal">
-                    Rp {k.biaya.toLocaleString("id-ID")}/Bln
-                  </span>
-                }
-              >
-                {k.nama}
-              </SelectItem>
-            ))}
-          </FilterSelect>
+            searchPlaceholder="Cari kelas..."
+            threshold={15}
+          />
         </div>
 
-        {/* 2. Kelompok FilterSelect */}
+        {/* 2. Kelompok SearchableSelect */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
-            2. Pilih Kelompok Belajar
+          <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block flex items-center gap-1">
+            <Layers className="w-3.5 h-3.5 text-primary" /> 2. Pilih Kelompok Belajar
           </label>
-          <FilterSelect
+          <SearchableSelect
+            options={kelompokOptions}
             value={selectedKelompokId}
             onValueChange={onSelectKelompok}
             placeholder={selectedKelasId ? "Pilih Kelompok..." : "Pilih kelas dahulu"}
-            icon={<Layers className="w-3.5 h-3.5 text-primary shrink-0" />}
-            width="w-full"
-            active={!!selectedKelompokId}
+            searchPlaceholder="Cari kelompok..."
             disabled={!selectedKelasId}
-          >
-            {kelompokList.map((g) => (
-              <SelectItem
-                key={g.id}
-                value={g.id}
-                extraRight={
-                  <span className="text-[10px] font-bold transition-all group-data-[state=checked]:text-white group-data-[state=checked]:bg-white/25 group-data-[state=checked]:px-2 group-data-[state=checked]:py-0.5 group-data-[state=checked]:rounded-md text-muted-foreground/80">
-                    {g.jumlahSiswa ?? 0} Siswa
-                  </span>
-                }
-              >
-                {g.nama}
-              </SelectItem>
-            ))}
-          </FilterSelect>
+            threshold={15}
+          />
         </div>
       </div>
 
@@ -185,7 +171,14 @@ export function SppSearchSection({
                       <div className="flex items-center gap-3 min-w-0 pr-2">
                         <StudentAvatar nama={student.nama} size="sm" />
                         <div className="min-w-0">
-                          <div className="text-xs font-black text-foreground truncate">{student.nama}</div>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-black text-foreground truncate">{student.nama}</span>
+                            {student.status === "Cuti" && (
+                              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 shrink-0">
+                                Cuti
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[10px] font-mono font-medium text-muted-foreground mt-0.5 truncate">
                             NIS: {student.nis}
                           </div>

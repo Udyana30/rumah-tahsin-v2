@@ -166,6 +166,10 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
             selectedYear={selectedYear}
             onYearChange={setSelectedYear}
             years={YEARS}
+            studentData={{
+              ...siswa,
+              kelas: siswaKelas
+            }}
           />
         </div>
 

@@ -23,6 +23,7 @@ export interface PublicStudentSearchResult {
   whatsapp?: string | null
   status?: string | null
   periode?: string | null
+  riwayatStudi?: any[]
 }
 
 export interface StudentPaymentDetailItem {
@@ -53,6 +54,8 @@ export interface StudentPaymentStatusResponse {
   kelompok: string
   biaya: number
   tanggalDaftar: string | null
+  status?: string | null
+  riwayatStudi?: any[]
   payments: StudentPaymentRecord[]
 }
 

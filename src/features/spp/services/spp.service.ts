@@ -61,7 +61,7 @@ export class SppService {
     }
 
     const whereCondition: any = {
-      status: "Aktif",
+      status: { in: ["Aktif", "Cuti"] },
       siswaKelas: {
         some: { kelasId }
       },
@@ -83,7 +83,10 @@ export class SppService {
       include: {
         siswaKelas: { include: { kelas: true } },
         siswaKelompok: { include: { kelompok: true } },
-        periode: true
+        periode: true,
+        riwayatStudi: {
+          orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
+        }
       },
       orderBy: { nama: "asc" },
       take: 100
@@ -98,7 +101,8 @@ export class SppService {
       tanggalDaftar: s.tanggalDaftar ? s.tanggalDaftar.toISOString().split("T")[0] : null,
       whatsapp: s.whatsapp,
       status: s.status,
-      periode: s.periode?.nama || null
+      periode: s.periode?.nama || null,
+      riwayatStudi: s.riwayatStudi
     }))
   }
 
@@ -110,7 +114,10 @@ export class SppService {
       where: { nis },
       include: {
         siswaKelas: { include: { kelas: true } },
-        siswaKelompok: { include: { kelompok: true } }
+        siswaKelompok: { include: { kelompok: true } },
+        riwayatStudi: {
+          orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
+        }
       }
     })
 
@@ -153,6 +160,8 @@ export class SppService {
       kelompok: student.siswaKelompok[0]?.kelompok?.nama || "Tanpa Kelompok",
       biaya: student.siswaKelas[0]?.kelas?.biaya || 150000,
       tanggalDaftar: student.tanggalDaftar ? student.tanggalDaftar.toISOString().split("T")[0] : null,
+      status: student.status,
+      riwayatStudi: student.riwayatStudi,
       payments
     }
   }

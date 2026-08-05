@@ -71,8 +71,8 @@ export function exportReportPDF(data: ReportResponseData, bulanAwal: string, bul
         ]
       })
       body.push([
-        "",
         "TOTAL",
+        `${data.rows.length} Siswa`,
         "",
         "",
         ...activeBulan.map((b) => formatRupiah(totals[b.toLowerCase()] || 0)),
@@ -137,8 +137,8 @@ export function exportReportExcel(data: ReportResponseData, bulanAwal: string, b
         ]
       })
       rows.push([
-        "",
         "TOTAL",
+        `${data.rows.length} Siswa`,
         "",
         "",
         ...activeBulan.map((b) => totals[b.toLowerCase()] || 0),

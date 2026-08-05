@@ -31,7 +31,7 @@ export function RegistrantStatsCards({ statsList }: RegistrantStatsCardsProps) {
                 : s.color === "green"
                 ? "border-emerald-500/20 shadow-[6px_6px_16px_rgba(16,185,129,0.12)]"
                 : "border-rose-500/20 shadow-[6px_6px_16px_rgba(244,63,94,0.12)]"
-              : "border-border/10 shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433]"
+              : "border-border/10 bg-card text-card-foreground shadow-xs"
           }`}
         >
           {/* Paint fluid background transition scaling from top-right */}

@@ -1,11 +1,15 @@
 import { SppPerKelasRow, Kelas } from "../types"
+import { getMonthIndex } from "@/utils/date-utils"
 
 // =============================================================================
 // SPP Arrears Computation Utility
-// Computes which students have overdue SPP payments for a given year.
-// "Overdue" = months from after registration up to (not including) current month
-// where pembayaran[i] === 0.
+// Computes which students have overdue SPP payments from enrollment date up to present.
 // =============================================================================
+
+export interface OverdueMonthItem {
+  year: number
+  monthIndex: number // 0-based month index (0=Jan … 11=Dec)
+}
 
 export interface ArrearEntry {
   nis: string
@@ -14,10 +18,11 @@ export interface ArrearEntry {
   kelompok: string
   whatsapp: string | null
   tanggalDaftar: string | null
-  overdueMonthIndices: number[] // 0-based month indices (0=Jan … 11=Dec)
+  overdueMonths: OverdueMonthItem[]
+  overdueMonthIndices: number[] // 0-based month indices for selectedYear (compatibility)
   overdueMonthCount: number
   estimatedNominal: number     // overdueMonthCount × biaya kelas
-  row: SppPerKelasRow          // original row (for ReminderSppDialog)
+  row: SppPerKelasRow          // original row
 }
 
 export function computeArrears(
@@ -29,45 +34,83 @@ export function computeArrears(
   const currentYear = now.getFullYear()
   const currentMonthIndex = now.getMonth() // 0-based
 
+  // Cutoff date for overdue months: up to last month (or current month if cutoff past)
+  let cutoffYear = currentYear
+  let cutoffMonthIndex = currentMonthIndex - 1
+  if (cutoffMonthIndex < 0) {
+    cutoffYear = currentYear - 1
+    cutoffMonthIndex = 11
+  }
+
   const result: ArrearEntry[] = []
 
   for (const row of rows) {
-    // Skip future years
-    if (selectedYear > currentYear) continue
-
-    // Determine start month obligation (month after registration)
+    // 1. Determine start year & start month index based on registration date (tanggalDaftar)
+    let startYear = selectedYear
     let startMonthIndex = 0
+
     if (row.tanggalDaftar) {
       const regDate = new Date(row.tanggalDaftar)
       if (!isNaN(regDate.getTime())) {
         const regYear = regDate.getFullYear()
-        const regMonth = regDate.getMonth()
-        if (regYear > selectedYear) continue            // not enrolled yet
-        if (regYear === selectedYear) {
-          startMonthIndex = regMonth + 1                // month after enrollment
+        const regMonth = regDate.getMonth() // 0-based
+
+        // SPP obligation begins the month AFTER enrollment
+        if (regMonth === 11) {
+          startYear = regYear + 1
+          startMonthIndex = 0
+        } else {
+          startYear = regYear
+          startMonthIndex = regMonth + 1
         }
-        // if regYear < selectedYear → start from Jan (index 0)
       }
     }
 
-    // Determine end month: last month for current year, Dec for past years
-    const endMonthIndex =
-      selectedYear === currentYear ? currentMonthIndex - 1 : 11
+    // Skip if registration start date is after the cutoff date
+    if (startYear > cutoffYear || (startYear === cutoffYear && startMonthIndex > cutoffMonthIndex)) {
+      continue
+    }
 
-    if (endMonthIndex < 0 || endMonthIndex < startMonthIndex) continue
+    // 2. Build set of paid months for O(1) lookup
+    const paidSet = new Set<string>()
+    if (Array.isArray(row.riwayatPembayaran) && row.riwayatPembayaran.length > 0) {
+      for (const pay of row.riwayatPembayaran) {
+        const idx = getMonthIndex(pay.bulan) // 1..12
+        if (idx >= 1 && idx <= 12) {
+          paidSet.add(`${pay.tahun}-${idx - 1}`)
+        }
+      }
+    } else if (Array.isArray(row.pembayaran)) {
+      row.pembayaran.forEach((status, idx) => {
+        if (status === 1) {
+          paidSet.add(`${selectedYear}-${idx}`)
+        }
+      })
+    }
 
-    // Collect overdue month indices
-    const overdueMonthIndices: number[] = []
-    for (let i = startMonthIndex; i <= endMonthIndex; i++) {
-      if (row.pembayaran[i] === 0) {
-        overdueMonthIndices.push(i)
+    // 3. Collect all overdue month items across years
+    const overdueMonths: OverdueMonthItem[] = []
+    for (let y = startYear; y <= cutoffYear; y++) {
+      const minY = y === startYear ? startMonthIndex : 0
+      const maxY = y === cutoffYear ? cutoffMonthIndex : 11
+
+      for (let m = minY; m <= maxY; m++) {
+        const key = `${y}-${m}`
+        if (!paidSet.has(key)) {
+          overdueMonths.push({ year: y, monthIndex: m })
+        }
       }
     }
 
-    if (overdueMonthIndices.length === 0) continue
+    if (overdueMonths.length === 0) continue
+
+    // 4. Overdue month indices for current selected year (for compatibility)
+    const overdueMonthIndices = overdueMonths
+      .filter((item) => item.year === selectedYear)
+      .map((item) => item.monthIndex)
 
     const classObj = kelasList.find((k) => k.nama === row.kelas)
-    const biaya = classObj?.biaya ?? 150000
+    const biaya = row.biaya || classObj?.biaya || 150000
 
     result.push({
       nis: row.nis,
@@ -76,9 +119,10 @@ export function computeArrears(
       kelompok: row.kelompok,
       whatsapp: row.whatsapp,
       tanggalDaftar: row.tanggalDaftar,
+      overdueMonths,
       overdueMonthIndices,
-      overdueMonthCount: overdueMonthIndices.length,
-      estimatedNominal: overdueMonthIndices.length * biaya,
+      overdueMonthCount: overdueMonths.length,
+      estimatedNominal: overdueMonths.length * biaya,
       row,
     })
   }
@@ -88,11 +132,68 @@ export function computeArrears(
 }
 
 /**
- * Helper to format arrear month indices dynamically:
- * - 1 month: "Januari"
- * - 2 months: "Januari dan Februari"
- * - 3+ consecutive months: "Januari-Maret"
- * - Multi-group / non-consecutive: "Januari, Juni-Agustus"
+ * Formats overdue month items dynamically with year information:
+ * - Single month: "Januari 2026"
+ * - 2 months in same year: "Januari dan Februari 2026"
+ * - 3+ consecutive months in same year: "Januari-Maret 2026"
+ * - Different years separated by comma: "November dan Desember 2025, Januari-Maret 2026"
+ */
+export function formatDynamicArrearMonthsWithYear(
+  items: OverdueMonthItem[],
+  INDO_MONTHS_LONG: string[]
+): string {
+  if (!items || items.length === 0) return "-"
+
+  // Sort by year asc, then monthIndex asc
+  const sorted = [...items].sort((a, b) => a.year - b.year || a.monthIndex - b.monthIndex)
+
+  // Group month indices by year
+  const yearGroups = new Map<number, number[]>()
+  for (const item of sorted) {
+    if (!yearGroups.has(item.year)) {
+      yearGroups.set(item.year, [])
+    }
+    yearGroups.get(item.year)!.push(item.monthIndex)
+  }
+
+  const resultByYear: string[] = []
+
+  for (const [year, monthIndices] of yearGroups.entries()) {
+    monthIndices.sort((a, b) => a - b)
+
+    // Group consecutive month indices into sub-chunks for this year
+    const subChunks: number[][] = []
+    let currentChunk: number[] = [monthIndices[0]]
+
+    for (let i = 1; i < monthIndices.length; i++) {
+      if (monthIndices[i] === monthIndices[i - 1] + 1) {
+        currentChunk.push(monthIndices[i])
+      } else {
+        subChunks.push(currentChunk)
+        currentChunk = [monthIndices[i]]
+      }
+    }
+    subChunks.push(currentChunk)
+
+    const formattedSubChunks = subChunks.map((chunk) => {
+      if (chunk.length === 1) {
+        return INDO_MONTHS_LONG[chunk[0]]
+      }
+      if (chunk.length === 2) {
+        return `${INDO_MONTHS_LONG[chunk[0]]} dan ${INDO_MONTHS_LONG[chunk[1]]}`
+      }
+      return `${INDO_MONTHS_LONG[chunk[0]]}-${INDO_MONTHS_LONG[chunk[chunk.length - 1]]}`
+    })
+
+    const monthStr = formattedSubChunks.join(", ")
+    resultByYear.push(`${monthStr} ${year}`)
+  }
+
+  return resultByYear.join(", ")
+}
+
+/**
+ * Fallback helper for legacy single-year index arrays
  */
 export function formatDynamicArrearMonths(
   monthIndices: number[],
@@ -102,21 +203,17 @@ export function formatDynamicArrearMonths(
 
   const sorted = [...monthIndices].sort((a, b) => a - b)
 
-  // 1 month
   if (sorted.length === 1) {
     return INDO_MONTHS_LONG[sorted[0]]
   }
 
-  // 2 months
   if (sorted.length === 2) {
     if (sorted[1] === sorted[0] + 1) {
       return `${INDO_MONTHS_LONG[sorted[0]]} dan ${INDO_MONTHS_LONG[sorted[1]]}`
-    } else {
-      return `${INDO_MONTHS_LONG[sorted[0]]}, ${INDO_MONTHS_LONG[sorted[1]]}`
     }
+    return `${INDO_MONTHS_LONG[sorted[0]]}, ${INDO_MONTHS_LONG[sorted[1]]}`
   }
 
-  // 3+ months — group into consecutive chunks
   const chunks: number[][] = []
   let currentChunk: number[] = [sorted[0]]
 
@@ -130,7 +227,6 @@ export function formatDynamicArrearMonths(
   }
   chunks.push(currentChunk)
 
-  // Single chunk containing all months
   if (chunks.length === 1) {
     const chunk = chunks[0]
     if (chunk.length === 2) {
@@ -139,7 +235,6 @@ export function formatDynamicArrearMonths(
     return `${INDO_MONTHS_LONG[chunk[0]]}-${INDO_MONTHS_LONG[chunk[chunk.length - 1]]}`
   }
 
-  // Multiple chunks
   const formattedChunks = chunks.map((chunk) => {
     if (chunk.length === 1) {
       return INDO_MONTHS_LONG[chunk[0]]
@@ -152,3 +247,4 @@ export function formatDynamicArrearMonths(
 
   return formattedChunks.join(", ")
 }
+

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useSession } from "next-auth/react"
-import { Plus, Loader2, Search, FolderGit2, RefreshCw, BookOpen, ArrowUpDown, LayoutGrid, List } from "lucide-react"
+import { Plus, Loader2, Search, FolderGit2, RefreshCw, BookOpen, ArrowUpDown, LayoutGrid, List, Calendar } from "lucide-react"
 import { useGroups } from "./hooks/useGroups"
 import { GroupCard } from "./components/GroupCard"
 import { GroupListItem } from "./components/GroupListItem"
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatSchedule } from "@/utils/date-utils"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
+import { Pagination } from "@/components/ui/pagination"
 
 export function GroupListFeature() {
   const { data: session } = useSession()
@@ -20,13 +21,34 @@ export function GroupListFeature() {
   
   const [search, setSearch] = React.useState("")
   const [selectedClassId, setSelectedClassId] = React.useState("all")
+  const [selectedPeriodId, setSelectedPeriodId] = React.useState("all")
   const [quotaFilter, setQuotaFilter] = React.useState("all") // all, available, full
   const [sortBy, setSortBy] = React.useState("newest") // newest, oldest, most-students, fewest-students, name-asc
   const [createOpen, setCreateOpen] = React.useState(false)
   const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid")
 
+  // Pagination state (limit options: 30, 60, 90, 120)
+  const [page, setPage] = React.useState(1)
+  const [limit, setLimit] = React.useState(30)
+
+  // Reset page to 1 when filters or sorting change
+  React.useEffect(() => {
+    setPage(1)
+  }, [search, selectedClassId, selectedPeriodId, quotaFilter, sortBy])
+
   const user = session?.user
-  const isAdmin = user?.role === "admin"
+  const canManageGroup = user?.role === "master_admin" || user?.role === "admin"
+
+  // Derive unique period options from loaded groups
+  const availablePeriods = React.useMemo(() => {
+    const map = new Map<string, string>()
+    groups.forEach((g) => {
+      if (g.periodeId && g.periode_nama) {
+        map.set(g.periodeId, g.periode_nama)
+      }
+    })
+    return Array.from(map.entries()).map(([id, nama]) => ({ id, nama }))
+  }, [groups])
 
   // Process filters and sorting
   const filteredAndSortedGroups = React.useMemo(() => {
@@ -40,6 +62,7 @@ export function GroupListFeature() {
         return (
           g.nama.toLowerCase().includes(q) ||
           (g.kelas_nama && g.kelas_nama.toLowerCase().includes(q)) ||
+          (g.periode_nama && g.periode_nama.toLowerCase().includes(q)) ||
           scheduleStr.includes(q)
         )
       })
@@ -50,7 +73,12 @@ export function GroupListFeature() {
       result = result.filter((g) => g.kelasId === selectedClassId)
     }
 
-    // 3. Quota/Capacity Filter
+    // 3. Period Filter
+    if (selectedPeriodId !== "all") {
+      result = result.filter((g) => g.periodeId === selectedPeriodId)
+    }
+
+    // 4. Quota/Capacity Filter
     if (quotaFilter !== "all") {
       result = result.filter((g) => {
         const count = g.siswa_count ?? g.siswa?.length ?? 0
@@ -59,7 +87,7 @@ export function GroupListFeature() {
       })
     }
 
-    // 4. Sorting
+    // 5. Sorting
     result.sort((a, b) => {
       const countA = a.siswa_count ?? a.siswa?.length ?? 0
       const countB = b.siswa_count ?? b.siswa?.length ?? 0
@@ -87,7 +115,13 @@ export function GroupListFeature() {
     })
 
     return result
-  }, [groups, search, selectedClassId, quotaFilter, sortBy])
+  }, [groups, search, selectedClassId, selectedPeriodId, quotaFilter, sortBy])
+
+  // Memoized page slice for optimal rendering performance
+  const paginatedGroups = React.useMemo(() => {
+    const start = (page - 1) * limit
+    return filteredAndSortedGroups.slice(start, start + limit)
+  }, [filteredAndSortedGroups, page, limit])
 
   return (
     <div className="relative w-full space-y-6" data-testid="kelompok-page">
@@ -110,7 +144,7 @@ export function GroupListFeature() {
           <Button
             variant="outline"
             onClick={() => mutate()}
-            className="rounded-xl border-border/15 bg-card/60 backdrop-blur-sm text-foreground hover:bg-foreground/5 gap-1.5 text-xs font-bold h-9.5 shadow-sm"
+            className="rounded-xl border-border/15 bg-card/60 backdrop-blur-sm text-foreground hover:bg-foreground/5 gap-1.5 text-xs font-bold h-9.5 shadow-sm cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" /> Segarkan
           </Button>
@@ -123,11 +157,11 @@ export function GroupListFeature() {
             <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-extrabold">Kelompok</span>
           </div>
 
-          {isAdmin && (
+          {canManageGroup && (
             <Button
               onClick={() => setCreateOpen(true)}
               data-testid="btn-create-kelompok"
-              className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-sm text-xs font-bold h-9.5 shrink-0"
+              className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-sm text-xs font-bold h-9.5 shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Tambah Kelompok
             </Button>
@@ -136,13 +170,13 @@ export function GroupListFeature() {
       </div>
 
       {/* Filters and Control panel */}
-      <div className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 rounded-2xl p-4 flex flex-col lg:flex-row gap-3 items-center justify-between">
+      <div className="bg-card text-card-foreground border-0 shadow-sm rounded-2xl p-4 flex flex-col lg:flex-row gap-3 items-center justify-between">
         
         {/* Search Input bar */}
         <FilterSearchInput
           value={search}
           onValueChange={setSearch}
-          placeholder="Cari kelompok (nama, kelas, jadwal)..."
+          placeholder="Cari kelompok (nama, kelas, periode, jadwal)..."
           containerClassName="w-full lg:flex-1"
         />
 
@@ -164,6 +198,26 @@ export function GroupListFeature() {
                 <SelectItem value="all" className="text-xs">Semua Kelas</SelectItem>
                 {classes.map((c) => (
                   <SelectItem key={c.id} value={c.id} className="text-xs">{c.nama}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Period Filter */}
+          <div className="w-full sm:w-44">
+            <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
+              <SelectTrigger className="w-full rounded-xl border-border/15 bg-card h-9.5 text-xs shadow-sm">
+                <div className="flex items-center w-full min-w-0 mr-1">
+                  <Calendar className="w-4 h-4 mr-2 text-amber-500 shrink-0" />
+                  <span className="truncate text-left flex-1">
+                    <SelectValue placeholder="Pilih Periode" />
+                  </span>
+                </div>
+              </SelectTrigger>
+              <SelectContent className="bg-card border border-border/15 rounded-xl shadow-lg">
+                <SelectItem value="all" className="text-xs">Semua Periode</SelectItem>
+                {availablePeriods.map((p) => (
+                  <SelectItem key={p.id} value={p.id} className="text-xs">{p.nama}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -243,13 +297,13 @@ export function GroupListFeature() {
         <>
           {viewMode === "grid" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredAndSortedGroups.map((g) => (
+              {paginatedGroups.map((g) => (
                 <GroupCard key={g.id} kelompok={g} />
               ))}
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              {filteredAndSortedGroups.map((g) => (
+              {paginatedGroups.map((g) => (
                 <GroupListItem key={g.id} kelompok={g} />
               ))}
             </div>
@@ -261,7 +315,7 @@ export function GroupListFeature() {
               <p className="text-xs font-bold text-muted-foreground">
                 {search ? "Tidak ditemukan kelompok yang cocok." : "Belum ada kelompok belajar terdaftar."}
               </p>
-              {isAdmin && !search && (
+              {canManageGroup && !search && (
                 <Button
                   onClick={() => setCreateOpen(true)}
                   variant="link"
@@ -270,6 +324,23 @@ export function GroupListFeature() {
                   Buat kelompok belajar pertama Anda
                 </Button>
               )}
+            </div>
+          )}
+
+          {/* High-Performance Pagination Footer */}
+          {filteredAndSortedGroups.length > 0 && (
+            <div className="bg-card text-card-foreground border border-border/15 shadow-sm rounded-2xl overflow-hidden mt-6">
+              <Pagination
+                page={page}
+                total={filteredAndSortedGroups.length}
+                limit={limit}
+                onPageChange={setPage}
+                onLimitChange={(newLimit) => {
+                  setLimit(newLimit)
+                  setPage(1)
+                }}
+                limitOptions={[30, 60, 90, 120]}
+              />
             </div>
           )}
         </>
@@ -284,3 +355,4 @@ export function GroupListFeature() {
     </div>
   )
 }
+

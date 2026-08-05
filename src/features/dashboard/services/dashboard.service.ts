@@ -1,31 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { getMonthIndex, INDO_MONTHS_SHORT } from "@/utils/date-utils"
-
-/**
- * Determines whether a student is active/enrolled for SPP obligation in a given month.
- * targetYear: year number (e.g. 2026)
- * monthIndex: 0-indexed month (0 = Jan, 1 = Feb, ..., 11 = Des)
- */
-function isStudentActiveInMonth(
-  tanggalDaftarInput: Date | string | null | undefined,
-  targetYear: number,
-  monthIndex: number
-): boolean {
-  if (!tanggalDaftarInput) return true
-  const d = new Date(tanggalDaftarInput)
-  if (isNaN(d.getTime())) return true
-
-  const regYear = d.getFullYear()
-  const regMonth = d.getMonth() // 0 = Jan, 1 = Feb, ..., 11 = Des
-
-  if (regYear < targetYear) {
-    return true
-  }
-  if (regYear > targetYear) {
-    return false
-  }
-  return monthIndex >= regMonth
-}
+import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 
 export class DashboardService {
   private static getMonthIndex(bulanStr: string): number {
@@ -51,20 +26,146 @@ export class DashboardService {
       activeMonthIndices = [mIdx]
     }
 
-    // 2. Fetch all active students and filter those active within target period
-    const allActiveSiswa = await prisma.siswa.findMany({
-      where: { status: "Aktif" },
-      include: {
-        siswaKelas: {
-          include: {
-            kelas: true
+    // 2. Fetch all required queries in parallel to drastically increase API speed
+    const [
+      allSiswa,
+      allValidatedPays,
+      pendaftarList,
+      verifikasiSppCount,
+      unassignedRegistrants,
+      periodes,
+      rawPendaftarTerbaru,
+      allRegistrantsForAttribution
+    ] = await Promise.all([
+      // allSiswa
+      prisma.siswa.findMany({
+        include: {
+          siswaKelas: {
+            include: {
+              kelas: true
+            }
+          },
+          riwayatKelas: {
+            include: {
+              kelas: true
+            }
+          },
+          riwayatStudi: {
+            orderBy: { tanggalMulai: "desc" }
           }
         }
-      }
-    })
+      }),
+      // allValidatedPays
+      prisma.pembayaran.findMany({
+        where: {
+          status: "Tervalidasi"
+        },
+        select: {
+          nis: true,
+          detailPembayaran: {
+            select: {
+              tahun: true,
+              bulan: true,
+              nominal: true
+            }
+          }
+        }
+      }),
+      // pendaftarList for status counting
+      prisma.pendaftarDinamis.findMany({
+        where: {
+          status: {
+            in: ["Menunggu_Pembayaran", "Menunggu_Verifikasi", "Revisi_Diperlukan"]
+          }
+        },
+        select: {
+          createdAt: true,
+          submittedAt: true
+        }
+      }),
+      // verifikasiSppCount
+      prisma.pembayaran.count({
+        where: {
+          status: "Menunggu"
+        }
+      }),
+      // unassignedRegistrants
+      prisma.pendaftarDinamis.findMany({
+        where: {
+          status: { not: "Siswa_Aktif" },
+          akunGenerated: false
+        },
+        select: {
+          kelasId: true,
+          kelas: {
+            select: {
+              nama: true
+            }
+          }
+        }
+      }),
+      // periodes
+      prisma.periodePendaftaran.findMany({
+        orderBy: { tanggalMulai: "asc" },
+        select: {
+          id: true,
+          nama: true,
+          tanggalMulai: true,
+          createdAt: true,
+          pendaftarDinamis: {
+            select: { id: true }
+          }
+        }
+      }),
+      // rawPendaftarTerbaru
+      prisma.pendaftarDinamis.findMany({
+        where: {
+          status: { not: "Siswa_Aktif" }
+        },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          status: true,
+          submittedAt: true,
+          createdAt: true,
+          formData: true,
+          utmSource: true,
+          kelas: {
+            select: {
+              nama: true
+            }
+          }
+        }
+      }),
+      // allRegistrantsForAttribution
+      prisma.pendaftarDinamis.findMany({
+        select: {
+          utmSource: true,
+          fbclid: true
+        }
+      })
+    ])
 
-    const activeSiswaInPeriod = allActiveSiswa.filter((s) =>
-      activeMonthIndices.some((mIdx) => isStudentActiveInMonth(s.tanggalDaftar, targetYear, mIdx))
+    // Build O(1) lookup set for all validated payments across all years
+    const paidSetAllYears = new Set<string>()
+    const paidNominalMap = new Map<string, number>()
+
+    for (const p of allValidatedPays) {
+      for (const dp of p.detailPembayaran) {
+        const mIdx = getMonthIndex(dp.bulan) - 1
+        const key = `${p.nis}-${dp.tahun}-${mIdx}`
+        paidSetAllYears.add(key)
+        paidNominalMap.set(key, dp.nominal)
+      }
+    }
+
+    // Filter students who are active in the target period
+    const activeSiswaInPeriod = allSiswa.filter((s) =>
+      activeMonthIndices.some((mIdx) => {
+        const st = getStudentClassStatusInMonth(s, targetYear, mIdx)
+        return st.isActive
+      })
     )
 
     const totalSiswaCount = activeSiswaInPeriod.length
@@ -82,36 +183,7 @@ export class DashboardService {
       }
     }
 
-    // 3. Fetch all validated payments for target year
-    const pays = await prisma.pembayaran.findMany({
-      where: {
-        status: "Tervalidasi",
-        detailPembayaran: {
-          some: {
-            tahun: targetYear
-          }
-        }
-      },
-      include: {
-        detailPembayaran: true
-      }
-    })
-
-    // Map validated paid month indices to their actual paid nominal
-    const paidNominalMap = new Map<string, number>()
-    const paidSet = new Set<string>()
-    for (const p of pays) {
-      for (const dp of p.detailPembayaran) {
-        if (dp.tahun === targetYear) {
-          const mIdx = getMonthIndex(dp.bulan) - 1
-          const key = `${p.nis}-${mIdx}`
-          paidSet.add(key)
-          paidNominalMap.set(key, dp.nominal)
-        }
-      }
-    }
-
-    // 4. Calculate Target SPP & Pemasukan SPP dynamically per active student per month
+    // Calculate Target SPP & Pemasukan SPP dynamically per student per month
     let targetSppTotal = 0
     let pemasukanTotal = 0
 
@@ -121,7 +193,7 @@ export class DashboardService {
       tahfidz: { target: 0, paid: 0, unpaidStudents: 0 }
     }
 
-    for (const s of allActiveSiswa) {
+    for (const s of allSiswa) {
       const kObj = s.siswaKelas[0]?.kelas
       const kName = (kObj?.nama || "").toLowerCase()
       const fee = kObj?.biaya ?? 150000
@@ -132,10 +204,11 @@ export class DashboardService {
       let paidMonthsForStudentCount = 0
 
       for (const mIdx of activeMonthIndices) {
-        if (isStudentActiveInMonth(s.tanggalDaftar, targetYear, mIdx)) {
+        const st = getStudentClassStatusInMonth(s, targetYear, mIdx)
+        if (st.isActive) {
           activeMonthsForStudentCount++
-          const key = `${s.nis}-${mIdx}`
-          const isPaid = paidSet.has(key)
+          const key = `${s.nis}-${targetYear}-${mIdx}`
+          const isPaid = paidSetAllYears.has(key)
           const paidAmount = isPaid ? (paidNominalMap.get(key) || fee) : 0
           const targetContrib = isPaid ? paidAmount : fee
 
@@ -157,18 +230,19 @@ export class DashboardService {
 
     const persentase = targetSppTotal > 0 ? parseFloat(((pemasukanTotal / targetSppTotal) * 100).toFixed(1)) : 0
 
-    // 5. Compute Sudah Bayar vs Belum Bayar for active students in target period
+    // Compute Sudah Bayar vs Belum Bayar for active students in target period
     let sudahBayarCount = 0
     let belumBayarCount = 0
 
-    for (const s of allActiveSiswa) {
+    for (const s of allSiswa) {
       let activeInPeriod = false
       let allActivePaid = true
 
       for (const mIdx of activeMonthIndices) {
-        if (isStudentActiveInMonth(s.tanggalDaftar, targetYear, mIdx)) {
+        const st = getStudentClassStatusInMonth(s, targetYear, mIdx)
+        if (st.isActive) {
           activeInPeriod = true
-          if (!paidSet.has(`${s.nis}-${mIdx}`)) {
+          if (!paidSetAllYears.has(`${s.nis}-${targetYear}-${mIdx}`)) {
             allActivePaid = false
             break
           }
@@ -209,9 +283,9 @@ export class DashboardService {
       }
     ]
 
-    // 6. Siswa Baru count in target period
+    // Siswa Baru count in target period
     let siswaBaruCount = 0
-    for (const s of allActiveSiswa) {
+    for (const s of allSiswa) {
       if (s.tanggalDaftar) {
         const d = new Date(s.tanggalDaftar)
         if (!isNaN(d.getTime()) && d.getFullYear() === targetYear) {
@@ -223,15 +297,7 @@ export class DashboardService {
       }
     }
 
-    // 7. New registrations count
-    const pendaftarList = await prisma.pendaftarDinamis.findMany({
-      where: {
-        status: {
-          in: ["Menunggu_Pembayaran", "Menunggu_Verifikasi", "Revisi_Diperlukan"]
-        }
-      }
-    })
-
+    // New registrations count
     let pendaftarBaruCount = 0
     for (const p of pendaftarList) {
       const date = p.submittedAt || p.createdAt
@@ -246,15 +312,16 @@ export class DashboardService {
       }
     }
 
-    // 8. 12-month rekap (for chart)
+    // 12-month rekap (for chart)
     const rekap: { bulan: string; nominal: number }[] = []
     for (let bIdx = 0; bIdx < 12; bIdx++) {
       const bName = INDO_MONTHS_SHORT[bIdx]
       let total = 0
 
-      for (const s of allActiveSiswa) {
-        const key = `${s.nis}-${bIdx}`
-        if (isStudentActiveInMonth(s.tanggalDaftar, targetYear, bIdx) && paidSet.has(key)) {
+      for (const s of allSiswa) {
+        const key = `${s.nis}-${targetYear}-${bIdx}`
+        const st = getStudentClassStatusInMonth(s, targetYear, bIdx)
+        if (st.isActive && paidSetAllYears.has(key)) {
           const kObj = s.siswaKelas[0]?.kelas
           const fee = kObj?.biaya ?? 150000
           total += paidNominalMap.get(key) || fee
@@ -263,12 +330,12 @@ export class DashboardService {
       rekap.push({ bulan: bName, nominal: total })
     }
 
-    // 9. Arrears (tunggakan) - Up to current real-time date
+    // Arrears (tunggakan) - Up to current real-time date using O(1) set lookup
     const cy = currentYear
     const cmIdx = currentMonthIdx
     const tunggakanList: any[] = []
 
-    for (const s of allActiveSiswa) {
+    for (const s of allSiswa) {
       const regDate = s.tanggalDaftar ? new Date(s.tanggalDaftar) : new Date(targetYear, 0, 1)
       const ry = isNaN(regDate.getTime()) ? targetYear : regDate.getFullYear()
       const rmIdx = isNaN(regDate.getTime()) ? 0 : regDate.getMonth()
@@ -277,14 +344,9 @@ export class DashboardService {
       let curY = ry
       let curM = rmIdx
       while (curY < cy || (curY === cy && curM <= cmIdx)) {
-        if (isStudentActiveInMonth(s.tanggalDaftar, curY, curM)) {
-          const isPaid = pays.some(
-            (p) =>
-              p.nis === s.nis &&
-              p.detailPembayaran.some(
-                (dp) => dp.tahun === curY && (getMonthIndex(dp.bulan) - 1) === curM
-              )
-          )
+        const st = getStudentClassStatusInMonth(s, curY, curM)
+        if (st.isActive) {
+          const isPaid = paidSetAllYears.has(`${s.nis}-${curY}-${curM}`)
 
           if (!isPaid) {
             unpaidMonths.push(`${INDO_MONTHS_SHORT[curM]} ${curY}`)
@@ -316,24 +378,7 @@ export class DashboardService {
 
     tunggakanList.sort((a, b) => b.nominal - a.nominal)
 
-    // 10. SPP payments pending verification count
-    const verifikasiSppCount = await prisma.pembayaran.count({
-      where: {
-        status: "Menunggu"
-      }
-    })
-
-    // 11. Admin Specific: Unassigned registrants (Belum terdaftar / belum dikelompokkan menjadi siswa aktif)
-    const unassignedRegistrants = await prisma.pendaftarDinamis.findMany({
-      where: {
-        status: { not: "Siswa_Aktif" },
-        akunGenerated: false
-      },
-      include: {
-        kelas: true
-      }
-    })
-
+    // Admin Specific: Unassigned registrants
     const pendaftarBelumKelompokTotal = unassignedRegistrants.length
     const classCountMap: Record<string, { kelasId: string; kelasNama: string; count: number }> = {}
     for (const p of unassignedRegistrants) {
@@ -346,16 +391,7 @@ export class DashboardService {
     }
     const pendaftarBelumKelompokClasses = Object.values(classCountMap)
 
-    // 12. Admin Specific: Registration chart data per period
-    const periodes = await prisma.periodePendaftaran.findMany({
-      orderBy: { tanggalMulai: "asc" },
-      include: {
-        pendaftarDinamis: {
-          select: { id: true }
-        }
-      }
-    })
-
+    // Admin Specific: Registration chart data per period
     const formatDDMM = (dVal: Date | null | undefined): string => {
       if (!dVal) return "--/--"
       const d = new Date(dVal)
@@ -384,18 +420,7 @@ export class DashboardService {
       }
     })
 
-    // 13. Admin Specific: 5 Newest registrants (excluding Siswa_Aktif)
-    const rawPendaftarTerbaru = await prisma.pendaftarDinamis.findMany({
-      where: {
-        status: { not: "Siswa_Aktif" }
-      },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      include: {
-        kelas: true
-      }
-    })
-
+    // Admin Specific: 10 Newest registrants
     const pendaftarTerbaruList = rawPendaftarTerbaru.map((p) => {
       const fData = (p.formData as any) || {}
       const namaPendaftar = fData.nama || fData.namaLengkap || fData.nama_lengkap || `Pendaftar ${p.id}`
@@ -405,9 +430,42 @@ export class DashboardService {
         status: p.status,
         tanggalDaftar: (p.submittedAt || p.createdAt).toISOString(),
         kelasNama: p.kelas?.nama || "Semua Kelas",
-        submittedAt: (p.submittedAt || p.createdAt).toISOString()
+        submittedAt: (p.submittedAt || p.createdAt).toISOString(),
+        utmSource: p.utmSource || null,
       }
     })
+
+    // Admin Specific: Marketing Traffic Attribution Summary
+    let countMetaAds = 0
+    let countInstagram = 0
+    let countWhatsApp = 0
+    let countGoogle = 0
+    let countOrganik = 0
+
+    for (const r of allRegistrantsForAttribution) {
+      const src = (r.utmSource || "").toLowerCase()
+      if (src.includes("meta") || src.includes("facebook") || src.includes("fb") || r.fbclid) {
+        countMetaAds++
+      } else if (src.includes("instagram") || src.includes("ig")) {
+        countInstagram++
+      } else if (src.includes("whatsapp") || src.includes("wa")) {
+        countWhatsApp++
+      } else if (src.includes("google")) {
+        countGoogle++
+      } else {
+        countOrganik++
+      }
+    }
+
+    const totalAttribution = allRegistrantsForAttribution.length || 1
+
+    const marketingAttribution = [
+      { name: "Meta Ads", count: countMetaAds, percentage: Math.round((countMetaAds / totalAttribution) * 100), color: "#3b82f6" },
+      { name: "Instagram Bio", count: countInstagram, percentage: Math.round((countInstagram / totalAttribution) * 100), color: "#ec4899" },
+      { name: "WhatsApp", count: countWhatsApp, percentage: Math.round((countWhatsApp / totalAttribution) * 100), color: "#22c55e" },
+      { name: "Google Search", count: countGoogle, percentage: Math.round((countGoogle / totalAttribution) * 100), color: "#eab308" },
+      { name: "Organik / Langsung", count: countOrganik, percentage: Math.round((countOrganik / totalAttribution) * 100), color: "#64748b" },
+    ]
 
     return {
       totalSiswa: totalSiswaCount,
@@ -424,6 +482,7 @@ export class DashboardService {
       pendaftarBelumKelompokClasses,
       rekapPendaftaranPeriode,
       pendaftarTerbaruList,
+      marketingAttribution,
       verifikasiSPP: verifikasiSppCount,
       rekapKeuangan: rekap,
       statusSPP: [
@@ -434,3 +493,4 @@ export class DashboardService {
     }
   }
 }
+

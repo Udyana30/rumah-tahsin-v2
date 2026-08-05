@@ -98,7 +98,7 @@ html[data-scroll-locked] {
   --ring: #f472b6;
 
   /* Skeuomorphic Shadow tokens for Dark Mode */
-  --shadow-outset-val: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --shadow-outset-val: 0 4px 16px rgba(0, 0, 0, 0.4);
   --shadow-inset-val: inset 3px 3px 6px #080a0f, inset -3px -3px 6px #1a202c;
 }
 

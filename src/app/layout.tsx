@@ -16,8 +16,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const BRAND_SUFFIX = "RTA"
+
 export const metadata: Metadata = {
-  title: "SIM Rumah Tahsin Al Fatih",
+  title: {
+    default: `Dashboard | ${BRAND_SUFFIX}`,
+    template: `%s | ${BRAND_SUFFIX}`,
+  },
   description: "Sistem Informasi Manajemen Lembaga Pendidikan Rumah Tahsin Al Fatih",
   icons: {
     icon: "/RTA.webp",
@@ -37,6 +42,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        {/* Preload brand logo so it's in cache before LoadingSpinner renders */}
+        <link rel="preload" href="/RTA.webp" as="image" type="image/webp" />
+      </head>
       <body className="min-h-full flex flex-col">
         <SessionProvider>
           <ThemeProvider
@@ -55,3 +64,4 @@ export default function RootLayout({
     </html>
   );
 }
+

@@ -90,8 +90,8 @@ export function RecentRegistrantsCard({ data = [] }: RecentRegistrantsCardProps)
     <Card data-testid="card-pendaftar-terbaru" className="h-full flex flex-col justify-between border border-border/10 shadow-xs select-none">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
-          <CardTitle className="text-base font-black">5 Pendaftar Terbaru</CardTitle>
-          <CardDescription className="text-[11px]">Daftar calon siswa yang baru masuk sistem</CardDescription>
+          <CardTitle className="text-base font-black">10 Pendaftar Terbaru</CardTitle>
+          <CardDescription className="text-[11px]">Daftar calon siswa terbaru yang masuk ke sistem</CardDescription>
         </div>
         <Button variant="outline" size="sm" asChild className="h-7 text-[10px] font-black rounded-full gap-1 border-border/50">
           <Link href="/registrants">
@@ -107,7 +107,7 @@ export function RecentRegistrantsCard({ data = [] }: RecentRegistrantsCardProps)
           </div>
         ) : (
           <div className="divide-y divide-border/10">
-            {data.slice(0, 5).map((p) => (
+            {data.slice(0, 10).map((p: any) => (
               <div
                 key={p.id}
                 onClick={() => router.push(`/registrants/${p.id}`)}
@@ -117,8 +117,13 @@ export function RecentRegistrantsCard({ data = [] }: RecentRegistrantsCardProps)
                 <div className="flex items-center gap-3 min-w-0">
                   <StudentAvatar nama={p.nama} size="sm" />
                   <div className="space-y-0.5 min-w-0">
-                    <div className="text-xs font-black text-foreground group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate">
-                      {p.nama}
+                    <div className="text-xs font-black text-foreground group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate flex items-center gap-2">
+                      <span>{p.nama}</span>
+                      {p.utmSource && (
+                        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground uppercase tracking-wider">
+                          {p.utmSource}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                       <span className="font-semibold">{p.kelasNama}</span>

@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     }
 
     const role = session.user.role
-    if (role !== 'admin' && role !== 'bendahara') {
+    if (role !== 'admin' && role !== 'bendahara' && role !== 'master_admin') {
       return NextResponse.json({ detail: 'Akses ditolak. Fitur ini hanya untuk Staff Admin/Bendahara.' }, { status: 403 })
     }
 

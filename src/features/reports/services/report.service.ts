@@ -1,13 +1,13 @@
 import { PaymentService } from "@/features/payment/services/payment.service"
+import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 
 const BULAN_OPT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 /**
- * Determines whether a student is active/enrolled for SPP obligation in a given month.
- * A student is active if their registration year is before targetYear,
- * or if they registered in targetYear on or before monthIndex.
+ * Determines whether a student is enrolled (registered) for SPP in a given month.
+ * A student is enrolled if their registration date is on or before the target month.
  */
-function isStudentActiveInMonth(
+function isStudentEnrolledInMonth(
   tanggalDaftarInput: Date | string | null | undefined,
   targetYear: number,
   monthIndex: number
@@ -17,14 +17,10 @@ function isStudentActiveInMonth(
   if (isNaN(d.getTime())) return true
 
   const regYear = d.getFullYear()
-  const regMonth = d.getMonth() // 0 = Jan, 1 = Feb, ..., 11 = Des
+  const regMonth = d.getMonth()
 
-  if (regYear < targetYear) {
-    return true
-  }
-  if (regYear > targetYear) {
-    return false
-  }
+  if (regYear < targetYear) return true
+  if (regYear > targetYear) return false
   return monthIndex >= regMonth
 }
 
@@ -43,7 +39,6 @@ export class ReportService {
     const kelasParam = filters.kelas || "semua"
     const kelompokParam = filters.kelompok || "semua"
 
-    // 1. Calculate active month slice
     const idxAwal = Math.max(0, BULAN_OPT.indexOf(bulanAwal))
     const idxAkhir = BULAN_OPT.indexOf(bulanAkhir) !== -1 ? BULAN_OPT.indexOf(bulanAkhir) : 11
     const activeMonthIndices: number[] = []
@@ -54,7 +49,6 @@ export class ReportService {
       bulanLabels.push(BULAN_OPT[i])
     }
 
-    // 2. Determine mode
     let mode: "summary" | "group_summary" | "detail" = "summary"
     if (kelasParam !== "semua" && kelompokParam === "semua") {
       mode = "group_summary"
@@ -62,20 +56,22 @@ export class ReportService {
       mode = "detail"
     }
 
-    // 3. Fetch raw payments & student rows via PaymentService
     const rawRows = await PaymentService.pembayaranPerKelas(kelasParam, targetYear, kelompokParam)
 
     if (mode === "detail") {
-      // Filter students who were active in at least one month of the selected filter range
       const activeRawRows = rawRows.filter((r: any) =>
-        activeMonthIndices.some((mIdx) =>
-          isStudentActiveInMonth(r.tanggalDaftar, targetYear, mIdx) || r.pembayaran[mIdx] === 1
-        )
+        activeMonthIndices.some((mIdx) => {
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return false
+          const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
+          if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return false
+          return true
+        }) || activeMonthIndices.some((mIdx) => r.pembayaran[mIdx] === 1)
       )
 
-      // Per student rows
       const rows = activeRawRows.map((r: any) => {
         const monthValues: Record<string, number> = {}
+        const cutiMonths: string[] = []
+        const inactiveMonths: string[] = []
         let rowTotal = 0
         let studentTarget = 0
         const studentFee = r.biaya || 150000
@@ -84,13 +80,26 @@ export class ReportService {
           const mName = BULAN_OPT[mIdx].toLowerCase()
           const isPaid = r.pembayaran[mIdx] === 1
           const paidAmount = isPaid ? (r.nominalPembayaran?.[mIdx] || studentFee) : 0
+
           monthValues[mName] = paidAmount
           rowTotal += paidAmount
 
-          if (isStudentActiveInMonth(r.tanggalDaftar, targetYear, mIdx) || isPaid) {
-            // For paid months, target contribution matches historical paid amount.
-            // For unpaid months, target contribution matches active class fee.
-            studentTarget += isPaid ? paidAmount : studentFee
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) {
+            return // Before registration — skip target
+          }
+
+          const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
+
+          if (classStatus.isCuti) {
+            cutiMonths.push(mName)
+            // Cuti months: exempt from target, not counted
+          } else if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) {
+            inactiveMonths.push(mName)
+            // Lulus/Keluar: not counted in target after this point
+          } else if (isPaid) {
+            studentTarget += paidAmount
+          } else {
+            studentTarget += studentFee
           }
         })
 
@@ -103,6 +112,8 @@ export class ReportService {
           biaya: studentFee,
           target: studentTarget,
           total: rowTotal,
+          cutiMonths,
+          inactiveMonths,
           ...monthValues
         }
       })
@@ -116,13 +127,15 @@ export class ReportService {
         tahun: targetYear
       }
     } else if (mode === "group_summary") {
-      // Group summary within a specific class
       const groupMap = new Map<string, { studentCount: number; monthTotals: number[]; targetTotal: number }>()
 
       for (const r of rawRows) {
-        const isActiveInFilter = activeMonthIndices.some((mIdx) =>
-          isStudentActiveInMonth(r.tanggalDaftar, targetYear, mIdx) || r.pembayaran[mIdx] === 1
-        )
+        const isActiveInFilter = activeMonthIndices.some((mIdx) => {
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return false
+          const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
+          if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return false
+          return true
+        }) || activeMonthIndices.some((mIdx) => r.pembayaran[mIdx] === 1)
         if (!isActiveInFilter) continue
 
         const groupName = r.kelompok || "Tanpa Kelompok"
@@ -142,11 +155,14 @@ export class ReportService {
         })
 
         activeMonthIndices.forEach((mIdx) => {
-          if (isStudentActiveInMonth(r.tanggalDaftar, targetYear, mIdx) || r.pembayaran[mIdx] === 1) {
-            const isPaid = r.pembayaran[mIdx] === 1
-            const paidAmount = isPaid ? (r.nominalPembayaran?.[mIdx] || studentFee) : 0
-            g.targetTotal += isPaid ? paidAmount : studentFee
-          }
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return
+
+          const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
+          if (classStatus.isCuti || classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return
+
+          const isPaid = r.pembayaran[mIdx] === 1
+          const paidAmount = isPaid ? (r.nominalPembayaran?.[mIdx] || studentFee) : 0
+          g.targetTotal += isPaid ? paidAmount : studentFee
         })
       }
 
@@ -180,13 +196,15 @@ export class ReportService {
         tahun: targetYear
       }
     } else {
-      // Overall class summary mode
       const classMap = new Map<string, { studentCount: number; monthTotals: number[]; targetTotal: number }>()
 
       for (const r of rawRows) {
-        const isActiveInFilter = activeMonthIndices.some((mIdx) =>
-          isStudentActiveInMonth(r.tanggalDaftar, targetYear, mIdx) || r.pembayaran[mIdx] === 1
-        )
+        const isActiveInFilter = activeMonthIndices.some((mIdx) => {
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return false
+          const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
+          if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return false
+          return true
+        }) || activeMonthIndices.some((mIdx) => r.pembayaran[mIdx] === 1)
         if (!isActiveInFilter) continue
 
         const className = r.kelas || "Tanpa Kelas"
@@ -206,11 +224,14 @@ export class ReportService {
         })
 
         activeMonthIndices.forEach((mIdx) => {
-          if (isStudentActiveInMonth(r.tanggalDaftar, targetYear, mIdx) || r.pembayaran[mIdx] === 1) {
-            const isPaid = r.pembayaran[mIdx] === 1
-            const paidAmount = isPaid ? (r.nominalPembayaran?.[mIdx] || studentFee) : 0
-            c.targetTotal += isPaid ? paidAmount : studentFee
-          }
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return
+
+          const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
+          if (classStatus.isCuti || classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return
+
+          const isPaid = r.pembayaran[mIdx] === 1
+          const paidAmount = isPaid ? (r.nominalPembayaran?.[mIdx] || studentFee) : 0
+          c.targetTotal += isPaid ? paidAmount : studentFee
         })
       }
 
