@@ -321,7 +321,7 @@ export class ReportService {
       const mergedMap = new Map<string, any>()
 
       for (const rep of yearReports) {
-        for (const r of rep.rows) {
+        for (const r of (rep.rows as any[])) {
           const key = r.nis
           if (!mergedMap.has(key)) {
             const initialMonthValues: Record<string, number> = {}
@@ -375,7 +375,7 @@ export class ReportService {
       const mergedMap = new Map<string, any>()
 
       for (const rep of yearReports) {
-        for (const r of rep.rows) {
+        for (const r of (rep.rows as any[])) {
           const key = r.kelompok || "Tanpa Kelompok"
           if (!mergedMap.has(key)) {
             const initialMonthValues: Record<string, number> = {}
@@ -414,7 +414,7 @@ export class ReportService {
       const mergedMap = new Map<string, any>()
 
       for (const rep of yearReports) {
-        for (const r of rep.rows) {
+        for (const r of (rep.rows as any[])) {
           const key = r.kelas || "Tanpa Kelas"
           if (!mergedMap.has(key)) {
             const initialMonthValues: Record<string, number> = {}
