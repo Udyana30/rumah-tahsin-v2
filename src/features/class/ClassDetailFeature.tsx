@@ -3,13 +3,14 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { ArrowLeft, RotateCcw, Save, Loader2, Trash2 } from "lucide-react"
+import { ArrowLeft, RotateCcw, Save, Loader2, Trash2, GitFork } from "lucide-react"
 import { toast } from "sonner"
 import axios from "axios"
 import { useClassDetail } from "./hooks/useClassDetail"
 import { ClassInfoTab } from "./components/ClassInfoTab"
 import { ClassFormBuilderTab } from "./components/ClassFormBuilderTab"
 import { ClassKelompokTab } from "./components/ClassKelompokTab"
+import { ClassTypeDialog } from "./components/ClassTypeDialog"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -26,7 +27,7 @@ interface ClassDetailFeatureProps {
 export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
   const router = useRouter()
   const { data: session } = useSession()
-  const { kelas, periodes, isLoading, updateKelas, deleteKelas, mutate } = useClassDetail(classId)
+  const { kelas, periodes, allClasses, isLoading, updateKelas, deleteKelas, mutate } = useClassDetail(classId)
   
   const [formSchema, setFormSchema] = React.useState<FormFieldSchema[]>([])
   const [infoState, setInfoState] = React.useState<Partial<Kelas>>({})
@@ -35,6 +36,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
   const [saving, setSaving] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState("info")
+  const [classTypeOpen, setClassTypeOpen] = React.useState(false)
   const [confirmOpen, setConfirmOpen] = React.useState(false)
   const [confirmData, setConfirmData] = React.useState<{
     title: string
@@ -57,6 +59,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
 
   const user = session?.user
   const isAdmin = user?.role === "admin"
+  const isMasterAdmin = user?.role === "master_admin"
   const canManageClass = user?.role === "master_admin" || user?.role === "admin"
 
   // Initialize states synchronously from fetched data to prevent layout flickering & toggle state jumps
@@ -324,6 +327,26 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
     )
   }
 
+  const handleSaveClassType = async (prerequisiteIds: string[]) => {
+    try {
+      const updated = await updateKelas({ prerequisiteIds })
+      setInfoState((prev) => ({
+        ...prev,
+        prerequisiteIds: updated?.prerequisiteIds || prerequisiteIds,
+        prerequisiteClasses: updated?.prerequisiteClasses || prev.prerequisiteClasses,
+        isTingkatLanjut: (updated?.prerequisiteIds || prerequisiteIds).length > 0,
+        aktif: (updated?.prerequisiteIds || prerequisiteIds).length > 0 ? false : prev.aktif
+      }))
+      await mutate()
+      toast.success("Konfigurasi tipe kelas berhasil diperbarui.")
+    } catch (err: any) {
+      toast.error("Gagal menyimpan tipe kelas", {
+        description: err.response?.data?.detail || err.message || "Terjadi kesalahan saat mengubah tipe kelas."
+      })
+      throw err
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
@@ -348,7 +371,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
 
   return (
     <div className="relative w-full space-y-6" data-testid="kelas-detail-page">
-      {/* Action Header: Back button aligned with Reset and Save buttons */}
+      {/* Action Header: Back button aligned with Reset, Ganti Tipe, and Save buttons */}
       <div className="flex flex-row justify-between items-center pb-3 border-b border-border/10">
         <Button 
           variant="ghost" 
@@ -382,6 +405,19 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
               <RotateCcw className="w-4 h-4" /> Refresh
             </Button>
           )}
+
+          {/* Ganti Tipe button specifically for MASTER ADMIN */}
+          {isMasterAdmin && (
+            <Button
+              onClick={() => setClassTypeOpen(true)}
+              variant="outline"
+              className="rounded-xl gap-2 border-border/20 text-muted-foreground hover:border-primary hover:text-primary hover:bg-primary/5 active:bg-primary/10 shadow-sm text-xs font-bold h-9 px-4 transition-all duration-150"
+              data-testid="btn-change-class-type"
+            >
+              <GitFork className="w-4 h-4" /> Ganti Tipe
+            </Button>
+          )}
+
           {canManageClass && (
             <Button 
               onClick={handleSave} 
@@ -392,7 +428,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
               {saving ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Menyimpan...</>
               ) : (
-                <><Save className="w-4 h-4" /> Simpan Form</>
+                <><Save className="w-4 h-4" /> Simpan Data</>
               )}
             </Button>
           )}
@@ -493,6 +529,15 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Class Type Configuration Dialog (Master Admin) */}
+      <ClassTypeDialog
+        open={classTypeOpen}
+        onOpenChange={setClassTypeOpen}
+        currentClass={kelas}
+        allClasses={allClasses}
+        onSave={handleSaveClassType}
+      />
     </div>
   )
 }

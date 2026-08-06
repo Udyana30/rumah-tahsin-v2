@@ -22,19 +22,12 @@ export function getClassLevel(
     []
 
   if (pIds.length === 0) {
-    if ((kObj as any).isTingkatLanjut || kObj.nama?.toLowerCase().includes("lanjutan")) {
-      return 1
-    }
     return 0
   }
   const levels = pIds.map((pid) => getClassLevel(pid, kelasList, new Set(visited)))
   return 1 + Math.max(...levels)
 }
 
-/**
- * Returns equivalent (same tier level) classes for a given student.
- * STRICT SOP: NEVER returns higher tier classes or falls back to all kelasList!
- */
 export function getEquivalentClasses(
   student: Student | null,
   kelasList: Kelas[],

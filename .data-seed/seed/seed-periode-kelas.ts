@@ -254,29 +254,32 @@ async function seedMasterPeriodeKelas() {
     kelasMap.set(k.slug, k.id)
   }
 
-  // 3. Konfigurasi Relasi Prerequisite (Kelas Lanjutan mensyaratkan Tahsin Dasar / Tahsin Tahfidz)
+  // 3. Konfigurasi Relasi Prerequisite (Kelas Lanjutan mensyaratkan Tahsin Dasar)
   const kelasTahsinDasarId = kelasMap.get("tahsin-dasar")
-  const kelasTahsinTahfidzId = kelasMap.get("tahsin-tahfidz")
   const kelasLanjutanId = kelasMap.get("kelas-lanjutan")
 
-  if (kelasLanjutanId && (kelasTahsinDasarId || kelasTahsinTahfidzId)) {
-    const prerequisites = [kelasTahsinDasarId, kelasTahsinTahfidzId].filter(Boolean) as string[]
+  if (kelasLanjutanId && kelasTahsinDasarId) {
+    // Clean up existing prerequisites for idempotency
+    await prisma.kelasPrerequisite.deleteMany({
+      where: { childKelasId: kelasLanjutanId }
+    })
+
+    // Create real prerequisite relation in database
+    await prisma.kelasPrerequisite.create({
+      data: {
+        childKelasId: kelasLanjutanId,
+        parentKelasId: kelasTahsinDasarId
+      }
+    })
+
+    // Set Kelas Lanjutan as a tiered class (form online diset nonaktif)
     await prisma.kelas.update({
       where: { id: kelasLanjutanId },
       data: {
-        formSchema: [
-          ...KELAS_DATA.find((k) => k.slug === "kelas-lanjutan")!.formSchema,
-          {
-            id: "prerequisiteClassIds",
-            type: "prerequisite",
-            label: "Prasyarat Kelulusan Kelas",
-            options: prerequisites,
-            required: true
-          }
-        ]
+        aktif: false
       }
     })
-    console.log("🔗 Relasi Prerequisite Kelas Lanjutan Berhasil Dikonfigurasi.")
+    console.log("🔗 Relasi Prerequisite Kelas Lanjutan (Prasyarat: Tahsin Dasar) Berhasil Dikonfigurasi di Database.")
   }
 
   console.log("\n==========================================================")

@@ -20,6 +20,7 @@ interface MultiSelectProps {
   disabled?: boolean
   className?: string
   maxDisplayedBadges?: number
+  searchThreshold?: number
 }
 
 export function MultiSelect({
@@ -30,11 +31,14 @@ export function MultiSelect({
   disabled = false,
   className,
   maxDisplayedBadges = 3,
+  searchThreshold = 15,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const [dropdownPosition, setDropdownPosition] = React.useState<"bottom" | "top">("bottom")
   const containerRef = React.useRef<HTMLDivElement>(null)
+
+  const showSearch = options.length > searchThreshold
 
   // Dynamically calculate dropdown direction based on container position relative to viewport midpoint
   const calculatePosition = React.useCallback(() => {
@@ -171,18 +175,20 @@ export function MultiSelect({
               : "top-full mt-1 animate-in fade-in-50 slide-in-from-top-2 zoom-in-95"
           )}
         >
-          {/* Search Input */}
-          <div className="relative flex items-center">
-            <Search className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari..."
-              className="w-full rounded-lg bg-muted/40 pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary/30"
-              autoFocus
-            />
-          </div>
+          {/* Search Input - Only shown when options count exceeds searchThreshold (15) */}
+          {showSearch && (
+            <div className="relative flex items-center mb-1">
+              <Search className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari..."
+                className="w-full rounded-lg bg-muted/40 pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary/30"
+                autoFocus
+              />
+            </div>
+          )}
 
           {/* Options List */}
           <div className="max-h-48 overflow-y-auto space-y-0.5 pr-1">
