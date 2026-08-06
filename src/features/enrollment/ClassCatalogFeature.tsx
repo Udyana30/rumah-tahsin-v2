@@ -231,7 +231,7 @@ export function ClassCatalogFeature() {
 
       {/* ── Footer ──────────────────────────────────────────────────────── */}
       <footer className="border-t border-border/50 py-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Yayasan Al Fatih · Hak Cipta Dilindungi
+        © {new Date().getFullYear()} Rumah Tahsin Alfatih. All rights reserved.
       </footer>
     </div>
   )
