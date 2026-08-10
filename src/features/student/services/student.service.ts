@@ -264,8 +264,8 @@ export class StudentService {
     if (data.tanggalDaftar !== undefined) updateData.tanggalDaftar = this.parseTanggalDaftar(data.tanggalDaftar)
     if (data.whatsapp !== undefined) updateData.whatsapp = data.whatsapp || ""
     if (data.jenisKelamin !== undefined) updateData.jenisKelamin = data.jenisKelamin === "Laki-laki" ? Gender.Laki_laki : Gender.Perempuan
-    if (data.ttl !== undefined) updateData.ttl = data.ttl || null
-    if (data.alamat !== undefined) updateData.alamat = data.alamat || null
+    if (data.ttl !== undefined) updateData.ttl = data.ttl || ""
+    if (data.alamat !== undefined) updateData.alamat = data.alamat || ""
     if (data.namaAyah !== undefined) updateData.namaAyah = data.namaAyah || null
     if (data.hpAyah !== undefined) updateData.hpAyah = data.hpAyah || null
     if (data.namaIbu !== undefined) updateData.namaIbu = data.namaIbu || null

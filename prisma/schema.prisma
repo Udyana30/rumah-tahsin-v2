@@ -287,6 +287,7 @@ model SettingsWhatsApp {
   templateConfirm        String   @map("template_confirm")
   templateReminderSimple String   @map("template_reminder_simple")
   templateReminderTable  String   @map("template_reminder_table")
+  templateSppRejection   String?  @map("template_spp_rejection")
   updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("settings_whatsapp")

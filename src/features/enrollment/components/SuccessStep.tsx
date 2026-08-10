@@ -10,11 +10,14 @@ interface SuccessStepProps {
   formData: Record<string, unknown>
   pendaftarId: string | null
   adminPhone: string
+  isAccepted?: boolean
+  pendaftarStatus?: string | null
 }
 
 export function SuccessStep({
   kelas,
   pendaftarId,
+  isAccepted = false,
 }: SuccessStepProps) {
   return (
     <div
@@ -28,12 +31,22 @@ export function SuccessStep({
         </div>
         <div>
           <h2 className="text-2xl font-black text-foreground">
-            Pendaftaran Terkirim!
+            {isAccepted ? "Pendaftaran Disetujui!" : "Pendaftaran Terkirim!"}
           </h2>
           <p className="mt-1.5 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-            Bukti pembayaran Anda untuk kelas{" "}
-            <span className="font-bold text-foreground">{kelas?.nama}</span> telah
-            berhasil dikirim.
+            {isAccepted ? (
+              <>
+                Selamat! Status pendaftaran Anda untuk kelas{" "}
+                <span className="font-bold text-foreground">{kelas?.nama}</span> telah
+                disetujui dan telah resmi aktif.
+              </>
+            ) : (
+              <>
+                Bukti pembayaran Anda untuk kelas{" "}
+                <span className="font-bold text-foreground">{kelas?.nama}</span> telah
+                berhasil dikirim.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -59,26 +72,30 @@ export function SuccessStep({
               navigator.clipboard.writeText(pendaftarId)
               toast.success("ID Pendaftaran disalin")
             }}
-            className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all"
+            className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all cursor-pointer"
           >
             <Copy className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Info — no WhatsApp needed, admin processes automatically */}
-      <div className="pt-2 border-t border-border/50 space-y-3">
-        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-          <Clock className="w-4 h-4 shrink-0 text-amber-500" />
+      {/* Info */}
+      <div className="pt-4 border-t border-border/50">
+        <div className="flex items-start justify-center gap-2 text-muted-foreground max-w-lg mx-auto text-left sm:text-center">
+          <Clock className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
           <p className="text-xs leading-relaxed">
-            Pembayaran Anda sedang diproses oleh admin. Anda akan dihubungi dalam
-            <span className="font-bold text-foreground"> 1×24 jam </span>
-            setelah verifikasi selesai.
+            {isAccepted ? (
+              <span>
+                Status pendaftaran Anda telah aktif. Panitia akan memberikan informasi jadwal belajar lebih lanjut.
+              </span>
+            ) : (
+              <span>
+                Pembayaran Anda sedang diproses oleh admin. Anda akan dihubungi dalam{" "}
+                <span className="font-bold text-foreground">1×24 jam</span> setelah verifikasi selesai.
+              </span>
+            )}
           </p>
         </div>
-        <p className="text-[11px] text-muted-foreground/70">
-          Simpan ID Pendaftaran Anda sebagai referensi jika diperlukan.
-        </p>
       </div>
     </div>
   )

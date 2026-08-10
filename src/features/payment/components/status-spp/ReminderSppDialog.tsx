@@ -77,33 +77,31 @@ export function ReminderSppDialog({
     if (selectedMonths.length === 0) return
 
     const sortedSelected = [...selectedMonths].sort((a, b) => a - b)
-    const formatRupiah = (val: number) => {
-      return "Rp " + val.toLocaleString("id-ID")
-    }
+    const formatRupiah = (val: number) => "Rp " + val.toLocaleString("id-ID")
 
-    const padR = (str: any, len: number) => String(str).padEnd(len)
-    const padL = (str: any, len: number) => String(str).padStart(len)
-
-    const line = "-".repeat(38)
-    const headerRow  = `| ${padR("No", 3)}| ${padR("Bulan", 12)}| ${padL("Nominal", 14)} |`
-    const divider    = `|${"-".repeat(4)}|${"-".repeat(13)}|${"-".repeat(16)}|`
-
-    const dataRows = sortedSelected.map((idx, no) => {
-      return `| ${padR(no + 1, 3)}| ${padR(INDO_MONTHS_LONG[idx], 12)}| ${padL(formatRupiah(classRate), 14)} |`
+    // Format daftar berpeluru — rapi di semua perangkat (tanpa asumsi monospace)
+    const itemLines = sortedSelected.map((idx, no) => {
+      return `${no + 1}. ${INDO_MONTHS_LONG[idx]} — *${formatRupiah(classRate)}*`
     })
 
-    const totalRow = `| ${padR("", 3)}| ${padR("*TOTAL*", 12)}| ${padL(formatRupiah(totalAmount), 14)} |`
+    const tableStr = [
+      ...itemLines,
+      ``,
+      `*Total: ${formatRupiah(totalAmount)}* (${sortedSelected.length} bulan)`
+    ].join("\n")
 
-    const tableStr = [line, headerRow, divider, ...dataRows, divider, totalRow, line].join("\n")
+    const portalUrl = typeof window !== "undefined" ? `${window.location.origin}/spp` : "/spp"
 
-    let template = waConfig?.templates?.reminder_table || `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n\n*Rincian Tagihan SPP:*\n\`\`\`\n{tabel_tagihan}\n\`\`\`\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Yayasan Al Fatih*\n\nSetelah transfer, mohon kirimkan bukti pembayaran ke nomor ini.\n\nSyukran jazakumullah khairan.`
+    let template = waConfig?.templates?.reminder_table || `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n- Kelompok : {kelompok}\n\n*Rincian Tagihan SPP:*\n{tabel_tagihan}\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Yayasan Al Fatih*\n\nSetelah transfer, mohon unggah bukti pembayaran melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.`
 
     template = template
       .replaceAll("{nama}", student.nama)
       .replaceAll("{nis}", student.nis)
       .replaceAll("{kelas}", student.kelas || "-")
+      .replaceAll("{kelompok}", student.kelompok || "-")
       .replaceAll("{tahun}", String(selectedYear))
       .replaceAll("{tabel_tagihan}", tableStr)
+      .replaceAll("{portal_url}", portalUrl)
 
     const formattedWa = formatWaNumber(student.whatsapp)
     window.open(`https://wa.me/${formattedWa}?text=${encodeURIComponent(template)}`, "_blank")

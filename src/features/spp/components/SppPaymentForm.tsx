@@ -381,31 +381,31 @@ export function SppPaymentForm({
       </div>
 
       {/* Row 2, Col 1 (Mobile Order 3): Unggah Bukti Transfer */}
-      <div className="bg-card rounded-2xl shadow-outset p-6 space-y-4 border border-border/60 dark:border-white/15 h-full flex flex-col justify-between">
-        <div>
-          <h3 className="text-xs font-black text-foreground uppercase tracking-wider border-b border-border/40 pb-3 mb-4">
-            Unggah Bukti Transfer
-          </h3>
+      <div className="bg-card rounded-2xl shadow-outset p-6 border border-border/60 dark:border-white/15 h-full flex flex-col">
+        <h3 className="text-xs font-black text-foreground uppercase tracking-wider border-b border-border/40 pb-3 mb-4 shrink-0">
+          Unggah Bukti Transfer
+        </h3>
 
-          <FileUpload
-            accept="image/png, image/jpeg, image/jpg, image/webp"
-            autoCompress={true}
-            maxSizeKB={250}
-            maxSizeMB={5}
-            multiple={false}
-            loading={isUploading}
-            showProgress={false}
-            placeholder={
-              <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
+        <FileUpload
+          className="flex-1 flex flex-col"
+          dropzoneClassName="flex-1 min-h-[220px]"
+          accept="image/png, image/jpeg, image/jpg, image/webp"
+          autoCompress={true}
+          maxSizeKB={250}
+          maxSizeMB={5}
+          multiple={false}
+          loading={isUploading}
+          showProgress={false}
+          placeholder={
+            <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
+          }
+          description="Format yang didukung: JPG, JPEG, PNG, WebP (Maksimal 500KB)"
+          onFilesSelected={(files) => {
+            if (files[0]) {
+              onUploadBukti(files[0])
             }
-            description="Format yang didukung: JPG, JPEG, PNG, WebP (Maksimal 500KB)"
-            onFilesSelected={(files) => {
-              if (files[0]) {
-                onUploadBukti(files[0])
-              }
-            }}
-          />
-        </div>
+          }}
+        />
       </div>
 
       {/* Row 2, Col 2 (Mobile Order 4): Ringkasan Pengajuan SPP */}

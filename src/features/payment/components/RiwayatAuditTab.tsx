@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import useSWR from "swr"
 import {
   Search, Eye, Loader2, FileImage,
   ZoomIn, ZoomOut, Info, Layers, BookOpen, ShieldAlert, UserCheck, ArrowUp, ArrowDown
@@ -19,6 +20,7 @@ import { formatRupiah } from "@/utils/currency-utils"
 import { formatDateTimeIndo } from "@/utils/date-utils"
 import { resolveImageUrl } from "@/lib/image-utils"
 import { StudentAvatar } from "@/components/student-avatar"
+import { IconWhatsApp } from "@/components/icons"
 import { AuditLog } from "../types"
 import { toast } from "sonner"
 import { Pagination } from "@/components/ui/pagination"
@@ -194,6 +196,11 @@ function AuditDetailDialog({ record, onClose, onCorrect }: AuditDetailDialogProp
   const [processing, setProcessing] = React.useState(false)
   const [imageError, setImageError] = React.useState(false)
 
+  // Fetch WhatsApp configuration for template formatting
+  const { data: waConfig } = useSWR("/api/settings/whatsapp", (url: string) =>
+    fetch(url).then((res) => res.json())
+  )
+
   React.useEffect(() => {
     if (record) {
       setIsEditing(false)
@@ -204,13 +211,56 @@ function AuditDetailDialog({ record, onClose, onCorrect }: AuditDetailDialogProp
     }
   }, [record])
 
+  const pd = record?.pembayaran_detail ?? null
+  const rawPhone = pd?.siswa?.whatsapp || record?.siswa?.whatsapp || ""
+  const cleanPhone = rawPhone.replace(/\D/g, "")
+  const waPhone = cleanPhone ? (cleanPhone.startsWith("0") ? "62" + cleanPhone.slice(1) : cleanPhone) : ""
+
+  const cleanStudentName = React.useMemo(() => {
+    if (!record) return ""
+    const raw = pd?.siswa?.nama || pd?.pengirim || record.nama || ""
+    return raw.replace(/\s*\([^)]*\)$/, "").trim()
+  }, [pd, record])
+
+  const waLink = React.useMemo(() => {
+    if (!record || !waPhone) return "#"
+
+    // Derive month string
+    let monthStr = ""
+    if (pd?.detailPembayaran && pd.detailPembayaran.length > 0) {
+      monthStr = pd.detailPembayaran
+        .map((d) => (d.bulan ? `${d.bulan} ${d.tahun}` : d.item))
+        .join(", ")
+    } else {
+      monthStr = pd?.keterangan || "SPP"
+    }
+
+    const totalStr = formatRupiah(record.total)
+    const rawReason = record.catatan?.replace(/^\[KOREKSI\]\s*/i, "") || record.correction_reason || pd?.catatan || "Bukti transfer belum sesuai"
+    const reasonStr = rawReason.trim()
+    const origin = typeof window !== "undefined" ? window.location.origin : ""
+    const portalUrl = `${origin}/spp`
+
+    let template = waConfig?.templates?.spp_rejection ||
+      `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}*\n\nMohon maaf, pembayaran SPP untuk bulan *{bulan}* sejumlah *{nominal}* ditolak oleh admin dengan alasan:\n\n"{alasan}"\n\nSilakan lakukan pembayaran ulang dan unggah bukti transfer melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.`
+
+    template = template
+      .replaceAll("{nama}", cleanStudentName)
+      .replaceAll("{bulan}", monthStr)
+      .replaceAll("{nominal}", totalStr)
+      .replaceAll("{alasan}", reasonStr)
+      .replaceAll("{portal_url}", portalUrl)
+
+    return `https://wa.me/${waPhone}?text=${encodeURIComponent(template)}`
+  }, [waPhone, cleanStudentName, pd, record, waConfig])
+
   if (!record) return null
 
-  const pd = record.pembayaran_detail
   const isEditable = (Date.now() - new Date(record.created_at).getTime()) <= 24 * 60 * 60 * 1000
+  const isRejected = record.action === "reject_pembayaran" || pd?.status === "Ditolak"
 
   // Resolve Student Name & NIS safely
-  const studentName = pd?.siswa?.nama || pd?.pengirim || record.nama
+  const studentName = cleanStudentName || pd?.siswa?.nama || pd?.pengirim || record.nama
   const studentNis = pd?.siswa?.nis || record.nis || "—"
 
   const handleCorrection = async () => {
@@ -312,14 +362,42 @@ function AuditDetailDialog({ record, onClose, onCorrect }: AuditDetailDialogProp
                     </div>
                   </div>
 
-                  {/* Bottom: Diverifikasi Oleh (Starts from left) */}
-                  <div className="min-w-0 sm:col-span-2 border-t border-border/10 pt-2.5">
+                  {/* Bottom Left: Diverifikasi Oleh */}
+                  <div className="min-w-0 border-t border-border/10 pt-2.5">
                     <div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">
                       Diverifikasi Oleh
                     </div>
                     <div className="text-foreground font-black">{record.by}</div>
                     {record.by_email && (
                       <div className="text-[10px] text-muted-foreground font-mono truncate">{record.by_email}</div>
+                    )}
+                  </div>
+
+                  {/* Bottom Right: Konfirmasi WA (Aligned directly under Waktu Verifikasi column) */}
+                  <div className="min-w-0 border-t border-border/10 pt-2.5 flex items-start sm:items-center">
+                    {isRejected && (
+                      waPhone ? (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-8 rounded-xl text-xs font-bold text-foreground hover:text-foreground"
+                        >
+                          <a
+                            href={waLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Kirim Konfirmasi WA Penolakan SPP"
+                          >
+                            <IconWhatsApp variant="outline" className="w-4 h-4 shrink-0 text-foreground" />
+                            <span>Konfirmasi WA</span>
+                          </a>
+                        </Button>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground italic font-medium bg-muted/40 px-2.5 py-1 rounded-lg border border-border/20">
+                          No. WA tidak ada
+                        </span>
+                      )
                     )}
                   </div>
                 </div>

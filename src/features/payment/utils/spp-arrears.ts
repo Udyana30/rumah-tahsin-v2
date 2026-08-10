@@ -19,10 +19,10 @@ export interface ArrearEntry {
   whatsapp: string | null
   tanggalDaftar: string | null
   overdueMonths: OverdueMonthItem[]
-  overdueMonthIndices: number[] // 0-based month indices for selectedYear (compatibility)
+  overdueMonthIndices: number[] 
   overdueMonthCount: number
-  estimatedNominal: number     // overdueMonthCount × biaya kelas
-  row: SppPerKelasRow          // original row
+  estimatedNominal: number
+  row: SppPerKelasRow
 }
 
 export function computeArrears(
@@ -182,7 +182,7 @@ export function formatDynamicArrearMonthsWithYear(
       if (chunk.length === 2) {
         return `${INDO_MONTHS_LONG[chunk[0]]} dan ${INDO_MONTHS_LONG[chunk[1]]}`
       }
-      return `${INDO_MONTHS_LONG[chunk[0]]}-${INDO_MONTHS_LONG[chunk[chunk.length - 1]]}`
+      return `${INDO_MONTHS_LONG[chunk[0]]} - ${INDO_MONTHS_LONG[chunk[chunk.length - 1]]}`
     })
 
     const monthStr = formattedSubChunks.join(", ")

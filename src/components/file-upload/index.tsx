@@ -91,7 +91,7 @@ export function FileUpload({
         onDrop={handleDrop}
         onClick={hasUploadedFile ? undefined : onButtonClick}
         className={cn(
-          "border-2 border-dashed border-border/80 bg-input/40 shadow-inset rounded-2xl p-6 flex flex-col items-center justify-center transition-all duration-200 text-center select-none min-h-[180px]",
+          "border-2 border-dashed border-border/80 bg-input/40 shadow-inset rounded-2xl p-6 flex flex-col items-center justify-center transition-all duration-200 text-center select-none min-h-[245px]",
           dragActive ? "border-primary bg-input/80 scale-[1.01]" : hasUploadedFile ? "hover:border-border/80 cursor-default" : "hover:bg-input/60 cursor-pointer",
           (loading || isCompressing) && "opacity-60 cursor-not-allowed",
           dropzoneClassName

@@ -14,6 +14,9 @@ import { RegistrationPeriodChart } from "./components/RegistrationPeriodChart"
 import { RecentRegistrantsCard } from "./components/RecentRegistrantsCard"
 import { MarketingSummaryCard } from "./components/MarketingSummaryCard"
 import { INDO_MONTHS_SHORT } from "@/utils/date-utils"
+import { usePersistedQueryState } from "@/hooks/usePersistedQueryState"
+
+const VALID_DASHBOARD_MODES: readonly DashboardViewMode[] = ["pendaftaran", "pembayaran"]
 
 export function DashboardFeature() {
   const { data: session } = useSession()
@@ -27,11 +30,13 @@ export function DashboardFeature() {
   const [selectedMonth, setSelectedMonth] = React.useState(currentMonthShort)
 
   const isBendahara = user?.role === "bendahara"
-  const isMasterAdminOrAdmin = user?.role === "master_admin" || user?.role === "admin" || user?.role === "superadmin" || !isBendahara
+  const isMasterAdminOrAdmin = user?.role === "master_admin" || user?.role === "admin" || user?.role === "superadmin" || user?.role === "owner" || !isBendahara
 
-  // Default mode: bendahara -> pembayaran, admin/master_admin -> pendaftaran
-  const [dashboardMode, setDashboardMode] = React.useState<DashboardViewMode>(
-    isBendahara ? "pembayaran" : "pendaftaran"
+  // Default mode: bendahara -> pembayaran, admin/master_admin/owner -> persisted mode (or "pendaftaran")
+  const [dashboardMode, setDashboardMode] = usePersistedQueryState<DashboardViewMode>(
+    "dashboard_mode",
+    "pendaftaran",
+    VALID_DASHBOARD_MODES
   )
 
   // Fetch stats and WhatsApp configurations using custom SWR hooks
@@ -110,7 +115,11 @@ export function DashboardFeature() {
             </div>
 
             {/* Arrears/Tunggakan Table */}
-            <PemantauanSppTable tunggakan={stats.tunggakan} waConfig={waConfig} />
+            <PemantauanSppTable
+              tunggakan={stats.tunggakan}
+              waConfig={waConfig}
+              selectedYear={parseInt(selectedYear, 10)}
+            />
           </>
         )}
       </div>

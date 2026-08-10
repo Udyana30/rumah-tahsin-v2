@@ -15,16 +15,6 @@ const DAY_ORDER: Record<string, number> = {
 }
 const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 
-/**
- * Formats a schedule array into a human-readable Indonesian string.
- *
- * Rules:
- * - All 7 days                           → "Setiap Hari"
- * - 2 days                               → "Senin dan Rabu"
- * - Sequential run (consecutive indices) → "Senin sampai Kamis"
- * - Multiple groups with a sequential    → "Senin sampai Kamis, dan Sabtu"
- * - Non-sequential                       → "Senin, Rabu, dan Jumat"
- */
 export function formatJadwal(jadwal: string[] | undefined | null): string {
   if (!jadwal || jadwal.length === 0) return "Jadwal belum ditentukan"
   if (jadwal.length === 7 || (jadwal.length >= 7 && new Set(jadwal).size === 7)) {
@@ -93,16 +83,39 @@ export function resolveFileUrl(path: string | null | undefined): string | null {
   return `/api/files/${path}`
 }
 
-// ─── Dynamic form field extraction (heuristic) ────────────────────────────
+// ─── Dynamic form field extraction for WhatsApp ────────────────────────────
 
-export function extractFromFormData(
-  formData: Record<string, unknown>,
-  keys: string[]
+export function formatFormDataForWhatsApp(
+  kelas: PublicKelas | null,
+  formData: Record<string, unknown>
 ): string {
-  const entry = Object.entries(formData).find(([k]) =>
-    keys.some((key) => k.toLowerCase().includes(key.toLowerCase()))
-  )
-  return entry ? String(entry[1] ?? "") : ""
+  const formatSingleValue = (val: unknown): string => {
+    if (val === undefined || val === null || val === "") return "-"
+    if (Array.isArray(val)) return val.join(", ")
+    if (typeof val === "object") {
+      const obj = val as Record<string, unknown>
+      return String(obj.filename || obj.name || obj.label || JSON.stringify(val))
+    }
+    return String(val)
+  }
+
+  if (kelas?.formSchema && Array.isArray(kelas.formSchema) && kelas.formSchema.length > 0) {
+    const lines = kelas.formSchema.map((field) => {
+      const val = formData[field.id]
+      return `- *${field.label}*: ${formatSingleValue(val)}`
+    })
+    return lines.join("\n")
+  }
+
+  // Fallback if schema is empty or missing: iterate entries
+  const entries = Object.entries(formData)
+  if (entries.length > 0) {
+    return entries
+      .map(([key, val]) => `- *${key}*: ${formatSingleValue(val)}`)
+      .join("\n")
+  }
+
+  return "- *Data Diri*: -"
 }
 
 // ─── WhatsApp message builders ────────────────────────────────────────────
@@ -114,25 +127,22 @@ export function buildWhatsAppPaymentLink(params: {
   pendaftarId: string | null
 }): string {
   const { adminPhone, kelas, formData, pendaftarId } = params
-  const name = extractFromFormData(formData, ["nama lengkap", "nama"])
-  const school = extractFromFormData(formData, ["sekolah", "asal sekolah", "instansi", "pendidikan"])
-  const address = extractFromFormData(formData, ["alamat", "tempat tinggal", "domisili"])
+  const formDetails = formatFormDataForWhatsApp(kelas, formData)
 
   const text = `Assalamu'alaikum Admin Rumah Tahsin Al Fatih,
 
 Saya telah mengisi data pendaftaran online untuk kelas *${kelas?.nama ?? ""}*:
 - *ID Pendaftaran*: ${pendaftarId ?? "-"}
-- *Nama*: ${name || "-"}
-- *Asal Sekolah*: ${school || "-"}
-- *Alamat*: ${address || "-"}
+${formDetails}
 
 Saya ingin mengonfirmasi bahwa saya akan menyelesaikan pembayaran pendaftaran pada hari:
 
 *[Masukkan Hari/Tanggal Pembayaran]*
 
-Mohon berkas pendaftaran saya tidak dihapus otomatis terlebih dahulu. Terima kasih.`
+Mohon berkas pendaftaran saya tidak dihapus terlebih dahulu. Terima kasih.`
 
-  return `https://wa.me/${adminPhone}?text=${encodeURIComponent(text)}`
+  const cleanPhone = adminPhone ? adminPhone.replace(/[^0-9]/g, "") : ""
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
 }
 
 export function buildWhatsAppConfirmLink(params: {
@@ -142,19 +152,16 @@ export function buildWhatsAppConfirmLink(params: {
   pendaftarId: string | null
 }): string {
   const { adminPhone, kelas, formData, pendaftarId } = params
-  const name = extractFromFormData(formData, ["nama lengkap", "nama"])
-  const school = extractFromFormData(formData, ["sekolah", "asal sekolah", "instansi", "pendidikan"])
-  const address = extractFromFormData(formData, ["alamat", "tempat tinggal", "domisili"])
+  const formDetails = formatFormDataForWhatsApp(kelas, formData)
 
   const text = `Assalamu'alaikum Admin Rumah Tahsin Al Fatih,
 
 Saya telah mengisi pendaftaran online dan mengunggah bukti transfer untuk kelas *${kelas?.nama ?? ""}*:
 - *ID Pendaftaran*: ${pendaftarId ?? "-"}
-- *Nama*: ${name || "-"}
-- *Asal Sekolah*: ${school || "-"}
-- *Alamat*: ${address || "-"}
+${formDetails}
 
 Mohon untuk mengecek bukti transfer yang telah saya kirimkan. Terima kasih.`
 
-  return `https://wa.me/${adminPhone}?text=${encodeURIComponent(text)}`
+  const cleanPhone = adminPhone ? adminPhone.replace(/[^0-9]/g, "") : ""
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
 }

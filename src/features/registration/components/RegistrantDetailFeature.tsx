@@ -264,7 +264,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
     }
   }
 
-  const handleSendWA = (type: "approve" | "reject" | "revisi" | "pending") => {
+  const handleSendWA = (type: "approve" | "reject" | "revisi" | "pending" | "siswa_kontak") => {
     const rawPhone = getPhone()
     if (!rawPhone) {
       toast.error("Nomor WhatsApp pendaftar tidak ditemukan")
@@ -276,16 +276,43 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
       phone = "62" + phone.substring(1)
     }
 
-    let message = ""
-    if (type === "approve") {
-      message = waConfig?.templates?.confirm || `Assalamu'alaikum Bapak/Ibu, pendaftaran Ananda *${getName()}* di kelas *${registrant.kelas_nama}* telah *Disetujui*. Mohon tunggu instruksi berikutnya untuk penentuan kelompok belajar.`
-    } else if (type === "reject") {
-      message = waConfig?.templates?.rejection || `Assalamu'alaikum Bapak/Ibu, pendaftaran Ananda *${getName()}* di kelas *${registrant.kelas_nama}* belum dapat kami setujui karena: ${registrant.alasan_tolak || "-"}`
+    const rawName = getName()
+    const name = typeof rawName === "string" ? rawName.replace(/\s*\([^)]*\)$/, "") : rawName
+    const pId = registrant.id
+    const kelasNama = registrant.kelas_nama || "—"
+    const nominal = `Rp ${Number(registrant.biaya || 0).toLocaleString("id-ID")}`
+    const origin = typeof window !== "undefined" ? window.location.origin : ""
+    const slug = registrant.kelas_slug || ""
+    const statusUrl = slug ? `${origin}/daftar/${slug}/${pId}` : `${origin}/daftar`
+
+    let rawTemplate: string | undefined = ""
+    let defaultTemplate = ""
+
+    if (type === "siswa_kontak") {
+      rawTemplate = waConfig?.templates?.siswa_kontak
+      defaultTemplate = `Assalamu'alaikum {nama},`
     } else if (type === "pending") {
-      message = `Assalamu'alaikum Bapak/Ibu, berikut informasi tagihan pendaftaran Ananda *${getName()}* di kelas *${registrant.kelas_nama}* dengan ID *${registrant.id}* saat ini berstatus *Menunggu Pembayaran*. Mohon lakukan transfer biaya pendaftaran sebesar *Rp ${registrant.biaya.toLocaleString('id-ID')}* dan unggah bukti transfer di website.`
+      rawTemplate = waConfig?.templates?.invoice
+      defaultTemplate = `Assalamu'alaikum {nama},\n\nTerima kasih telah melakukan pendaftaran di kelas {kelas} di Rumah Tahsin Al Fatih.\n\nBerikut detail pendaftaran Anda:\n- ID Pendaftaran: {id_pendaftaran}\n- Nama Calon Siswa: {nama}\n- Kelas Tujuan: {kelas}\n- Total Pembayaran: {nominal}\n\nSilakan selesaikan pembayaran dan unggah bukti transfer melalui tautan pendaftaran berikut:\n{daftar_url}\n\nTerima kasih.`
+    } else if (type === "reject") {
+      rawTemplate = waConfig?.templates?.rejection
+      defaultTemplate = `Assalamu'alaikum {nama},\n\nMohon maaf, bukti pembayaran pendaftaran Anda dengan ID {id_pendaftaran} untuk kelas {kelas} di Rumah Tahsin Al Fatih ditolak oleh admin dengan alasan:\n\n"{alasan}"\n\nSilakan unggah kembali bukti transfer yang benar melalui tautan berikut:\n{daftar_url}\n\nTerima kasih.`
+    } else if (type === "approve") {
+      rawTemplate = waConfig?.templates?.confirm
+      defaultTemplate = `Assalamu'alaikum {nama}, kami dari panitia pendaftaran Rumah Tahsin Al Fatih ingin mengonfirmasi pendaftaran Anda.`
     } else {
-      message = `Assalamu'alaikum Bapak/Ibu, pendaftaran Ananda *${getName()}* membutuhkan beberapa perbaikan data: ${registrant.revisi_catatan || "-"}`
+      defaultTemplate = `Assalamu'alaikum {nama},\n\nMohon maaf, pendaftaran Anda dengan ID {id_pendaftaran} untuk kelas {kelas} membutuhkan beberapa perbaikan data dengan catatan:\n\n"{alasan}"\n\nSilakan perbaiki melalui tautan berikut:\n{daftar_url}\n\nTerima kasih.`
     }
+
+    let message = (rawTemplate && rawTemplate.trim()) ? rawTemplate : defaultTemplate
+
+    message = message
+      .replaceAll("{nama}", name)
+      .replaceAll("{id_pendaftaran}", pId)
+      .replaceAll("{kelas}", kelasNama)
+      .replaceAll("{nominal}", nominal)
+      .replaceAll("{alasan}", registrant.alasan_tolak || registrant.revisi_catatan || "Bukti transfer belum sesuai")
+      .replaceAll("{daftar_url}", statusUrl)
 
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank")
   }
@@ -309,14 +336,8 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
           
           <RegistrantActionSection
             registrant={registrant}
-            deleteMode={deleteMode}
-            onDeleteModeChange={handleDeleteModeChange}
-            autoDeleteAt={autoDeleteAt}
-            onAutoDeleteAtChange={setAutoDeleteAt}
-            onSaveDeleteSettings={handleSaveDeleteSettings}
             loadingAction={loadingAction}
             onApprove={handleApprove}
-            onShowRevisi={setShowRevisiDialog}
             onShowReject={setShowRejectDialog}
             onShowFinalize={setShowFinalizeDialog}
             onShowDelete={setShowDeleteDialog}

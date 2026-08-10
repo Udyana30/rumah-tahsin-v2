@@ -7,6 +7,6 @@ export async function GET() {
     return NextResponse.json(config)
   } catch (error: any) {
     console.error("GET /api/public/whatsapp-config error:", error)
-    return NextResponse.json({ adminPhone: "6285857831087" })
+    return NextResponse.json({ adminPhone: "" })
   }
 }

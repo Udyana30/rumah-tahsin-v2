@@ -12,9 +12,12 @@ import {
   AlertCircle,
   Users,
 } from "lucide-react"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { IconKelas } from "@/components/icons"
 import type { PublicKelasCard } from "./types"
 import { formatJadwal, formatRupiahLocal, resolveFileUrl } from "./enrollment.utils"
+
+import { fetchClassCatalog } from "./services/enrollment.api"
 
 export function ClassCatalogFeature() {
   const router = useRouter()
@@ -23,26 +26,20 @@ export function ClassCatalogFeature() {
   const [error, setError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
-    fetch("/api/public/kelas")
-      .then((r) => r.json())
+    fetchClassCatalog()
       .then((data) => {
-        if (Array.isArray(data)) {
-          setClasses(data)
-        } else {
-          setError("Gagal memuat data kelas")
-        }
+        setClasses(data)
       })
-      .catch(() => setError("Gagal memuat data kelas. Periksa koneksi Anda."))
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Gagal memuat data kelas")
+      })
       .finally(() => setLoading(false))
   }, [])
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-9 h-9 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground font-medium">
-          Memuat daftar kelas…
-        </p>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <LoadingSpinner label="Memuat daftar kelas..." size="lg" />
       </div>
     )
   }

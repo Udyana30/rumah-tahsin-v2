@@ -19,6 +19,7 @@ export interface TunggakanSiswa {
   nis: string
   nama: string
   kelas: string
+  kelompok?: string
   tunggakan_count: number
   nominal: number
   whatsapp: string

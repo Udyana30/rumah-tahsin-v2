@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog"
 import { motion, AnimatePresence } from "framer-motion"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { resolveFileUrl } from "../enrollment.utils"
+import { resolveFileUrl } from "../../enrollment.utils"
 
 interface PamphletCarouselProps {
   images: string[]

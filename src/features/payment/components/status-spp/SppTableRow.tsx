@@ -17,6 +17,7 @@ export interface SppTableRowProps {
   displayedMonths?: Array<{ name: string; index: number }>
   onClick: () => void
   onRemind: () => void
+  onDetailClick?: (entry: ArrearEntry) => void
 }
 
 const isBeforeRegistration = (
@@ -120,6 +121,7 @@ export const SppTableRow = React.memo(function SppTableRow({
   displayedMonths = [],
   onClick,
   onRemind,
+  onDetailClick,
 }: SppTableRowProps) {
   const studentData = React.useMemo(() => {
     if (entry) {
@@ -351,10 +353,19 @@ export const SppTableRow = React.memo(function SppTableRow({
             </span>
           </td>
 
-          <td className="px-3 py-3 w-60 whitespace-nowrap">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 px-2.5 py-1 rounded-lg select-none whitespace-nowrap shadow-xs">
+          <td className="px-3 pr-6 py-3 w-64 max-w-[260px] whitespace-nowrap">
+            <span 
+              onClick={(e) => {
+                if (onDetailClick && entry) {
+                  e.stopPropagation()
+                  onDetailClick(entry)
+                }
+              }}
+              className="inline-flex items-center gap-1.5 text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border border-rose-500/20 px-2.5 py-1 rounded-lg select-none max-w-full shadow-xs overflow-hidden cursor-pointer transition-colors"
+              title="Klik untuk melihat rincian bulan tunggakan"
+            >
               <Calendar className="w-3 h-3 text-rose-500 shrink-0" />
-              <span>{monthRangeText}</span>
+              <span className="truncate">{monthRangeText}</span>
             </span>
           </td>
 

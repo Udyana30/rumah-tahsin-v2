@@ -22,7 +22,7 @@ interface TemplateMeta {
 const TEMPLATE_LABELS: Record<string, TemplateMeta> = {
   siswa_kontak: {
     label: "Kontak Siswa",
-    desc: "Sapaan awal saat menghubungi siswa dari halaman daftar siswa.",
+    desc: "Sapaan umum saat menghubungi siswa aktif dari halaman Data Siswa.",
     placeholder: "Assalamu'alaikum {nama},",
     variables: [
       { tag: "{nama}", desc: "Nama Lengkap Siswa" },
@@ -32,8 +32,8 @@ const TEMPLATE_LABELS: Record<string, TemplateMeta> = {
     },
   },
   invoice: {
-    label: "Pengingat Pembayaran Awal",
-    desc: "Dikirim saat pendaftar selesai mengisi formulir dan menunggu transfer.",
+    label: "Tagihan Biaya Pendaftaran",
+    desc: "Dikirim saat pendaftar selesai mengisi formulir dan menunggu transfer biaya pendaftaran.",
     placeholder: "Assalamu'alaikum {nama},\n\nTerima kasih telah melakukan pendaftaran di kelas {kelas} di Rumah Tahsin Al Fatih.\n\nBerikut detail pendaftaran Anda:\n- ID Pendaftaran: {id_pendaftaran}\n- Nama Calon Siswa: {nama}\n- Kelas Tujuan: {kelas}\n- Total Pembayaran: {nominal}\n\nSilakan selesaikan pembayaran dan unggah bukti transfer melalui tautan pendaftaran berikut:\n{daftar_url}\n\nTerima kasih.",
     variables: [
       { tag: "{nama}", desc: "Nama Calon Siswa" },
@@ -51,67 +51,102 @@ const TEMPLATE_LABELS: Record<string, TemplateMeta> = {
     },
   },
   rejection: {
-    label: "Pembayaran Ditolak",
-    desc: "Dikirim saat admin menolak bukti transfer pendaftaran siswa.",
-    placeholder: "Assalamu'alaikum {nama},\n\nMohon maaf, bukti pembayaran pendaftaran Anda untuk kelas {kelas} di Rumah Tahsin Al Fatih ditolak oleh admin dengan alasan:\n\n\"{alasan}\"\n\nSilakan unggah kembali bukti transfer yang benar melalui tautan berikut:\n{daftar_url}\n\nTerima kasih.",
+    label: "Penolakan Pendaftaran Siswa",
+    desc: "Dikirim saat admin menolak bukti transfer atau berkas pendaftaran calon siswa.",
+    placeholder: "Assalamu'alaikum {nama},\n\nMohon maaf, bukti pembayaran pendaftaran Anda dengan ID {id_pendaftaran} untuk kelas {kelas} di Rumah Tahsin Al Fatih ditolak oleh admin dengan alasan:\n\n\"{alasan}\"\n\nSilakan unggah kembali bukti transfer yang benar melalui tautan berikut:\n{daftar_url}\n\nTerima kasih.",
     variables: [
       { tag: "{nama}", desc: "Nama Calon Siswa" },
+      { tag: "{id_pendaftaran}", desc: "ID Registrasi Pendaftaran" },
       { tag: "{kelas}", desc: "Nama Kelas Pendaftaran" },
       { tag: "{alasan}", desc: "Alasan Penolakan dari Admin" },
       { tag: "{daftar_url}", desc: "Link Halaman Status Pendaftaran" },
     ],
     sampleData: {
       nama: "Ahmad Fauzi",
+      id_pendaftaran: "PD-20260707-0001",
       kelas: "Tahsin Dasar",
       alasan: "Bukti transfer kurang jelas atau blur",
       daftar_url: "https://tahsin-alfatih.id/daftar/status/PD-20260707-0001",
     },
   },
   confirm: {
-    label: "Konfirmasi Pendaftaran",
-    desc: "Pesan konfirmasi umum dari detail pendaftaran.",
+    label: "Konfirmasi Pendaftaran Siswa",
+    desc: "Pesan konfirmasi pendaftaran yang dikirimkan saat pendaftaran siswa baru disetujui.",
     placeholder: "Assalamu'alaikum {nama}, kami dari panitia pendaftaran Rumah Tahsin Al Fatih ingin mengonfirmasi pendaftaran Anda.",
     variables: [
       { tag: "{nama}", desc: "Nama Calon Siswa" },
+      { tag: "{id_pendaftaran}", desc: "ID Registrasi Pendaftaran" },
+      { tag: "{kelas}", desc: "Nama Kelas Pendaftaran" },
     ],
     sampleData: {
       nama: "Ahmad Fauzi",
+      id_pendaftaran: "PD-20260707-0001",
+      kelas: "Tahsin Dasar",
+    },
+  },
+  spp_rejection: {
+    label: "Penolakan Pembayaran SPP",
+    desc: "Pesan pemberitahuan saat pembayaran SPP santri ditolak oleh admin.",
+    placeholder: `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}*\n\nMohon maaf, pembayaran SPP untuk bulan *{bulan}* sejumlah *{nominal}* ditolak oleh admin dengan alasan:\n\n"{alasan}"\n\nSilakan lakukan pembayaran ulang dan unggah bukti transfer melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.`,
+    variables: [
+      { tag: "{nama}", desc: "Nama Lengkap Siswa" },
+      { tag: "{bulan}", desc: "Bulan SPP yang Dibayar" },
+      { tag: "{nominal}", desc: "Nominal Pembayaran SPP" },
+      { tag: "{alasan}", desc: "Alasan Penolakan dari Admin" },
+      { tag: "{portal_url}", desc: "Link Portal Pembayaran SPP (/spp)" },
+    ],
+    sampleData: {
+      nama: "Ahmad Fauzi",
+      bulan: "Juli 2026",
+      nominal: "Rp 150.000",
+      alasan: "Bukti transfer kurang jelas / buram",
+      portal_url: "https://tahsin-alfatih.id/spp",
     },
   },
   reminder_simple: {
-    label: "Pengingat SPP (Dasbor)",
-    desc: "Pesan pengingat singkat yang dikirimkan melalui menu dasbor utama.",
-    placeholder: "Assalamu'alaikum, mohon izin mengingatkan SPP atas nama {nama} ({kelas}) sebesar {nominal} untuk bulan {bulan} belum diselesaikan. Mohon untuk segera melakukan pembayaran. Terima kasih — Rumah Tahsin Al Fatih.",
+    label: "Notifikasi Tunggakan SPP",
+    desc: "Pesan pengingat singkat tunggakan SPP santri dari dasbor atau mode tunggakan.",
+    placeholder: `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}*\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan pengingat tagihan SPP yang belum diselesaikan:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n- Kelompok : {kelompok}\n\n*Bulan Tunggakan SPP:*\n{bulan}\n\n*Total Tagihan: {nominal}* ({tunggakan_count} bulan)\n\nMohon untuk melakukan pembayaran dan mengunggah bukti transfer melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.`,
     variables: [
-      { tag: "{nama}", desc: "Nama Siswa" },
+      { tag: "{nama}", desc: "Nama Lengkap Siswa" },
       { tag: "{kelas}", desc: "Kelas Siswa" },
-      { tag: "{nominal}", desc: "Nominal Tagihan SPP" },
+      { tag: "{kelompok}", desc: "Nama Kelompok Belajar Siswa" },
       { tag: "{bulan}", desc: "Bulan Tunggakan SPP" },
+      { tag: "{nominal}", desc: "Total Nominal Tagihan SPP" },
+      { tag: "{tunggakan_count}", desc: "Jumlah Bulan Tunggakan" },
+      { tag: "{portal_url}", desc: "Link Portal Pembayaran SPP (/spp)" },
     ],
     sampleData: {
       nama: "Ahmad Fauzi",
       kelas: "Tahsin Dasar",
-      nominal: "Rp 150.000",
-      bulan: "Juli 2026",
+      kelompok: "Kelompok A1",
+      bulan: "Juli - Desember 2025, Januari dan Februari 2026",
+      nominal: "Rp 1.200.000",
+      tunggakan_count: "8",
+      portal_url: "https://tahsin-alfatih.id/spp",
     },
   },
   reminder_table: {
-    label: "Rincian Tagihan SPP (Status)",
-    desc: "Pesan tagihan rincian tabel tunggakan SPP dari tabel status keuangan.",
-    placeholder: `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n\n*Rincian Tagihan SPP:*\n\`\n--------------------------------------\n| No | Bulan       |        Nominal |\n|----+-------------+----------------|\n| 1  | Juli        |     Rp 150.000 |\n|----+-------------+----------------|\n|    | *TOTAL*     |     Rp 150.000 |\n--------------------------------------\n\`\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Yayasan Al Fatih*\n\nSetelah transfer, mohon kirimkan bukti pembayaran ke nomor ini.\n\nSyukran jazakumullah khairan.`,
+    label: "Tabel Rincian SPP Bulanan",
+    desc: "Pesan rincian tagihan tunggakan SPP per bulan dari halaman status SPP santri.",
+    placeholder: `Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n- Kelompok : {kelompok}\n\n*Rincian Tagihan SPP:*\n{tabel_tagihan}\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Yayasan Al Fatih*\n\nSetelah transfer, mohon unggah bukti pembayaran melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.`,
     variables: [
       { tag: "{nama}", desc: "Nama Siswa" },
       { tag: "{nis}", desc: "Nomor Induk Siswa" },
       { tag: "{kelas}", desc: "Kelas Siswa" },
+      { tag: "{kelompok}", desc: "Nama Kelompok Belajar Siswa" },
       { tag: "{tahun}", desc: "Tahun Tagihan" },
-      { tag: "{tabel_tagihan}", desc: "Rincian Tabel Tunggakan SPP" },
+      { tag: "{tabel_tagihan}", desc: "Daftar rincian tunggakan SPP (digenerate otomatis)" },
+      { tag: "{portal_url}", desc: "Link Portal Pembayaran SPP (/spp)" },
     ],
     sampleData: {
       nama: "Ahmad Fauzi",
       nis: "2026070001",
       kelas: "Tahsin Dasar",
+      kelompok: "Kelompok A1",
       tahun: "2026",
-      tabel_tagihan: `--------------------------------------\n| No | Bulan       |        Nominal |\n|----+-------------+----------------|\n| 1  | Juli        |     Rp 150.000 |\n|----+-------------+----------------|\n|    | *TOTAL*     |     Rp 150.000 |\n--------------------------------------`,
+      tabel_tagihan: `1. Juli — *Rp 150.000*\n2. Agustus — *Rp 150.000*\n\n*Total: Rp 300.000* (2 bulan)`,
+      portal_url: "https://tahsin-alfatih.id/spp",
     },
   },
 }
@@ -195,9 +230,13 @@ export function WhatsAppTab() {
 
   const handleResetActiveTemplate = () => {
     const meta = TEMPLATE_LABELS[activeKey]
-    if (!meta) return
-    handleTemplateChange(activeKey, meta.placeholder)
-    toast.success(`Template "${meta.label}" berhasil di-reset ke bawaan`)
+    if (!meta || !config) return
+
+    // Update local state with default placeholder
+    const newTemplates = { ...config.templates, [activeKey]: meta.placeholder }
+    setConfig((c: any) => ({ ...c, templates: newTemplates }))
+
+    toast.success(`Template "${meta.label}" berhasil dikembalikan ke format bawaan`)
   }
 
   const insertVariable = (tag: string) => {

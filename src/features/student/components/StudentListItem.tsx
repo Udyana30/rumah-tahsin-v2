@@ -26,8 +26,9 @@ export function StudentListItem({ student, waTemplate, onDetailClick }: StudentL
   const waLink = React.useMemo(() => {
     const cleaned = student.whatsapp.replace(/\D/g, "")
     const formatted = cleaned.startsWith("0") ? "62" + cleaned.slice(1) : cleaned
+    const cleanName = student.nama.replace(/\s*\([^)]*\)$/, "")
     let template = waTemplate || "Assalamu'alaikum {nama},"
-    template = template.replaceAll("{nama}", student.nama)
+    template = template.replaceAll("{nama}", cleanName)
     return `https://wa.me/${formatted}?text=${encodeURIComponent(template)}`
   }, [student.whatsapp, student.nama, waTemplate])
 

@@ -16,6 +16,7 @@ import { LoadingSpinner } from "@/components/loading-spinner"
 import { Registrant } from "../types"
 import { RegistrantStatsCards } from "./RegistrantStatsCards"
 import { RegistrantPrintDialog } from "./RegistrantPrintDialog"
+import { RegistrantAvatar } from "./RegistrantAvatar"
 import { Pagination } from "@/components/ui/pagination"
 
 const statusBadgeColor = (status: string) => {
@@ -247,7 +248,6 @@ export function RegistrantListFeature() {
                       <SelectItem value="Menunggu_Verifikasi">Menunggu Verifikasi</SelectItem>
                       <SelectItem value="Disetujui">Disetujui</SelectItem>
                       <SelectItem value="Ditolak">Ditolak</SelectItem>
-                      <SelectItem value="Revisi_Diperlukan">Butuh Revisi</SelectItem>
                       <SelectItem value="Siswa_Aktif">Siswa Aktif</SelectItem>
                     </SelectContent>
                   </Select>
@@ -342,7 +342,12 @@ export function RegistrantListFeature() {
                           className="border-t border-border/10 hover:bg-rose-500/5 transition-colors cursor-pointer select-none"
                         >
                           <td className="px-6 py-4 text-[10px] font-mono text-muted-foreground">{p.id}</td>
-                          <td className="px-6 py-4 text-xs font-black text-foreground">{getName(p)}</td>
+                          <td className="px-6 py-4 text-xs font-black text-foreground">
+                            <div className="flex items-center gap-2.5">
+                              <RegistrantAvatar nama={getName(p)} status={p.status} size="sm" />
+                              <span className="truncate">{getName(p)}</span>
+                            </div>
+                          </td>
                           <td className="px-6 py-4">
                             <Badge variant="outline" className="text-[10px] py-0.5 px-2.5 bg-pink-500/10 border-pink-500/20 text-pink-700 dark:text-pink-400 font-bold flex items-center gap-1 w-fit">
                               <BookOpen className="w-3 h-3 text-pink-500" />

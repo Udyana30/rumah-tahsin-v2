@@ -7,17 +7,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { Check, Upload } from "lucide-react"
 import { SearchableSelect } from "@/components/ui/searchable-select"
+
+import { uploadFormAttachment } from "../../services/enrollment.api"
 
 interface DynamicFormFieldProps {
   field: FormFieldSchema
@@ -214,9 +209,7 @@ export function DynamicFormField({
       const fd = new FormData()
       fd.append("file", file)
       try {
-        const res = await fetch("/api/portal/upload", { method: "POST", body: fd })
-        const data = await res.json()
-        if (!res.ok) throw new Error(data.detail ?? "Gagal mengunggah")
+        const data = await uploadFormAttachment(file)
         onChange({ filename: file.name, path: data.path })
         toast.success(`${file.name} berhasil diunggah`)
       } catch (err: unknown) {

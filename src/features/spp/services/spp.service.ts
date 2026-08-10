@@ -194,8 +194,10 @@ export class SppService {
     const config = await prisma.settingsWhatsApp.findUnique({
       where: { id: "whatsapp_config" }
     })
+    const phone = config?.adminPhone || ""
     return {
-      adminPhone: config?.adminPhone || "6285857831087"
+      adminPhone: phone,
+      admin_phone: phone
     }
   }
 

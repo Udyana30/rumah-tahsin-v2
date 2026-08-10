@@ -3,7 +3,7 @@
 import * as React from "react"
 import useSWR from "swr"
 import axios from "axios"
-import { AlertTriangle, BarChart3, Info, GraduationCap, UserRoundX } from "lucide-react"
+import { AlertTriangle, BarChart3, Info, GraduationCap, UserRoundX, Filter } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
@@ -17,8 +17,8 @@ import { Pagination } from "@/components/ui/pagination"
 import { FilterAkademikDialog } from "./status-spp/FilterAkademikDialog"
 import { RentangWaktuDialog } from "./status-spp/RentangWaktuDialog"
 import { ReminderSppDialog } from "./status-spp/ReminderSppDialog"
+import { TunggakanTable } from "./status-spp/TunggakanTable"
 import { SppTableRow } from "./status-spp/SppTableRow"
-import { TunggakanTableRow } from "./status-spp/TunggakanTableRow"
 import { computeArrears } from "../utils/spp-arrears"
 import { Kelas, Kelompok, Periode } from "../types"
 
@@ -388,9 +388,10 @@ export function StatusSppTab() {
                 value={arrearMinMonths}
                 onValueChange={setArrearMinMonths}
                 placeholder="Semua Tunggakan"
+                icon={<Filter className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
                 active={arrearMinMonths !== "0"}
                 options={ARREAR_FILTER_OPTIONS}
-                width="w-[160px]"
+                width="w-[170px]"
               />
             )}
 
@@ -468,42 +469,17 @@ export function StatusSppTab() {
         ) : (
           /* Tunggakan mode — detail arrears table */
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse table-fixed">
-                <thead>
-                  <tr className="bg-rose-500/10 dark:bg-rose-900/20 border-b border-rose-500/15">
-                    <th className="px-5 py-3.5 text-left text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-60 whitespace-nowrap">Siswa</th>
-                    <th className="px-3 py-3.5 text-left text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-36 whitespace-nowrap">Kelas</th>
-                    <th className="px-3 pr-8 py-3.5 text-left text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-44 whitespace-nowrap">Kelompok</th>
-                    <th className="px-3 py-3.5 text-center text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-36 whitespace-nowrap">Tunggakan</th>
-                    <th className="px-3 py-3.5 text-left text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-60 whitespace-nowrap">Detail Bulan</th>
-                    <th className="px-3 py-3.5 text-left text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-40 whitespace-nowrap">Nominal</th>
-                    <th className="px-3 py-3.5 text-center text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300 w-32 whitespace-nowrap">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paginatedArrears.map((entry) => (
-                    <SppTableRow
-                      key={entry.nis}
-                      mode="tunggakan"
-                      entry={entry}
-                      selectedYear={selectedYear}
-                      onClick={() => router.push(`/payments/siswa/${entry.nis}`)}
-                      onRemind={() => setReminderStudent(entry.row)}
-                    />
-                  ))}
-                  {paginatedArrears.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-16 text-center text-sm text-muted-foreground">
-                        {allArrears.length === 0
-                          ? "🎉 Tidak ada siswa yang menunggak SPP untuk tahun ini."
-                          : "Tidak ada data yang cocok dengan filter saat ini."}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <TunggakanTable
+              arrears={paginatedArrears}
+              selectedYear={selectedYear}
+              kelasList={kelasList}
+              waConfig={waConfig}
+              emptyText={
+                allArrears.length === 0
+                  ? "🎉 Tidak ada siswa yang menunggak SPP untuk tahun ini."
+                  : "Tidak ada data yang cocok dengan filter saat ini."
+              }
+            />
             {filteredArrears.length > 0 && (
               <Pagination page={page} total={filteredArrears.length} limit={limit}
                 onPageChange={setPage}

@@ -45,6 +45,11 @@ export class DashboardService {
               kelas: true
             }
           },
+          siswaKelompok: {
+            include: {
+              kelompok: true
+            }
+          },
           riwayatKelas: {
             include: {
               kelas: true
@@ -363,11 +368,13 @@ export class DashboardService {
       if (unpaidMonths.length > 0) {
         const kObj = s.siswaKelas[0]?.kelas
         const kName = kObj?.nama || ""
+        const kelompokNama = s.siswaKelompok?.[0]?.kelompok?.nama || ""
         const fee = kObj?.biaya ?? 150000
         tunggakanList.push({
           nis: s.nis,
           nama: s.nama,
           kelas: kName,
+          kelompok: kelompokNama,
           tunggakan_count: unpaidMonths.length,
           nominal: unpaidMonths.length * fee,
           whatsapp: s.whatsapp,

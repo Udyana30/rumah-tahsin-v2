@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { RegistrantAvatar } from "../RegistrantAvatar"
 
 interface RegistrantProfileSectionProps {
   registrant: any
@@ -110,17 +111,14 @@ export function RegistrantProfileSection({ registrant, classes }: RegistrantProf
       {/* Header Profile Section */}
       <div className="flex items-center justify-between gap-3 border-b border-border/10 pb-3.5 mb-5 select-none">
         <div className="flex items-center gap-3.5 min-w-0">
-          {/* Scaled-down Profile Avatar */}
-          <div className="relative w-12.5 h-12.5 rounded-2xl flex items-center justify-center shrink-0 bg-gradient-to-br from-rose-400 via-rose-300 to-pink-400 dark:from-slate-700 dark:via-slate-800 dark:to-slate-900 p-[1.5px] shadow-sm">
-            <div className="w-full h-full rounded-[14px] bg-[#f0f2f8] dark:bg-[#161b25] flex items-center justify-center text-rose-500 dark:text-slate-300 font-black text-xl shadow-inner">
-              {getName().charAt(0).toUpperCase()}
-            </div>
-          </div>
+          <RegistrantAvatar nama={getName()} status={registrant.status} size="lg" />
 
           {/* Only Name in the header section */}
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-foreground leading-snug truncate">{getName()}</h2>
-            <p className="text-[10px] text-muted-foreground font-semibold mt-0.5">Data Siswa Pendaftar</p>
+            <p className="text-[10px] text-muted-foreground font-semibold mt-0.5">
+              {registrant.status === "Siswa_Aktif" ? "Data Siswa Aktif" : "Data Calon Santri Pendaftar"}
+            </p>
           </div>
         </div>
 
