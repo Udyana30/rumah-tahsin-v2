@@ -289,6 +289,7 @@ export function usePublicSpp() {
         setIsUploading(true)
         const formData = new FormData()
         formData.append("file", buktiFile)
+        formData.append("type", "spp")
         formData.append("kelas", selectedStudent.kelas || "")
         formData.append("kelompok", selectedStudent.kelompok || "")
         formData.append("nama", selectedStudent.nama || "")

@@ -9,10 +9,18 @@ export async function POST(req: NextRequest) {
     const kelompok = formData.get("kelompok") as string | null
     const nama = formData.get("nama") as string | null
     const nis = formData.get("nis") as string | null
-    const type = (formData.get("type") as string | null) || "pendaftaran"
+    let type = formData.get("type") as string | null
     const periode = formData.get("periode") as string | null
     const nomorPendaftaran = formData.get("nomorPendaftaran") as string | null
     const registrantId = nomorPendaftaran || (formData.get("pendaftarId") as string | null) || (formData.get("registrantId") as string | null)
+
+    if (!type) {
+      if (nis && !registrantId) {
+        type = "spp"
+      } else {
+        type = "pendaftaran"
+      }
+    }
 
     if (!file) {
       return NextResponse.json({ detail: "File bukti transfer wajib diunggah" }, { status: 400 })
