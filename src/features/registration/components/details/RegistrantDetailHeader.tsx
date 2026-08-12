@@ -1,39 +1,43 @@
 "use client"
 
 import * as React from "react"
-import { ArrowLeft, BookOpen, Calendar, Check, Copy } from "lucide-react"
+import { ArrowLeft, BookOpen, Calendar, Check, Copy, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
+import { RegistrantStatusBadge } from "../RegistrantStatusBadge"
 
 interface RegistrantDetailHeaderProps {
   registrant: any
   onBackClick: () => void
-  statusBadgeColor: (s: string) => string
-  getStatusLabel: (s: string) => string
+  onRefresh?: () => void
+  isRefreshing?: boolean
 }
 
 export function RegistrantDetailHeader({ 
   registrant, 
   onBackClick,
-  statusBadgeColor,
-  getStatusLabel
+  onRefresh,
+  isRefreshing = false
 }: RegistrantDetailHeaderProps) {
   const [copied, setCopied] = React.useState(false)
 
-  const handleCopyUrl = () => {
+  const handleCopyLink = () => {
     const origin = typeof window !== "undefined" ? window.location.origin : ""
-    const slugUrl = `${origin}/daftar/${registrant.kelas_slug || "pendaftaran"}/${registrant.id}`
+    const fullUrl = `${origin}/daftar/${registrant.kelas_slug || "pendaftaran"}/${registrant.id}`
 
-    navigator.clipboard.writeText(slugUrl).then(() => {
+    navigator.clipboard.writeText(fullUrl).then(() => {
       setCopied(true)
-      toast.success("URL Pendaftaran berhasil disalin!", {
-        description: slugUrl,
+      toast.success("Link Pendaftaran berhasil disalin!", {
+        description: fullUrl,
       })
       setTimeout(() => setCopied(false), 2000)
     }).catch(() => {
-      toast.error("Gagal menyalin URL Pendaftaran")
+      toast.error("Gagal menyalin link pendaftaran")
     })
   }
+
+  const displayNoPendaftaran = registrant.nomor_pendaftaran || registrant.nomorPendaftaran || `PD-${registrant.id.slice(0, 4).toUpperCase()}`
 
   return (
     <div className="flex flex-row items-center justify-between gap-4 pb-5 border-b border-border/50 select-none">
@@ -52,11 +56,11 @@ export function RegistrantDetailHeader({
         <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={handleCopyUrl}
-            title="Klik untuk menyalin URL pendaftaran"
+            onClick={handleCopyLink}
+            title="Klik untuk menyalin link pendaftaran santri"
             className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-bold text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/80 px-2.5 py-1 rounded-xl border border-border/10 hover:border-border/40 shrink-0 shadow-xs cursor-pointer transition-all duration-200 active:scale-95 group"
           >
-            <span>ID Pendaftaran: <strong className="text-foreground group-hover:text-primary transition-colors">{registrant.id}</strong></span>
+            <span>No. Pendaftaran: <strong className="text-foreground group-hover:text-primary transition-colors">{displayNoPendaftaran}</strong></span>
             {copied ? (
               <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 animate-in zoom-in-50 duration-150" />
             ) : (
@@ -64,39 +68,41 @@ export function RegistrantDetailHeader({
             )}
           </button>
 
-          <span className={`inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider py-1 px-3 rounded-full border shrink-0 shadow-sm ${statusBadgeColor(registrant.status)}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${
-              registrant.status === "Siswa_Aktif" || registrant.status === "Disetujui" 
-                ? "bg-green-500" 
-                : registrant.status === "Menunggu_Verifikasi" 
-                ? "bg-amber-500" 
-                : registrant.status === "Menunggu_Pembayaran"
-                ? "bg-blue-500"
-                : registrant.status === "Revisi_Diperlukan"
-                ? "bg-rose-500"
-                : "bg-red-500"
-            }`} />
-            {getStatusLabel(registrant.status)}
-          </span>
+          <RegistrantStatusBadge status={registrant.status} size="md" />
         </div>
       </div>
 
-      {/* Right Side: Title + Class and Period Info */}
-      <div className="flex flex-col items-end text-right min-w-0">
-        <h1 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
-          Detail Pendaftaran
-        </h1>
-        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mt-1 truncate">
-          <span className="flex items-center gap-1">
-            <BookOpen className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-            {registrant.kelas_nama}
-          </span>
-          <span className="text-border">|</span>
-          <span className="flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-            {registrant.periode_nama || "Periode Aktif"}
-          </span>
+      {/* Right Side: Title + Class and Period Info + Icon-only Refresh Button */}
+      <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-col items-end text-right min-w-0">
+          <h1 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
+            Detail Pendaftaran
+          </h1>
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mt-1 truncate">
+            <span className="flex items-center gap-1">
+              <BookOpen className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+              {registrant.kelas_nama}
+            </span>
+            <span className="text-border">|</span>
+            <span className="flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              {registrant.periode_nama || "Periode Aktif"}
+            </span>
+          </div>
         </div>
+
+        {onRefresh && (
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            title="Refresh Data Pendaftaran"
+            className="w-9 h-9 rounded-xl border border-border/40 bg-card shadow-[3px_3px_6px_#cfd4df,-3px_-3px_6px_#ffffff] dark:shadow-[3px_3px_6px_#0a0d13,-3px_-3px_6px_#1e2433] hover:text-primary hover:border-primary/40 active:shadow-inner active:translate-y-[1px] active:scale-95 transition-all shrink-0 ml-1"
+          >
+            <RefreshCw className={cn("w-4 h-4 text-muted-foreground transition-colors", isRefreshing && "animate-spin text-primary")} />
+          </Button>
+        )}
       </div>
 
     </div>

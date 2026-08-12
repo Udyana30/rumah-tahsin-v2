@@ -130,7 +130,7 @@ export function generatePDFBackground(
 
       // Render Table
       const tableData = candidates.map(p => [
-        p.id,
+        p.nomor_pendaftaran || (p as any).nomorPendaftaran || p.id,
         getName(p),
         getStatusLabel(p.status),
         new Date(p.created_at).toLocaleDateString("id-ID"),
@@ -139,7 +139,7 @@ export function generatePDFBackground(
 
       autoTable(doc, {
         startY: currentY,
-        head: [["ID Pendaftaran", "Nama Pendaftar", "Status", "Tanggal Daftar", "Biaya"]],
+        head: [["No. Pendaftaran", "Nama Pendaftar", "Status", "Tanggal Daftar", "Biaya"]],
         body: tableData,
         theme: "striped",
         styles: {
@@ -325,12 +325,12 @@ export function generateExcelBackground(
       rows.push([`Kelas: ${className}`])
       rowStyles.push("class-header")
 
-      rows.push(["ID Pendaftaran", "Nama Pendaftar", "Status", "Tanggal Daftar", "Biaya"])
+      rows.push(["No. Pendaftaran", "Nama Pendaftar", "Status", "Tanggal Daftar", "Biaya"])
       rowStyles.push("table-header")
 
       candidates.forEach(p => {
         rows.push([
-          p.id,
+          p.nomor_pendaftaran || (p as any).nomorPendaftaran || p.id,
           getName(p),
           getStatusLabel(p.status),
           new Date(p.created_at).toLocaleDateString("id-ID"),
@@ -579,7 +579,7 @@ export function generateDetailedPDFReport(
 
       // Construct dynamic columns
       const headers = [
-        "ID Pendaftaran",
+        "No. Pendaftaran",
         "Nama Pendaftar",
         ...formFields.map(f => f.label),
         "Status",
@@ -588,7 +588,7 @@ export function generateDetailedPDFReport(
 
       const tableData = candidates.map(p => {
         const rowData = [
-          p.id,
+          p.nomor_pendaftaran || (p as any).nomorPendaftaran || p.id,
           getName(p)
         ]
 
@@ -680,7 +680,7 @@ export function generateDetailedExcelReport(
 
     // Dynamic headers
     const headers = [
-      "ID Pendaftaran",
+      "No. Pendaftaran",
       "Nama Pendaftar",
       ...formFields.map(f => f.label),
       "Status",
@@ -692,7 +692,7 @@ export function generateDetailedExcelReport(
 
     candidates.forEach(p => {
       const rowData = [
-        p.id,
+        p.nomor_pendaftaran || (p as any).nomorPendaftaran || p.id,
         getName(p)
       ]
 

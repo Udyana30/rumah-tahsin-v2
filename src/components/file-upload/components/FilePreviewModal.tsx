@@ -54,13 +54,25 @@ export function FilePreviewModal({
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>
 
-            {/* Full image */}
+            {/* Full image or PDF viewer */}
             {previewUrl && (
-              <img
-                src={previewUrl}
-                alt={file?.name || "Pratinjau Gambar"}
-                className="max-w-full max-h-[72vh] sm:max-h-[78vh] object-contain rounded-2xl shadow-lg border border-border/20"
-              />
+              (file?.type === "application/pdf" ||
+                previewUrl.toLowerCase().includes(".pdf") ||
+                previewUrl.includes("/raw/upload/")) ? (
+                <div className="w-full h-[65vh] sm:h-[75vh] min-w-[320px] sm:min-w-[650px] flex flex-col items-center justify-center bg-card rounded-2xl overflow-hidden border border-border/20">
+                  <iframe
+                    src={`${previewUrl}#toolbar=1`}
+                    title={file?.name || "Dokumen PDF"}
+                    className="w-full h-full border-none rounded-xl"
+                  />
+                </div>
+              ) : (
+                <img
+                  src={previewUrl}
+                  alt={file?.name || "Pratinjau Gambar"}
+                  className="max-w-full max-h-[72vh] sm:max-h-[78vh] object-contain rounded-2xl shadow-lg border border-border/20"
+                />
+              )
             )}
 
             {/* Caption */}

@@ -10,11 +10,29 @@ import {
   fetchPublicWhatsAppConfig,
   submitEnrollmentForm,
   submitProofPath,
+  uploadFormAttachment,
 } from "../services/enrollment.api"
 
 interface UseEnrollmentStateOptions {
   slug: string
   initialPid?: string | null
+}
+
+function generatePendaftarId() {
+  if (typeof window !== "undefined" && window.crypto?.randomUUID) {
+    return window.crypto.randomUUID()
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === "x" ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+function generateNomorPendaftaran(id: string) {
+  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "")
+  const suffix = id.replace(/-/g, "").slice(0, 4).toUpperCase()
+  return `PD-${dateStr}-${suffix}`
 }
 
 export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptions) {
@@ -27,7 +45,8 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
 
   const [step, setStep] = React.useState<EnrollmentStep>(1)
   const [formData, setFormData] = React.useState<Record<string, unknown>>({})
-  const [pendaftarId, setPendaftarId] = React.useState<string | null>(initialPid ?? null)
+  const [pendaftarId, setPendaftarId] = React.useState<string>(() => initialPid || generatePendaftarId())
+  const [nomorPendaftaran, setNomorPendaftaran] = React.useState<string>(() => generateNomorPendaftaran(initialPid || pendaftarId))
   const [buktiPath, setBuktiPath] = React.useState<string | null>(null)
   const [pendaftarStatus, setPendaftarStatus] = React.useState<PendaftarStatus | "">("")
   const [alasanTolak, setAlasanTolak] = React.useState<string | null>(null)
@@ -51,12 +70,16 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
             const p = await fetchPendaftarDetail(initialPid)
             if (!isMounted) return
 
+            setPendaftarId(p.id)
             const initialForm = p.formData ?? {}
             setFormData(initialForm)
             lastSubmittedFormDataRef.current = JSON.stringify(initialForm)
             setBuktiPath(p.buktiPath ?? null)
             setPendaftarStatus(p.status ?? "")
             setAlasanTolak(p.alasan_tolak ?? null)
+            if (p.nomor_pendaftaran) {
+              setNomorPendaftaran(p.nomor_pendaftaran)
+            }
 
             const s = p.status as PendaftarStatus
             if (
@@ -74,7 +97,20 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
             }
           } catch {
             if (isMounted) {
-              toast.error("Data pendaftaran tidak ditemukan atau sudah kadaluarsa")
+              const newId = generatePendaftarId()
+              setPendaftarId(newId)
+              setNomorPendaftaran(generateNomorPendaftaran(newId))
+              setFormData({})
+              setBuktiPath(null)
+              setPendaftarStatus("")
+              setAlasanTolak(null)
+              setStep(1)
+              lastSubmittedFormDataRef.current = ""
+              if (typeof window !== "undefined") {
+                const cleanUrl = `/daftar/${slug}`
+                window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, "", cleanUrl)
+              }
+              toast.error("Data pendaftaran Anda tidak ditemukan atau telah dihapus. Silakan isi kembali formulir.")
             }
           }
         }
@@ -106,7 +142,25 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
 
     // Client-side required field validation
     for (const field of kelas.formSchema ?? []) {
-      const val = formData[field.id]
+      const labelSlug = field.label
+        ? field.label.toLowerCase().trim().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "")
+        : ""
+      const candidateKeys = [
+        field.id,
+        labelSlug ? `f_${labelSlug}` : "",
+        labelSlug,
+        field.label,
+        field.label?.toLowerCase()
+      ].filter(Boolean)
+
+      let val: any = undefined
+      for (const k of candidateKeys) {
+        if (formData[k] !== undefined && formData[k] !== null && formData[k] !== "") {
+          val = formData[k]
+          break
+        }
+      }
+
       const isEmpty =
         val === undefined ||
         val === null ||
@@ -126,19 +180,49 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     }
 
     setSubmitting(true)
+    let processedFormData = { ...formData }
+
+    // Upload draft files to Cloudinary right before submitting to database
+    const draftKeys = Object.keys(processedFormData).filter((k) => {
+      const val = processedFormData[k] as any
+      return val && typeof val === "object" && val.isDraft && val.file instanceof File
+    })
+
+    if (draftKeys.length > 0) {
+      try {
+        for (const k of draftKeys) {
+          const val = processedFormData[k] as any
+          const uploaded = await uploadFormAttachment(val.file, kelas.nama, null, pendaftarId)
+          processedFormData[k] = {
+            filename: val.file.name,
+            path: uploaded.path,
+          }
+        }
+        setFormData(processedFormData)
+      } catch (err: unknown) {
+        toast.error(`Gagal mengunggah berkas: ${err instanceof Error ? err.message : "Terjadi kesalahan"}`)
+        setSubmitting(false)
+        return
+      }
+    }
+
     try {
       const data = await submitEnrollmentForm(slug, {
         id: pendaftarId ?? undefined,
-        formData,
+        nomorPendaftaran,
+        formData: processedFormData,
         utmParams,
       })
 
       setPendaftarId(data.id)
+      if (data.nomorPendaftaran) {
+        setNomorPendaftaran(data.nomorPendaftaran)
+      }
       lastSubmittedFormDataRef.current = currentFormJson
 
-      // Push ID to URL query without reloading page
+      // Push ID to URL path without reloading page
       if (!initialPid && typeof window !== "undefined") {
-        const newUrl = `${window.location.pathname}?pid=${data.id}`
+        const newUrl = `/daftar/${slug}/${data.id}`
         window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl)
       }
 
@@ -149,7 +233,15 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
           : "Data diri berhasil disimpan! Silakan lanjutkan pembayaran."
       )
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Terjadi kesalahan")
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan"
+      toast.error(msg)
+      if (msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("kadaluarsa")) {
+        const newId = generatePendaftarId()
+        setPendaftarId(newId)
+        setNomorPendaftaran(generateNomorPendaftaran(newId))
+        lastSubmittedFormDataRef.current = ""
+        setStep(1)
+      }
     } finally {
       setSubmitting(false)
     }
@@ -165,11 +257,32 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
       setStep(3)
       toast.success("Bukti berhasil dikirim! Menunggu verifikasi admin.")
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Gagal mengirim bukti")
+      const msg = err instanceof Error ? err.message : "Gagal mengirim bukti"
+      toast.error(msg)
+      if (msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("kadaluarsa")) {
+        const newId = generatePendaftarId()
+        setPendaftarId(newId)
+        setNomorPendaftaran(generateNomorPendaftaran(newId))
+        setFormData({})
+        setBuktiPath(null)
+        setPendaftarStatus("")
+        setAlasanTolak(null)
+        setStep(1)
+        lastSubmittedFormDataRef.current = ""
+        if (typeof window !== "undefined") {
+          const cleanUrl = `/daftar/${slug}`
+          window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, "", cleanUrl)
+        }
+      }
     } finally {
       setSubmitting(false)
     }
   }
+
+  const isFormSavedToDb = Boolean(
+    pendaftarStatus ||
+    (lastSubmittedFormDataRef.current && lastSubmittedFormDataRef.current !== "{}" && lastSubmittedFormDataRef.current !== "")
+  )
 
   return {
     kelas,
@@ -181,11 +294,13 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     formData,
     setFormData,
     pendaftarId,
+    nomorPendaftaran,
     buktiPath,
     pendaftarStatus,
     alasanTolak,
     submitting,
     isAccepted,
+    isFormSavedToDb,
     handleSubmitForm,
     handleSubmitBukti,
   }

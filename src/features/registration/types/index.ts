@@ -1,5 +1,6 @@
 export interface Registrant {
   id: string
+  nomor_pendaftaran?: string | null
   kelas_id: string
   kelas_nama: string
   kelas_slug: string

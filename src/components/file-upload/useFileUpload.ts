@@ -1,10 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { toast } from "sonner"
 import { FileUploadProps } from "./file-upload.types"
 import { compressImageFile } from "@/lib/image-compressor"
 
 export function useFileUpload({
+  accept = "image/png, image/jpeg, image/jpg, image/webp",
   maxSizeMB = 10,
   maxSizeKB = 250,
   autoCompress = true,
@@ -26,7 +28,7 @@ export function useFileUpload({
 
   // Generate object URL safely for thumbnail preview or use initialUrl
   React.useEffect(() => {
-    if (files.length > 0 && files[0].type.startsWith("image/")) {
+    if (files.length > 0) {
       const url = URL.createObjectURL(files[0])
       setPreviewUrl(url)
       return () => URL.revokeObjectURL(url)
@@ -58,15 +60,16 @@ export function useFileUpload({
       for (let i = 0; i < newFiles.length; i++) {
         const file = newFiles[i]
         
-        // Strict format check: only allow images
-        if (!file.type.startsWith("image/")) {
-          alert(`File ${file.name} bukan format gambar. Hanya file gambar (JPG, PNG, WebP) yang diperbolehkan.`)
+        const isPdfAllowed = accept ? (accept.includes("pdf") || accept.includes("application/pdf")) : false
+        const isValidType = file.type.startsWith("image/") || (isPdfAllowed && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")))
+        if (!isValidType) {
+          toast.error(`Format berkas ${file.name} tidak sesuai. Hanya ${isPdfAllowed ? "gambar (JPG, PNG, WebP) atau berkas PDF" : "gambar (JPG, PNG, WebP)"} yang diperbolehkan.`)
           continue
         }
 
         const sizeInMB = file.size / (1024 * 1024)
         if (sizeInMB > maxSizeMB) {
-          alert(`File ${file.name} melebihi batas maksimal ${maxSizeMB}MB.`)
+          toast.error(`Ukuran berkas ${file.name} melebihi batas maksimal ${maxSizeMB}MB.`)
           continue
         }
 

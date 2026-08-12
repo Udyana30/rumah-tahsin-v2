@@ -87,13 +87,15 @@ export async function POST(
     const { slug } = await params
     const body = await req.json()
     const { searchParams } = new URL(req.url)
-    const pendaftarId = searchParams.get("pendaftar_id")
+    const pendaftarId = searchParams.get("pendaftar_id") || body.id || body.pendaftarId || body.pendaftar_id || null
+    const nomorPendaftaran = body.nomorPendaftaran || body.nomor_pendaftaran || null
 
     const result = await RegistrationService.createPendaftar(
       slug,
       body.formData,
       body.buktiPath || body.bukti_path || null,
       pendaftarId,
+      nomorPendaftaran,
       body.utmParams
     )
     return NextResponse.json(result)

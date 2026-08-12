@@ -11,6 +11,8 @@ export async function POST(req: NextRequest) {
     const nis = formData.get("nis") as string | null
     const type = (formData.get("type") as string | null) || "pendaftaran"
     const periode = formData.get("periode") as string | null
+    const nomorPendaftaran = formData.get("nomorPendaftaran") as string | null
+    const registrantId = nomorPendaftaran || (formData.get("pendaftarId") as string | null) || (formData.get("registrantId") as string | null)
 
     if (!file) {
       return NextResponse.json({ detail: "File bukti transfer wajib diunggah" }, { status: 400 })
@@ -29,12 +31,15 @@ export async function POST(req: NextRequest) {
       kelompokName: kelompok || undefined,
       siswaName: nama || undefined,
       periodeName: periode || undefined,
-      identifier: nis || undefined
+      identifier: nis || undefined,
+      registrantId: registrantId || undefined
     })
 
     return NextResponse.json(result)
   } catch (error: any) {
     console.error("POST /api/portal/upload error:", error)
-    return NextResponse.json({ detail: error.message || "Gagal mengunggah bukti transfer" }, { status: 500 })
+    const msg = error?.message || ""
+    const isNotFound = msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("dihapus") || msg.toLowerCase().includes("kadaluarsa")
+    return NextResponse.json({ detail: msg || "Gagal mengunggah bukti transfer" }, { status: isNotFound ? 404 : 500 })
   }
 }

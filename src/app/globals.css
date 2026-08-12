@@ -411,7 +411,59 @@ body {
   }
 }
 
-/* 5a. Ghost-to-Destructive Button: Looks like secondary/outline by default, turns full red on hover/active */
+/* 5. Image Overlay Button. */
+.btn-image-overlay {
+  background: linear-gradient(180deg, #ffffff 0%, #e6eaef 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.6);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(0, 0, 0, 0.06);
+  color: #312e81;
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-image-overlay:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #edf1f6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+}
+
+.btn-image-overlay:active {
+  background: linear-gradient(180deg, #d8dee6 0%, #c4cbd4 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.12);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.06);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 3px 3px 6px rgba(0, 0, 0, 0.12), inset -2px -2px 4px rgba(255, 255, 255, 0.4);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+.dark .btn-image-overlay {
+  background: linear-gradient(180deg, #242c3d 0%, #151b27 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.06);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.45);
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+  color: #c7d2fe;
+}
+
+.dark .btn-image-overlay:hover {
+  background: linear-gradient(180deg, #2a3447 0%, #192130 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.dark .btn-image-overlay:active {
+  background: linear-gradient(180deg, #121721 0%, #0c1018 100%);
+  border-top: 1.5px solid rgba(0, 0, 0, 0.55);
+  border-left: 1.5px solid rgba(0, 0, 0, 0.35);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 3px 3px 6px rgba(0, 0, 0, 0.4), inset -2px -2px 4px rgba(255, 255, 255, 0.04);
+  transform: translateY(1.5px) scale(0.99);
+}
+
+
 .btn-ghost-to-destructive {
   background: linear-gradient(180deg, #ffffff 0%, #e6eaef 100%);
   border-top: 1.5px solid rgba(255, 255, 255, 0.85);

@@ -40,14 +40,28 @@ export const FIELD_TYPES = [
   { type: "file", label: "Upload File", icon: Upload },
 ] as const
 
-const makeNewField = (type: FormFieldSchema["type"]): FormFieldSchema => ({
-  id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-  type,
-  label: "Pertanyaan Baru",
-  placeholder: "",
-  required: false,
-  options: ["dropdown", "radio", "checkbox"].includes(type) ? ["Opsi 1", "Opsi 2"] : []
-})
+const makeNewField = (type: FormFieldSchema["type"], existingSchema: FormFieldSchema[] = []): FormFieldSchema => {
+  const defaultLabel = type === "file" ? "Upload Berkas" : "Pertanyaan Baru"
+  let slug = defaultLabel.toLowerCase().trim().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "")
+  if (!slug) slug = "field"
+
+  let candidateId = `f_${slug}`
+  let counter = 1
+  const existingIds = new Set((existingSchema || []).map((f) => f.id))
+  while (existingIds.has(candidateId)) {
+    candidateId = `f_${slug}_${counter}`
+    counter++
+  }
+
+  return {
+    id: candidateId,
+    type,
+    label: defaultLabel,
+    placeholder: "",
+    required: false,
+    options: ["dropdown", "radio", "checkbox"].includes(type) ? ["Opsi 1", "Opsi 2"] : []
+  }
+}
 
 interface ClassFormBuilderTabProps {
   formSchema: FormFieldSchema[]
@@ -135,7 +149,7 @@ export function ClassFormBuilderTab({ formSchema, onChange }: ClassFormBuilderTa
   }, [formSchema])
 
   const handleAddField = (type: FormFieldSchema["type"]) => {
-    const field = makeNewField(type)
+    const field = makeNewField(type, formSchema)
     const nextSchema = [...formSchema, field]
     updateSchemaWithHistory(nextSchema)
     setJustAddedId(field.id)

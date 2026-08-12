@@ -39,10 +39,11 @@ export async function submitEnrollmentForm(
   slug: string,
   payload: {
     id?: string
+    nomorPendaftaran?: string
     formData: Record<string, unknown>
     utmParams: UtmParams
   }
-): Promise<{ id: string }> {
+): Promise<{ id: string; nomorPendaftaran?: string }> {
   const res = await fetch(`/api/registrations/public/daftar/${slug}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -58,7 +59,9 @@ export async function submitEnrollmentForm(
 export async function uploadProofFile(
   file: File,
   kelasNama: string,
-  periodeNama?: string | null
+  periodeNama?: string | null,
+  pendaftarId?: string | null,
+  nomorPendaftaran?: string | null
 ): Promise<{ path: string }> {
   const fd = new FormData()
   fd.append("file", file)
@@ -66,6 +69,12 @@ export async function uploadProofFile(
   fd.append("kelas", kelasNama)
   if (periodeNama) {
     fd.append("periode", periodeNama)
+  }
+  if (pendaftarId) {
+    fd.append("pendaftarId", pendaftarId)
+  }
+  if (nomorPendaftaran) {
+    fd.append("nomorPendaftaran", nomorPendaftaran)
   }
 
   const res = await fetch("/api/portal/upload", { method: "POST", body: fd })
@@ -88,10 +97,18 @@ export async function fetchClassCatalog() {
   return data
 }
 
-export async function uploadFormAttachment(file: File): Promise<{ path: string }> {
+export async function uploadFormAttachment(
+  file: File,
+  kelasNama?: string,
+  periodeNama?: string | null,
+  pendaftarId?: string | null
+): Promise<{ path: string }> {
   const fd = new FormData()
   fd.append("file", file)
-  fd.append("type", "pendaftaran")
+  fd.append("type", "lampiran-formulir")
+  if (kelasNama) fd.append("kelas", kelasNama)
+  if (periodeNama) fd.append("periode", periodeNama)
+  if (pendaftarId) fd.append("pendaftarId", pendaftarId)
 
   const res = await fetch("/api/portal/upload", { method: "POST", body: fd })
   const data = await res.json()

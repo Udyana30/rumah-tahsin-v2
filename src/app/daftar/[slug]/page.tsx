@@ -3,6 +3,7 @@ import { EnrollmentFormFeature } from "@/features/enrollment"
 
 interface Props {
   params: Promise<{ slug: string }>
+  searchParams?: Promise<{ pid?: string; p?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -13,7 +14,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function DaftarSlugPage({ params }: Props) {
+export default async function DaftarSlugPage({ params, searchParams }: Props) {
   const { slug } = await params
-  return <EnrollmentFormFeature slug={slug} />
+  const sParams = searchParams ? await searchParams : {}
+  const initialPid = sParams.pid || sParams.p || null
+
+  return <EnrollmentFormFeature slug={slug} initialPid={initialPid} />
 }

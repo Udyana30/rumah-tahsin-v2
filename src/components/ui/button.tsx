@@ -16,6 +16,7 @@ const buttonVariants = cva(
         destructiveLow: "btn-3d-destructive-low",
         ghost: "hover:bg-secondary/40 text-foreground transition-all duration-150 hover:shadow-inset active:translate-y-[1.5px] active:scale-[0.99]",
         link: "text-primary underline-offset-4 hover:underline",
+        imageOverlay: "btn-image-overlay",
       },
       size: {
         default: "h-11 px-5 py-2.5",

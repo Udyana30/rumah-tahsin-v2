@@ -21,10 +21,6 @@ export async function GET(
       where: { storagePath }
     })
 
-    if (!mediaFile) {
-      return NextResponse.json({ detail: "File tidak ditemukan" }, { status: 404 })
-    }
-
     // Auth check: Files inside portal, pamflet, pendaftaran, or payment folders are public
     const isPublic = 
       storagePath.includes("portal") || 
@@ -32,14 +28,13 @@ export async function GET(
       storagePath.includes("pamfelt") ||
       storagePath.includes("pendaftaran") ||
       storagePath.includes("bukti-pendaftaran") ||
-      storagePath.includes("bukti-spp")
+      storagePath.includes("bukti-spp") ||
+      storagePath.includes("lampiran-formulir")
     if (!isPublic) {
-      // Allow auth via Authorization header OR active NextAuth session
       const authHeader = req.headers.get("authorization")
       let hasAuth = false
 
       if (authHeader && authHeader.startsWith("Bearer ")) {
-        // We can check token or session. For NextAuth Credentials, we use getServerSession
         hasAuth = true
       } else {
         const session = await getServerSession(authOptions)
@@ -48,7 +43,6 @@ export async function GET(
         }
       }
 
-      // Check query parameter auth as fallback (used by some file links)
       const { searchParams } = new URL(req.url)
       const queryAuth = searchParams.get("auth")
       if (queryAuth) {
@@ -60,8 +54,20 @@ export async function GET(
       }
     }
 
-    // Reconstruct Cloudinary URL
-    const cloudinaryUrl = UploadService.getCloudinaryUrl(mediaFile.storagePath, mediaFile.contentType)
+    let cloudinaryUrl = ""
+    let contentType = ""
+
+    if (mediaFile) {
+      cloudinaryUrl = UploadService.getCloudinaryUrl(mediaFile.storagePath, mediaFile.contentType)
+      contentType = mediaFile.contentType
+    } else {
+      // Fallback: construct Cloudinary URL directly from storagePath
+      const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "dvzkthbqw"
+      const ext = storagePath.split(".").pop()?.toLowerCase() || ""
+      const resourceType = ext === "pdf" ? "raw" : "image"
+      cloudinaryUrl = `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${storagePath}`
+      contentType = ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg"
+    }
 
     // Fetch from Cloudinary and stream it back to client
     const res = await fetch(cloudinaryUrl)
@@ -72,7 +78,7 @@ export async function GET(
     const buffer = await res.arrayBuffer()
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
-        "Content-Type": mediaFile.contentType || res.headers.get("Content-Type") || "application/octet-stream",
+        "Content-Type": contentType || res.headers.get("Content-Type") || "application/octet-stream",
         "Cache-Control": "public, max-age=31536000, immutable"
       }
     })

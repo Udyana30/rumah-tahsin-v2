@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { 
-  CheckCircle2, MessageSquare, Trash2, Phone, Settings, Undo2, X, AlertCircle
+  CheckCircle2, MessageSquare, Trash2, Phone, Settings, Undo2, X, AlertCircle, Upload, RefreshCw
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,9 @@ interface RegistrantActionSectionProps {
   onShowDelete: (show: boolean) => void
   onSendWA: (type: "approve" | "reject" | "revisi" | "pending" | "siswa_kontak") => void
   onRevert: () => void
+  adminSelectedFile?: File | null
+  onTriggerFileSelect?: () => void
+  onSaveAdminProof?: () => void
 }
 
 export function RegistrantActionSection({
@@ -28,7 +31,10 @@ export function RegistrantActionSection({
   onShowFinalize,
   onShowDelete,
   onSendWA,
-  onRevert
+  onRevert,
+  adminSelectedFile,
+  onTriggerFileSelect,
+  onSaveAdminProof
 }: RegistrantActionSectionProps) {
   const getPhone = () => {
     const fd = registrant.formData || {}
@@ -36,7 +42,7 @@ export function RegistrantActionSection({
   }
 
   return (
-    <div className="bg-[#f0f2f8] dark:bg-[#161b25] border border-border/10 rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] p-6 flex flex-col gap-3">
+    <div className="bg-[#f0f2f8] dark:bg-[#161b25] border border-border/10 rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] p-6 flex flex-col gap-3 shrink-0 mt-auto">
       
       {/* Header section */}
       <h3 className="text-xs font-black text-foreground uppercase tracking-wider border-b border-border/10 pb-2.5">
@@ -46,23 +52,49 @@ export function RegistrantActionSection({
       {/* Main Buttons Action Row */}
       <div className="flex flex-wrap items-center gap-2.5">
         
-        {/* FLOW 1: Menunggu Pembayaran */}
+        {/* FLOW 1: Menunggu Pembayaran (WA -> Upload/Simpan Bukti -> Delete) */}
         {registrant.status === "Menunggu_Pembayaran" && (
           <div className="flex flex-wrap gap-2.5 w-full">
             {getPhone() && (
               <Button 
                 variant="outline" 
                 onClick={() => onSendWA("pending")}
-                className="rounded-xl text-xs h-10 text-green-600 border-green-200 dark:border-green-950 bg-card hover:bg-green-50 dark:hover:bg-green-950/20 font-bold shadow-sm flex-1 min-w-[140px]"
+                className="rounded-xl text-xs h-10 text-green-600 border-green-200 dark:border-green-950 bg-card hover:bg-green-50 dark:hover:bg-green-950/20 font-bold shadow-sm flex-1 min-w-[120px]"
               >
                 <Phone className="w-4 h-4 mr-1.5 shrink-0" /> Informasi ke WA
+              </Button>
+            )}
+
+            {/* Middle Button: Upload or Simpan Bukti */}
+            {adminSelectedFile ? (
+              <Button
+                variant="success"
+                onClick={onSaveAdminProof}
+                disabled={loadingAction}
+                className="rounded-xl text-xs h-10 font-bold shadow-sm flex-1 min-w-[130px] animate-in zoom-in-95 duration-200"
+              >
+                {loadingAction ? (
+                  <RefreshCw className="w-4 h-4 mr-1.5 animate-spin shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 mr-1.5 shrink-0" />
+                )}
+                {loadingAction ? "Menyimpan..." : "Simpan Bukti"}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={onTriggerFileSelect}
+                disabled={loadingAction}
+                className="rounded-xl text-xs h-10 text-primary border-primary/40 bg-primary/5 hover:bg-primary hover:text-white font-bold shadow-sm flex-1 min-w-[130px] transition-all duration-200"
+              >
+                <Upload className="w-4 h-4 mr-1.5 shrink-0" /> Upload Bukti
               </Button>
             )}
 
             <Button 
               variant="ghost" 
               onClick={() => onShowDelete(true)}
-              className="btn-ghost-to-destructive rounded-xl text-xs h-10 font-bold flex-1 min-w-[140px]"
+              className="btn-ghost-to-destructive rounded-xl text-xs h-10 font-bold flex-1 min-w-[120px]"
             >
               <Trash2 className="w-4 h-4 mr-1.5 shrink-0" /> Hapus Pendaftaran
             </Button>

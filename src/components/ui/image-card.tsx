@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { createPortal } from "react-dom"
-import { Trash2, ImageOff, AlertCircle, ZoomIn, X } from "lucide-react"
+import { Trash2, ImageOff, AlertCircle, ZoomIn } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { resolveImageUrl } from "@/lib/image-utils"
+import { ImagePreviewModal } from "./image-preview-modal"
 
 type ImageStatus = "loading" | "loaded" | "error"
 
@@ -173,38 +173,14 @@ export function ImageCard({
         )}
       </div>
 
-      {/* Built-in Fullscreen Modal Preview Overlay rendered via Portal directly into document.body */}
-      {enablePreview && isPreviewOpen && resolvedSrc && mounted && createPortal(
-        <div
-          className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out transition-all duration-200 animate-in fade-in"
-          onClick={(e) => {
-            e.stopPropagation()
-            setIsPreviewOpen(false)
-          }}
-        >
-          <div
-            className="relative max-w-3xl max-h-[90vh] bg-card p-2 rounded-2xl shadow-2xl border border-border overflow-hidden animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                setIsPreviewOpen(false)
-              }}
-              className="absolute top-4 right-4 z-20 p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors shadow-lg cursor-pointer"
-              aria-label="Tutup Pratinjau"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <img
-              src={resolvedSrc}
-              alt={alt}
-              className="max-w-full max-h-[82vh] object-contain rounded-xl"
-            />
-          </div>
-        </div>,
-        document.body
+      {/* Built-in Fullscreen Modal Preview Overlay */}
+      {enablePreview && (
+        <ImagePreviewModal
+          src={resolvedSrc}
+          alt={alt}
+          isOpen={isPreviewOpen}
+          onClose={() => setIsPreviewOpen(false)}
+        />
       )}
     </>
   )

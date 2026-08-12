@@ -16,5 +16,7 @@ export interface FileUploadProps extends React.HTMLAttributes<HTMLDivElement> {
   descriptionClassName?: string
   initialUrl?: string | null
   initialFilename?: string
+  disabled?: boolean
+  fieldLabel?: string
   onFilesSelected?: (files: File[]) => void
 }

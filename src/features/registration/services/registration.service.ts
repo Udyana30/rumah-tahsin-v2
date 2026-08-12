@@ -4,6 +4,16 @@ import crypto from "crypto"
 import { formatDateIndo } from "@/utils/date-utils"
 import { NotificationService } from "@/services/notification.service"
 import { MetaCapiService } from "@/features/marketing/services/meta-capi.service"
+import { UploadService } from "@/services/upload.service"
+
+function formatNomorPendaftaran(nomorPendaftaran?: string | null, id?: string, createdAt?: Date | string | null): string {
+  if (nomorPendaftaran && nomorPendaftaran.trim()) {
+    return nomorPendaftaran
+  }
+  const dateStr = createdAt ? new Date(createdAt).toISOString().slice(0, 10).replace(/-/g, "") : new Date().toISOString().slice(0, 10).replace(/-/g, "")
+  const suffix = (id || "XXXX").replace(/-/g, "").slice(0, 4).toUpperCase()
+  return `PD-${dateStr}-${suffix}`
+}
 
 export class RegistrationService {
   static async listPendaftar(filters: {
@@ -57,38 +67,17 @@ export class RegistrationService {
     })
 
     // Map to camelCase / flat format expected by frontend
-    return list.map((item) => ({
-      id: item.id,
-      kelas_id: item.kelasId,
-      kelas_nama: item.kelas?.nama || "—",
-      kelas_slug: item.kelas?.slug || "",
-      biaya: item.biaya,
-      formData: item.formData,
-      buktiPath: item.buktiPath,
-      status: item.status,
-      delete_mode: item.deleteMode,
-      auto_delete_at: item.autoDeleteAt,
-      periode_id: item.periodeId,
-      periode_nama: item.periode?.nama || null,
-      akun_generated: item.akunGenerated,
-      siswa_nis: item.siswaNis,
-      created_at: item.createdAt,
-      submitted_at: item.submittedAt,
-      approved_at: item.approvedAt,
-      approved_by: item.approvedBy,
-      rejected_at: item.rejectedAt,
-      rejected_by: item.rejectedBy,
-      alasan_tolak: item.alasanTolak,
-      revisi_catatan: item.revisiCatatan,
-      revisi_at: item.revisiAt,
-      akun_at: item.akunAt,
-      kelas: item.kelas
-    }))
+    return list.map((item) => RegistrationService.mapPendaftarToDTO(item))
   }
 
-  static async getPendaftarDetail(id: string) {
-    const item = await prisma.pendaftarDinamis.findUnique({
-      where: { id },
+  static async getPendaftarDetail(idOrNomor: string) {
+    const item = await prisma.pendaftarDinamis.findFirst({
+      where: {
+        OR: [
+          { id: idOrNomor },
+          { nomorPendaftaran: idOrNomor }
+        ]
+      },
       include: {
         kelas: true,
         periode: true
@@ -96,9 +85,15 @@ export class RegistrationService {
     })
 
     if (!item) return null
+    return RegistrationService.mapPendaftarToDTO(item)
+  }
+
+  static mapPendaftarToDTO(item: any) {
+    if (!item) return null
 
     return {
       id: item.id,
+      nomor_pendaftaran: formatNomorPendaftaran(item.nomorPendaftaran, item.id, item.createdAt),
       kelas_id: item.kelasId,
       kelas_nama: item.kelas?.nama || "—",
       kelas_slug: item.kelas?.slug || "",
@@ -131,6 +126,7 @@ export class RegistrationService {
     formData: any,
     buktiPath?: string | null,
     pendaftarId?: string | null,
+    nomorPendaftaran?: string | null,
     utmParams?: {
       utmSource?: string
       utmMedium?: string
@@ -156,31 +152,30 @@ export class RegistrationService {
     }
 
     if (pendaftarId) {
-      // Update existing registration
+      // Check if registration already exists in database
       const existing = await prisma.pendaftarDinamis.findFirst({
         where: { id: pendaftarId, kelas: { slug } }
       })
-      if (!existing) {
-        throw new Error("Pendaftaran tidak ditemukan")
-      }
+      if (existing) {
+        const updated = await prisma.pendaftarDinamis.update({
+          where: { id: pendaftarId },
+          data: {
+            formData: formData ?? {},
+            utmSource: utmParams?.utmSource || existing.utmSource,
+            utmMedium: utmParams?.utmMedium || existing.utmMedium,
+            utmCampaign: utmParams?.utmCampaign || existing.utmCampaign,
+            utmContent: utmParams?.utmContent || existing.utmContent,
+            utmTerm: utmParams?.utmTerm || existing.utmTerm,
+            fbclid: utmParams?.fbclid || existing.fbclid,
+          }
+        })
 
-      const updated = await prisma.pendaftarDinamis.update({
-        where: { id: pendaftarId },
-        data: {
-          formData: formData ?? {},
-          utmSource: utmParams?.utmSource || existing.utmSource,
-          utmMedium: utmParams?.utmMedium || existing.utmMedium,
-          utmCampaign: utmParams?.utmCampaign || existing.utmCampaign,
-          utmContent: utmParams?.utmContent || existing.utmContent,
-          utmTerm: utmParams?.utmTerm || existing.utmTerm,
-          fbclid: utmParams?.fbclid || existing.fbclid,
+        return {
+          ok: true,
+          id: pendaftarId,
+          nomorPendaftaran: updated.nomorPendaftaran || pendaftarId,
+          status: updated.status
         }
-      })
-
-      return {
-        ok: true,
-        id: pendaftarId,
-        status: updated.status
       }
     }
 
@@ -195,34 +190,60 @@ export class RegistrationService {
       }
     }
 
-    // Generate unique ID: PD-YYYYMMDD-XXXX
+    // Generate secure UUID v4 & human-readable registration code
+    const generatedId = crypto.randomUUID()
+    const targetId = (pendaftarId && pendaftarId.trim()) ? pendaftarId : generatedId
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "")
-    const randomSuffix = crypto.randomUUID().replace(/-/g, "").slice(0, 4).toUpperCase()
-    const generatedId = `PD-${dateStr}-${randomSuffix}`
+    const suffix = targetId.replace(/-/g, "").slice(0, 4).toUpperCase()
+    const autoNomorPendaftaran = `PD-${dateStr}-${suffix}`
 
+    const finalNomorPendaftaran = (nomorPendaftaran && nomorPendaftaran.trim()) ? nomorPendaftaran : autoNomorPendaftaran
     const status = buktiPath ? StatusPendaftar.Menunggu_Verifikasi : StatusPendaftar.Menunggu_Pembayaran
     const autoDeleteAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours expiry
 
-    const doc = await prisma.pendaftarDinamis.create({
-      data: {
-        id: generatedId,
-        kelasId: kelas.id,
-        biaya: kelas.biaya ?? 0,
-        formData: formData ?? {},
-        buktiPath: buktiPath || null,
-        status,
-        deleteMode: DeleteMode.otomatis,
-        autoDeleteAt,
-        periodeId: periodId,
-        submittedAt: buktiPath ? new Date() : null,
-        utmSource: utmParams?.utmSource || null,
-        utmMedium: utmParams?.utmMedium || null,
-        utmCampaign: utmParams?.utmCampaign || null,
-        utmContent: utmParams?.utmContent || null,
-        utmTerm: utmParams?.utmTerm || null,
-        fbclid: utmParams?.fbclid || null,
-      }
+    const existing = await prisma.pendaftarDinamis.findUnique({
+      where: { id: targetId }
     })
+
+    let doc
+    if (existing) {
+      const updatedStatus = buktiPath
+        ? StatusPendaftar.Menunggu_Verifikasi
+        : (existing.status === StatusPendaftar.Disetujui || existing.status === StatusPendaftar.Siswa_Aktif ? existing.status : StatusPendaftar.Menunggu_Pembayaran)
+
+      doc = await prisma.pendaftarDinamis.update({
+        where: { id: targetId },
+        data: {
+          formData: formData ?? existing.formData ?? {},
+          buktiPath: buktiPath !== null && buktiPath !== undefined ? buktiPath : existing.buktiPath,
+          nomorPendaftaran: finalNomorPendaftaran || existing.nomorPendaftaran,
+          status: updatedStatus,
+          submittedAt: buktiPath ? new Date() : existing.submittedAt,
+        }
+      })
+    } else {
+      doc = await prisma.pendaftarDinamis.create({
+        data: {
+          id: targetId,
+          nomorPendaftaran: finalNomorPendaftaran,
+          kelasId: kelas.id,
+          biaya: kelas.biaya ?? 0,
+          formData: formData ?? {},
+          buktiPath: buktiPath || null,
+          status,
+          deleteMode: DeleteMode.otomatis,
+          autoDeleteAt,
+          periodeId: periodId,
+          submittedAt: buktiPath ? new Date() : null,
+          utmSource: utmParams?.utmSource || null,
+          utmMedium: utmParams?.utmMedium || null,
+          utmCampaign: utmParams?.utmCampaign || null,
+          utmContent: utmParams?.utmContent || null,
+          utmTerm: utmParams?.utmTerm || null,
+          fbclid: utmParams?.fbclid || null,
+        }
+      })
+    }
 
     // Asynchronously dispatch Meta CAPI Lead Event in background (Non-blocking)
     const pendaftarNama = (formData as any)?.nama || (formData as any)?.namaLengkap || ""
@@ -377,7 +398,41 @@ export class RegistrationService {
       throw new Error("Pendaftar tidak ditemukan")
     }
 
-    // Media deletion can be integrated here if Cloudinary is used, otherwise skipped.
+    // Collect all media file paths belonging to this registrant (buktiPath & form attachments)
+    const filePathsToDelete: string[] = []
+
+    if (existing.buktiPath) {
+      filePathsToDelete.push(existing.buktiPath)
+    }
+
+    if (existing.formData && typeof existing.formData === "object") {
+      Object.values(existing.formData as Record<string, any>).forEach((val) => {
+        if (!val) return
+        if (typeof val === "object" && (val.path || val.url)) {
+          filePathsToDelete.push(val.path || val.url)
+        } else if (typeof val === "string" && val.trim()) {
+          const str = val.trim()
+          if (str.startsWith("{") && str.endsWith("}")) {
+            try {
+              const parsed = JSON.parse(str)
+              if (parsed.path || parsed.url) filePathsToDelete.push(parsed.path || parsed.url)
+            } catch {}
+          } else if (str.startsWith("sim-rumah-tahsin/") || str.startsWith("http://") || str.startsWith("https://")) {
+            filePathsToDelete.push(str)
+          }
+        }
+      })
+    }
+
+    // Clean up files from Cloudinary & mediaFile table
+    for (const filePath of filePathsToDelete) {
+      try {
+        await UploadService.deleteFile(filePath)
+      } catch (err) {
+        console.error(`[RegistrationService] Gagal menghapus file Cloudinary '${filePath}':`, err)
+      }
+    }
+
     await prisma.pendaftarDinamis.delete({
       where: { id }
     })

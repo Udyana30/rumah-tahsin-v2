@@ -14,6 +14,7 @@ interface FormStepProps {
   onSubmit: () => void
   submitting: boolean
   isAccepted: boolean
+  pendaftarId?: string | null
 }
 
 export function FormStep({
@@ -23,8 +24,44 @@ export function FormStep({
   onSubmit,
   submitting,
   isAccepted,
+  pendaftarId,
 }: FormStepProps) {
-  const formSchema = kelas.formSchema ?? []
+  const [uploadingCount, setUploadingCount] = React.useState(0)
+
+  const handleUploadingChange = React.useCallback((isUploading: boolean) => {
+    setUploadingCount((prev) => Math.max(0, prev + (isUploading ? 1 : -1)))
+  }, [])
+
+  // Dynamic formSchema: When registrant status is accepted/siswa_aktif,
+  // ONLY render fields that were actually submitted in formData (ignoring newly added class fields)
+  const formSchema = React.useMemo(() => {
+    const rawSchema = kelas.formSchema ?? []
+    if (!isAccepted) return rawSchema
+
+    const submittedKeys = Object.keys(formData ?? {})
+    if (submittedKeys.length === 0) return rawSchema
+
+    const submittedSet = new Set(submittedKeys)
+    const filtered = rawSchema.filter((field) => submittedSet.has(field.id))
+
+    // Reconstruct fields submitted previously that might have been removed from rawSchema later
+    const existingRawIds = new Set(rawSchema.map((f) => f.id))
+    submittedKeys.forEach((key) => {
+      if (!existingRawIds.has(key)) {
+        const val = formData[key]
+        filtered.push({
+          id: key,
+          label: key.replace(/^f_/, "").replace(/_/g, " "),
+          type: typeof val === "number" ? "number" : typeof val === "object" && val !== null ? "file" : "text",
+          required: false,
+        })
+      }
+    })
+
+    return filtered
+  }, [kelas.formSchema, isAccepted, formData])
+
+  const isUploadingActive = uploadingCount > 0
 
   return (
     <div className="space-y-6" data-testid="daftar-step-1">
@@ -64,24 +101,31 @@ export function FormStep({
               key={field.id}
               field={field}
               value={formData[field.id]}
+              allFormData={formData}
               onChange={(v) =>
                 setFormData((prev) => ({ ...prev, [field.id]: v }))
               }
+              onUploadingChange={handleUploadingChange}
               disabled={submitting || isAccepted}
+              kelasNama={kelas.nama}
+              pendaftarId={pendaftarId}
             />
           ))
         )}
 
         <Button
           onClick={onSubmit}
-          disabled={submitting || isAccepted || formSchema.length === 0}
+          disabled={submitting || isAccepted || isUploadingActive || formSchema.length === 0}
           data-testid="btn-submit-form"
           className="w-full h-12 rounded-xl font-bold text-sm gap-2"
         >
           {isAccepted ? (
             "Pendaftaran Diterima / Aktif"
           ) : submitting ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Memproses & Mengunggah Berkas...</span>
+            </>
           ) : (
             <>Lanjut ke Pembayaran →</>
           )}

@@ -1,15 +1,34 @@
 "use client"
 
 import * as React from "react"
-import { AlertTriangle, Clock, Calendar, CheckCircle2 } from "lucide-react"
+import { AlertTriangle, Clock, Calendar, CheckCircle2, RefreshCw, Upload, Eye } from "lucide-react"
 import { formatDateIndo } from "@/utils/date-utils"
 import { ImageCard } from "@/components/ui/image-card"
+import { Button } from "@/components/ui/button"
+import { resolveImageUrl } from "@/lib/image-utils"
+import { ImagePreviewModal } from "@/components/ui/image-preview-modal"
 
 interface RegistrantPaymentSectionProps {
   registrant: any
+  adminLocalPreviewUrl?: string | null
+  onTriggerFileSelect?: () => void
 }
 
-export function RegistrantPaymentSection({ registrant }: RegistrantPaymentSectionProps) {
+export function RegistrantPaymentSection({ 
+  registrant,
+  adminLocalPreviewUrl,
+  onTriggerFileSelect
+}: RegistrantPaymentSectionProps) {
+  const [isPreviewOpen, setIsPreviewOpen] = React.useState(false)
+  const [mounted, setMounted] = React.useState(false)
+
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const rawImageSrc = adminLocalPreviewUrl || registrant.buktiPath
+  const activeImageSrc = React.useMemo(() => resolveImageUrl(rawImageSrc), [rawImageSrc])
+
   const formatRupiah = (val: number) => {
     return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(val)
   }
@@ -45,9 +64,48 @@ export function RegistrantPaymentSection({ registrant }: RegistrantPaymentSectio
       </h3>
 
       {/* Bukti Pembayaran at the top */}
-      <div className="mb-3 flex-1 flex flex-col justify-center min-h-[320px]">
-        {registrant.buktiPath ? (
-          <div className="w-full h-full min-h-[320px] flex-1 flex items-center justify-center">
+      <div className="mb-3 flex-1 flex flex-col justify-center min-h-[320px] relative">
+        {adminLocalPreviewUrl ? (
+          <div className="w-full h-full min-h-[320px] flex-1 flex flex-col items-center justify-center relative group overflow-hidden rounded-2xl border-2 border-emerald-500/50 bg-emerald-500/5 p-2 shadow-md">
+            {/* Draft Badge */}
+            <div className="absolute top-3 left-3 z-10 bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 select-none">
+              <span>✓ Berkas Lokal Terpilih (Belum Disimpan)</span>
+            </div>
+
+            {/* Local Preview Image */}
+            <img
+              src={adminLocalPreviewUrl}
+              alt="Pratinjau Bukti Transfer Lokal"
+              className="w-full h-full min-h-[300px] max-h-96 object-contain rounded-xl"
+            />
+
+            {/* Centered Hover Overlay Buttons: 1. Lihat Gambar (Modal), 2. Ganti Berkas */}
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl select-none z-20">
+              <Button
+                type="button"
+                variant="imageOverlay"
+                size="sm"
+                onClick={() => setIsPreviewOpen(true)}
+                className="rounded-xl text-xs font-extrabold w-36"
+              >
+                <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Lihat Gambar
+              </Button>
+
+              {onTriggerFileSelect && (
+                <Button
+                  type="button"
+                  variant="imageOverlay"
+                  size="sm"
+                  onClick={onTriggerFileSelect}
+                  className="rounded-xl text-xs font-extrabold w-36"
+                >
+                  <RefreshCw className="w-4 h-4 text-primary" /> Ganti Berkas
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : registrant.buktiPath ? (
+          <div className="w-full h-full min-h-[320px] flex-1 flex items-center justify-center relative group">
             <ImageCard
               src={registrant.buktiPath}
               alt="Bukti Transfer Pendaftaran"
@@ -57,14 +115,47 @@ export function RegistrantPaymentSection({ registrant }: RegistrantPaymentSectio
               imageFit="contain"
               className="w-full h-full min-h-[320px] max-h-96 rounded-2xl border border-border/25 shadow-sm"
             />
+
+            {/* Centered Hover Overlay Buttons: 1. Lihat Gambar (Modal), 2. Ganti Berkas */}
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl select-none z-20 pointer-events-auto">
+              <Button
+                type="button"
+                variant="imageOverlay"
+                size="sm"
+                onClick={() => setIsPreviewOpen(true)}
+                className="rounded-xl text-xs font-extrabold w-36"
+              >
+                <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Lihat Gambar
+              </Button>
+
+              {registrant.status === "Menunggu_Pembayaran" && onTriggerFileSelect && (
+                <Button
+                  type="button"
+                  variant="imageOverlay"
+                  size="sm"
+                  onClick={onTriggerFileSelect}
+                  className="rounded-xl text-xs font-extrabold w-36"
+                >
+                  <RefreshCw className="w-4 h-4 text-primary" /> Ganti Berkas
+                </Button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="border-2 border-dashed border-border/40 rounded-2xl p-10 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2 bg-card/40 w-full min-h-[320px] flex-1">
             <AlertTriangle className="w-8 h-8 text-amber-500" />
-            Belum mengunggah bukti pembayaran transfer bank.
+            <span>Belum mengunggah bukti pembayaran transfer bank.</span>
           </div>
         )}
       </div>
+
+      {/* Fullscreen Image Preview Portal */}
+      <ImagePreviewModal
+        src={activeImageSrc}
+        alt="Pratinjau Bukti Transfer Pendaftaran"
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+      />
 
       {/* Payment info fields below the receipt */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border/10 pt-3 mt-auto">

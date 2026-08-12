@@ -156,8 +156,9 @@ model SiswaKelompok {
 }
 
 model PendaftarDinamis {
-  id            String              @id
-  kelasId       String              @map("kelas_id") @db.Uuid
+  id               String              @id
+  nomorPendaftaran String?             @map("nomor_pendaftaran")
+  kelasId          String              @map("kelas_id") @db.Uuid
   biaya         Int
   formData      Json                @default("{}") @map("form_data")
   buktiPath     String?             @map("bukti_path")

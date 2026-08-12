@@ -10,7 +10,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { Check, Upload } from "lucide-react"
+import { FileUpload } from "@/components/ui/file-upload"
 import { SearchableSelect } from "@/components/ui/searchable-select"
+import { resolveImageUrl } from "@/lib/image-utils"
 
 import { uploadFormAttachment } from "../../services/enrollment.api"
 
@@ -19,6 +21,10 @@ interface DynamicFormFieldProps {
   value: unknown
   onChange: (value: unknown) => void
   disabled?: boolean
+  kelasNama?: string
+  pendaftarId?: string | null
+  allFormData?: Record<string, unknown>
+  onUploadingChange?: (isUploading: boolean) => void
 }
 
 function FieldLabel({ field }: { field: FormFieldSchema }) {
@@ -35,8 +41,41 @@ export function DynamicFormField({
   value,
   onChange,
   disabled = false,
+  kelasNama,
+  pendaftarId,
+  allFormData,
+  onUploadingChange,
 }: DynamicFormFieldProps) {
+  const [isUploading, setIsUploading] = React.useState(false)
   const normType = field.type === ("select" as any) ? "dropdown" : field.type
+
+  // Multi-tier value resolution:
+  // 1. Direct value passed by parent
+  // 2. Lookup by slugified field label (e.g., f_upload_ktp or upload_ktp)
+  // 3. Lookup by label text
+  const valToUse = React.useMemo(() => {
+    if (value !== undefined && value !== null && value !== "") return value
+    if (!allFormData || typeof allFormData !== "object") return undefined
+
+    const labelSlug = field.label
+      ? field.label.toLowerCase().trim().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "")
+      : ""
+
+    const candidateKeys = [
+      field.id,
+      labelSlug ? `f_${labelSlug}` : "",
+      labelSlug,
+      field.label,
+      field.label?.toLowerCase()
+    ].filter(Boolean)
+
+    for (const key of candidateKeys) {
+      if (allFormData[key] !== undefined && allFormData[key] !== null && allFormData[key] !== "") {
+        return allFormData[key]
+      }
+    }
+    return undefined
+  }, [value, allFormData, field.id, field.label])
   const optionsList: string[] = Array.isArray(field.options)
     ? field.options
     : typeof field.options === "string"
@@ -56,7 +95,7 @@ export function DynamicFormField({
         <FieldLabel field={field} />
         <Input
           data-testid={`field-${field.id}`}
-          value={String(value ?? "")}
+          value={String(valToUse ?? "")}
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           disabled={disabled}
@@ -68,7 +107,7 @@ export function DynamicFormField({
 
   // ── number ────────────────────────────────────────────────────────────────
   if (normType === "number" || normType === ("numeric" as any)) {
-    const rawVal = value === undefined || value === null ? "" : String(value)
+    const rawVal = valToUse === undefined || valToUse === null ? "" : String(valToUse)
     const numVal = parseInt(rawVal, 10) || 0
 
     return (
@@ -94,7 +133,7 @@ export function DynamicFormField({
         <FieldLabel field={field} />
         <Textarea
           data-testid={`field-${field.id}`}
-          value={String(value ?? "")}
+          value={String(valToUse ?? "")}
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder}
           disabled={disabled}
@@ -113,8 +152,8 @@ export function DynamicFormField({
         <FieldLabel field={field} />
         <SearchableSelect
           options={dropdownOptions}
-          value={String(value ?? "")}
-          onValueChange={(val) => onChange(val)}
+          value={String(valToUse ?? "")}
+          onValueChange={(val: string) => onChange(val)}
           disabled={disabled}
           placeholder="Pilih opsi..."
           searchPlaceholder={`Cari ${field.label}...`}
@@ -131,7 +170,7 @@ export function DynamicFormField({
         <FieldLabel field={field} />
         <RadioGroup
           data-testid={`field-${field.id}`}
-          value={String(value ?? "")}
+          value={String(valToUse ?? "")}
           onValueChange={onChange}
           disabled={disabled}
           className="flex flex-wrap gap-3 pt-1"
@@ -158,7 +197,7 @@ export function DynamicFormField({
 
   // ── checkbox ──────────────────────────────────────────────────────────────
   if (normType === "checkbox") {
-    const arr = Array.isArray(value) ? (value as string[]) : []
+    const arr = Array.isArray(valToUse) ? (valToUse as string[]) : []
     return (
       <div className="space-y-2">
         <FieldLabel field={field} />
@@ -195,67 +234,82 @@ export function DynamicFormField({
   }
 
   // ── file / image ──────────────────────────────────────────────────────────
-  if (normType === "file" || normType === ("image" as any) || normType === ("upload" as any)) {
-    const uploadedFile = value as { filename?: string; path?: string } | null
-    const accept = "image/*,.pdf,application/*"
+  if (normType === "file" || normType === ("image" as any) || normType === ("upload" as any) || normType === ("pdf" as any)) {
+    let filePath = ""
+    let fileName = ""
+    let localPreviewUrl = ""
 
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0]
+    if (typeof valToUse === "object" && valToUse !== null) {
+      const obj = valToUse as { filename?: string; path?: string; url?: string; name?: string; previewUrl?: string; isDraft?: boolean }
+      if (obj.isDraft && obj.previewUrl) {
+        localPreviewUrl = obj.previewUrl
+        fileName = obj.filename || obj.name || ""
+      } else {
+        filePath = obj.path || obj.url || ""
+        fileName = obj.filename || obj.name || ""
+      }
+    } else if (typeof valToUse === "string" && valToUse.trim()) {
+      const trimmed = valToUse.trim()
+      if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+        try {
+          const parsed = JSON.parse(trimmed)
+          if (typeof parsed === "object" && parsed !== null) {
+            filePath = parsed.path || parsed.url || ""
+            fileName = parsed.filename || parsed.name || ""
+          }
+        } catch {}
+      }
+      if (!filePath) {
+        filePath = trimmed
+        fileName = trimmed.split("/").pop() || "Berkas Terunggah"
+      }
+    }
+
+    const initialUrl = localPreviewUrl || (filePath ? resolveImageUrl(filePath) : undefined)
+    const initialFilename = fileName || (filePath ? filePath.split("/").pop() : undefined)
+
+    const handleFilesSelected = (files: File[]) => {
+      const file = files[0]
       if (!file) return
       if (file.size > 5 * 1024 * 1024) {
         toast.error("Ukuran file maksimal 5MB")
         return
       }
-      const fd = new FormData()
-      fd.append("file", file)
-      try {
-        const data = await uploadFormAttachment(file)
-        onChange({ filename: file.name, path: data.path })
-        toast.success(`${file.name} berhasil diunggah`)
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Gagal mengunggah file")
-      }
+
+      const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined
+      onChange({
+        file,
+        filename: file.name,
+        previewUrl,
+        isDraft: true,
+      })
+      toast.success(`Berkas '${file.name}' berhasil dipilih`)
     }
 
     return (
       <div className="space-y-1.5">
         <FieldLabel field={field} />
-        <label
-          className={cn(
-            "flex items-center gap-3 border-2 border-dashed rounded-xl px-4 py-3 cursor-pointer transition-all duration-200",
-            uploadedFile?.filename
-              ? "border-emerald-300 bg-emerald-50/30 dark:bg-emerald-900/10"
-              : "border-border hover:border-primary/50 hover:bg-primary/5"
-          )}
-        >
-          <input
-            type="file"
-            accept={accept}
-            data-testid={`field-${field.id}`}
-            onChange={handleFileChange}
-            disabled={disabled}
-            className="hidden"
-          />
-          {uploadedFile?.filename ? (
-            <>
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center shrink-0">
-                <Check className="w-4 h-4 text-emerald-600" />
-              </div>
-              <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                {uploadedFile.filename}
-              </span>
-            </>
-          ) : (
-            <>
-              <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                <Upload className="w-4 h-4 text-muted-foreground" />
-              </div>
-              <span className="text-sm text-muted-foreground">
-                {field.placeholder ?? "Klik untuk memilih berkas"}
-              </span>
-            </>
-          )}
-        </label>
+        <FileUpload
+          accept="image/png, image/jpeg, image/jpg, image/webp, application/pdf"
+          autoCompress={true}
+          maxSizeKB={500}
+          maxSizeMB={5}
+          multiple={false}
+          loading={isUploading || disabled}
+          showProgress={false}
+          initialUrl={initialUrl}
+          initialFilename={initialFilename}
+          fieldLabel={field.label}
+          placeholder={
+            field.placeholder ? (
+              <span className="text-foreground">{field.placeholder}</span>
+            ) : (
+              <>Tarik & Lepas berkas Anda di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
+            )
+          }
+          description="Format yang didukung: Khusus gambar (JPG, PNG, WebP) atau PDF • Maksimal 5MB"
+          onFilesSelected={handleFilesSelected}
+        />
       </div>
     )
   }

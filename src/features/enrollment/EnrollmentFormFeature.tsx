@@ -27,11 +27,13 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
     formData,
     setFormData,
     pendaftarId,
+    nomorPendaftaran,
     buktiPath,
     pendaftarStatus,
     alasanTolak,
     submitting,
     isAccepted,
+    isFormSavedToDb,
     handleSubmitForm,
     handleSubmitBukti,
   } = useEnrollmentState({ slug, initialPid })
@@ -115,6 +117,8 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
         <StepIndicator
           current={step}
           pendaftarId={pendaftarId}
+          isFormSavedToDb={isFormSavedToDb}
+          pendaftarStatus={pendaftarStatus}
           onSelectStep={(s) => setStep(s)}
         />
 
@@ -127,6 +131,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
             onSubmit={handleSubmitForm}
             submitting={submitting}
             isAccepted={isAccepted}
+            pendaftarId={pendaftarId}
           />
         )}
 
@@ -136,6 +141,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
             kelas={kelas}
             formData={formData}
             pendaftarId={pendaftarId}
+            nomorPendaftaran={nomorPendaftaran}
             adminPhone={adminPhone}
             alasanTolak={alasanTolak}
             buktiPath={buktiPath}

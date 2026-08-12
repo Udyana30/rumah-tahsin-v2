@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(bytes)
 
     // Verify upload type and permissions
-    const publicTypes = ["pamflet", "registration", "pendaftaran", "payment", "pembayaran", "portal", "bukti-pendaftaran", "bukti-spp", "spp"]
+    const publicTypes = ["pamflet", "registration", "pendaftaran", "payment", "pembayaran", "portal", "bukti-pendaftaran", "bukti-spp", "spp", "lampiran-formulir", "attachment"]
     const isPublicUpload = type && publicTypes.includes(type)
 
     if (!isPublicUpload && !isStaff) {

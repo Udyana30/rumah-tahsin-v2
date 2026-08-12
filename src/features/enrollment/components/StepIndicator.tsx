@@ -14,12 +14,16 @@ const STEPS = [
 interface StepIndicatorProps {
   current: EnrollmentStep
   pendaftarId: string | null
+  isFormSavedToDb?: boolean
+  pendaftarStatus?: string | null
   onSelectStep?: (s: EnrollmentStep) => void
 }
 
 export function StepIndicator({
   current,
   pendaftarId,
+  isFormSavedToDb = false,
+  pendaftarStatus,
   onSelectStep,
 }: StepIndicatorProps) {
   return (
@@ -28,7 +32,22 @@ export function StepIndicator({
         const stepNum = (i + 1) as EnrollmentStep
         const done = current > stepNum
         const active = current === stepNum
-        const isClickable = pendaftarId ? true : stepNum <= current
+
+        // Step 1 (Data Diri) is always accessible.
+        // Step 2 (Pembayaran) requires form data to be saved to DB first.
+        // Step 3 (Selesai) requires registrant status to be submitted/accepted.
+        let isClickable = false
+        if (stepNum === 1) {
+          isClickable = true
+        } else if (stepNum === 2) {
+          isClickable = isFormSavedToDb
+        } else if (stepNum === 3) {
+          isClickable = Boolean(
+            pendaftarStatus === "Menunggu_Verifikasi" ||
+            pendaftarStatus === "Disetujui" ||
+            pendaftarStatus === "Siswa_Aktif"
+          )
+        }
 
         return (
           <React.Fragment key={i}>

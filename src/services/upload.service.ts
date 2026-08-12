@@ -2,6 +2,15 @@ import { prisma } from "@/lib/prisma"
 import { cloudinary } from "@/lib/cloudinary"
 import { randomUUID } from "crypto"
 
+function formatNomorFolder(nomorPendaftaran?: string | null, id?: string, createdAt?: Date | string | null): string {
+  if (nomorPendaftaran && nomorPendaftaran.trim()) {
+    return nomorPendaftaran
+  }
+  const dStr = createdAt ? new Date(createdAt).toISOString().slice(0, 10).replace(/-/g, "") : new Date().toISOString().slice(0, 10).replace(/-/g, "")
+  const suffix = (id || "XXXX").replace(/-/g, "").slice(0, 4).toUpperCase()
+  return `PD-${dStr}-${suffix}`
+}
+
 // Helper function to upload buffer to Cloudinary
 const uploadToCloudinary = (
   buffer: Buffer,
@@ -109,24 +118,30 @@ export class UploadService {
       folder = params.kelasSlug 
         ? `sim-rumah-tahsin/pamflet/${slugifyFolder(params.kelasSlug)}`
         : "sim-rumah-tahsin/pamflet/umum"
-    } else if (params.type === "registration" || params.type === "pendaftaran" || params.type === "bukti-pendaftaran") {
+    } else if (params.type === "lampiran-formulir" || params.type === "attachment" || params.type === "form-attachment") {
       let klsName = params.kelasName || params.kelasSlug
       let prdName = params.periodeName
+      let regIdToUse = params.registrantId || params.identifier
 
-      // If registrantId or identifier is provided, fetch pendaftar details from DB
-      if ((!klsName || !prdName) && (params.registrantId || params.identifier)) {
-        const regId = params.registrantId || params.identifier
-        const pendaftar = await prisma.pendaftarDinamis.findUnique({
-          where: { id: regId },
+      if (regIdToUse) {
+        const pendaftar = await prisma.pendaftarDinamis.findFirst({
+          where: {
+            OR: [
+              { id: regIdToUse },
+              { nomorPendaftaran: regIdToUse }
+            ]
+          },
           include: { kelas: true, periode: true }
         })
         if (pendaftar) {
           if (!klsName) klsName = pendaftar.kelas?.nama || pendaftar.kelas?.slug
           if (!prdName) prdName = pendaftar.periode?.nama
+          regIdToUse = formatNomorFolder(pendaftar.nomorPendaftaran, pendaftar.id, pendaftar.createdAt)
+        } else if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-/.test(regIdToUse)) {
+          regIdToUse = formatNomorFolder(null, regIdToUse, new Date())
         }
       }
 
-      // Query active period from DB if period name is still missing
       if (!prdName) {
         const activePeriode = await prisma.periodePendaftaran.findFirst({
           where: { aktif: true }
@@ -134,7 +149,6 @@ export class UploadService {
         prdName = activePeriode?.nama
       }
 
-      // Query latest period from DB if no active period exists
       if (!prdName) {
         const latestPeriode = await prisma.periodePendaftaran.findFirst({
           orderBy: { createdAt: "desc" }
@@ -142,14 +156,62 @@ export class UploadService {
         prdName = latestPeriode?.nama
       }
 
-      // Ultimate fallback if database has zero period records: current year
       if (!prdName) {
         prdName = new Date().getFullYear().toString()
       }
 
       const kls = slugifyFolder(klsName || "kelas")
       const prd = slugifyFolder(prdName)
-      folder = `sim-rumah-tahsin/pendaftaran/${kls}/${prd}`
+      const regSlug = slugifyFolder(regIdToUse || "pendaftar-baru")
+      folder = `sim-rumah-tahsin/pendaftaran/${kls}/${prd}/${regSlug}/lampiran-formulir`
+    } else if (params.type === "registration" || params.type === "pendaftaran" || params.type === "bukti-pendaftaran") {
+      let klsName = params.kelasName || params.kelasSlug
+      let prdName = params.periodeName
+      let regIdToUse = params.registrantId || params.identifier
+
+      if (regIdToUse) {
+        const pendaftar = await prisma.pendaftarDinamis.findFirst({
+          where: {
+            OR: [
+              { id: regIdToUse },
+              { nomorPendaftaran: regIdToUse }
+            ]
+          },
+          include: { kelas: true, periode: true }
+        })
+        if (pendaftar) {
+          if (!klsName) klsName = pendaftar.kelas?.nama || pendaftar.kelas?.slug
+          if (!prdName) prdName = pendaftar.periode?.nama
+          regIdToUse = formatNomorFolder(pendaftar.nomorPendaftaran, pendaftar.id, pendaftar.createdAt)
+        } else {
+          throw new Error("Data pendaftaran Anda tidak ditemukan atau telah dihapus oleh admin.")
+        }
+      } else {
+        throw new Error("ID Pendaftar wajib disertakan untuk mengunggah bukti pembayaran.")
+      }
+
+      if (!prdName) {
+        const activePeriode = await prisma.periodePendaftaran.findFirst({
+          where: { aktif: true }
+        })
+        prdName = activePeriode?.nama
+      }
+
+      if (!prdName) {
+        const latestPeriode = await prisma.periodePendaftaran.findFirst({
+          orderBy: { createdAt: "desc" }
+        })
+        prdName = latestPeriode?.nama
+      }
+
+      if (!prdName) {
+        prdName = new Date().getFullYear().toString()
+      }
+
+      const kls = slugifyFolder(klsName || "kelas")
+      const prd = slugifyFolder(prdName)
+      const regSlug = slugifyFolder(regIdToUse || "pendaftar-baru")
+      folder = `sim-rumah-tahsin/pendaftaran/${kls}/${prd}/${regSlug}/bukti-pembayaran`
     } else if (params.type === "payment" || params.type === "pembayaran" || params.type === "bukti-spp" || params.type === "spp") {
       if (params.kelasName && params.kelompokName && params.siswaName) {
         const kls = slugifyFolder(params.kelasName)
@@ -187,31 +249,48 @@ export class UploadService {
   }
 
   static async deleteFile(storagePath: string) {
-    const mediaFile = await prisma.mediaFile.findUnique({
-      where: { storagePath }
-    })
-    
-    if (!mediaFile) {
-      throw new Error("File tidak ditemukan")
+    if (!storagePath || typeof storagePath !== "string") {
+      return { ok: true }
     }
 
-    // Extract public_id from storagePath (remove extension)
-    const parts = storagePath.split(".")
+    // Clean storagePath if a full URL was provided
+    let cleanPath = storagePath.trim()
+    if (cleanPath.startsWith("http://") || cleanPath.startsWith("https://")) {
+      const uploadIdx = cleanPath.indexOf("/upload/")
+      if (uploadIdx !== -1) {
+        cleanPath = cleanPath.slice(uploadIdx + 8).replace(/^v\d+\//, "")
+      }
+    } else if (cleanPath.startsWith("/api/files/")) {
+      cleanPath = cleanPath.replace("/api/files/", "")
+    }
+
+    if (!cleanPath) {
+      return { ok: true }
+    }
+
+    // Extract public_id from cleanPath (remove extension)
+    const parts = cleanPath.split(".")
     parts.pop() // remove extension
     const publicId = parts.join(".")
     
-    const ext = storagePath.split(".").pop()?.toLowerCase() || ""
+    const ext = cleanPath.split(".").pop()?.toLowerCase() || ""
     const resourceType = ext === "pdf" ? "raw" : "image"
 
     try {
-      await cloudinary.uploader.destroy(publicId, { resource_type: resourceType })
+      if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
+        await cloudinary.uploader.destroy(publicId, { resource_type: resourceType })
+      }
     } catch (e) {
-      console.error("Cloudinary deletion failed, continuing database delete:", e)
+      console.error("Cloudinary deletion error, continuing database cleanup:", e)
     }
 
-    await prisma.mediaFile.delete({
-      where: { storagePath }
-    })
+    try {
+      await prisma.mediaFile.deleteMany({
+        where: { storagePath: cleanPath }
+      })
+    } catch (e) {
+      // Ignore if record already absent
+    }
 
     return { ok: true }
   }

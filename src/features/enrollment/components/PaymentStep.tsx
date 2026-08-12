@@ -27,6 +27,7 @@ interface PaymentStepProps {
   kelas: PublicKelas
   formData: Record<string, unknown>
   pendaftarId: string | null
+  nomorPendaftaran?: string | null
   adminPhone: string
   alasanTolak: string | null
   buktiPath?: string | null
@@ -34,13 +35,14 @@ interface PaymentStepProps {
   isAccepted?: boolean
   onSubmitBukti: (buktiPath: string) => Promise<void>
   onBack: () => void
-  submitting: boolean
+  submitting?: boolean
 }
 
 export function PaymentStep({
   kelas,
   formData,
   pendaftarId,
+  nomorPendaftaran,
   adminPhone,
   alasanTolak,
   buktiPath,
@@ -48,7 +50,7 @@ export function PaymentStep({
   isAccepted = false,
   onSubmitBukti,
   onBack,
-  submitting,
+  submitting = false,
 }: PaymentStepProps) {
   const [buktiFile, setBuktiFile] = React.useState<File | null>(null)
   const [localPreviewUrl, setLocalPreviewUrl] = React.useState<string | null>(null)
@@ -68,17 +70,17 @@ export function PaymentStep({
 
   // Generate local preview URL when file is selected
   const handleFileSelected = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Bukti transfer wajib berupa berkas gambar (JPG, JPEG, PNG, WebP)")
+      return
+    }
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Ukuran berkas terlalu besar (Maksimal 5MB)")
       return
     }
     setBuktiFile(file)
-    if (file.type.startsWith("image/")) {
-      const url = URL.createObjectURL(file)
-      setLocalPreviewUrl(url)
-    } else {
-      setLocalPreviewUrl(null)
-    }
+    const url = URL.createObjectURL(file)
+    setLocalPreviewUrl(url)
     toast.success("Bukti transfer dipilih. Klik 'Kirim Pembayaran' untuk menyelesaikan.")
   }
 
@@ -96,6 +98,11 @@ export function PaymentStep({
   // Submit action: uploads local file if present, then submits path to backend
   const handleSendPayment = async () => {
     if (isAccepted) return
+    if (!pendaftarId) {
+      toast.error("Data pendaftaran tidak ditemukan. Silakan isi kembali formulir.")
+      onBack()
+      return
+    }
     if (!buktiFile) {
       toast.error("Silakan unggah bukti transfer terlebih dahulu")
       return
@@ -103,11 +110,19 @@ export function PaymentStep({
 
     setUploading(true)
     try {
-      const data = await uploadProofFile(buktiFile, kelas.nama, kelas.periode_nama)
+      const data = await uploadProofFile(buktiFile, kelas.nama, kelas.periode_nama, pendaftarId, nomorPendaftaran)
       toast.success("Bukti transfer berhasil diunggah")
       await onSubmitBukti(data.path)
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Gagal mengirim bukti pembayaran")
+      const msg = err instanceof Error ? err.message : "Gagal mengirim bukti pembayaran"
+      toast.error(msg)
+      if (
+        msg.toLowerCase().includes("tidak ditemukan") ||
+        msg.toLowerCase().includes("dihapus") ||
+        msg.toLowerCase().includes("kadaluarsa")
+      ) {
+        onBack()
+      }
     } finally {
       setUploading(false)
     }
@@ -191,7 +206,7 @@ export function PaymentStep({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png, image/jpeg, image/jpg, image/webp, application/pdf"
+            accept="image/png, image/jpeg, image/jpg, image/webp"
             onChange={(e) => {
               if (e.target.files?.[0]) handleFileSelected(e.target.files[0])
             }}
@@ -201,16 +216,17 @@ export function PaymentStep({
 
         {!isAccepted && !buktiFile && !activePreview ? (
           <FileUpload
-            accept="image/png, image/jpeg, image/jpg, image/webp, application/pdf"
+            accept="image/png, image/jpeg, image/jpg, image/webp"
             autoCompress={true}
             maxSizeMB={5}
             multiple={false}
             loading={uploading}
             showProgress={false}
+            fieldLabel="Bukti Transfer"
             placeholder={
               <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
             }
-            description="Format yang didukung: JPG, JPEG, PNG, WebP, PDF (Maksimal 5MB)"
+            description="Format yang didukung: Khusus gambar (JPG, JPEG, PNG, WebP) • Maksimal 5MB"
             onFilesSelected={(files) => {
               if (files[0]) handleFileSelected(files[0])
             }}

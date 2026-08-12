@@ -29,6 +29,8 @@ export function FileUpload({
   descriptionClassName,
   initialUrl,
   initialFilename,
+  disabled = false,
+  fieldLabel,
   onFilesSelected,
   ...props
 }: FileUploadProps) {
@@ -54,7 +56,7 @@ export function FileUpload({
     maxSizeKB,
     autoCompress,
     multiple,
-    loading,
+    loading: loading || disabled,
     showProgress,
     initialUrl,
     onFilesSelected
@@ -80,20 +82,22 @@ export function FileUpload({
         multiple={multiple}
         accept={accept}
         onChange={handleChange}
-        disabled={loading || isCompressing}
+        disabled={loading || disabled || isCompressing}
       />
       
-      {/* Drop Zone Box */}
+      {/* Drop Zone / Preview Card Container */}
       <div
         onDragEnter={handleDrag}
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
         onDrop={handleDrop}
-        onClick={hasUploadedFile ? undefined : onButtonClick}
+        onClick={hasUploadedFile || disabled ? undefined : onButtonClick}
         className={cn(
-          "border-2 border-dashed border-border/80 bg-input/40 shadow-inset rounded-2xl p-6 flex flex-col items-center justify-center transition-all duration-200 text-center select-none min-h-[245px]",
-          dragActive ? "border-primary bg-input/80 scale-[1.01]" : hasUploadedFile ? "hover:border-border/80 cursor-default" : "hover:bg-input/60 cursor-pointer",
-          (loading || isCompressing) && "opacity-60 cursor-not-allowed",
+          hasUploadedFile
+            ? "border border-emerald-500/40 bg-card rounded-2xl p-4 sm:p-5 shadow-xs transition-all w-full text-left min-h-0 cursor-default"
+            : "border-2 border-dashed border-border/80 bg-input/40 shadow-inset rounded-2xl p-6 flex flex-col items-center justify-center transition-all duration-200 text-center select-none min-h-[245px]",
+          dragActive ? "border-primary bg-input/80 scale-[1.01]" : hasUploadedFile ? "hover:border-emerald-500/60" : "hover:bg-input/60 cursor-pointer",
+          (loading || disabled || isCompressing) && "opacity-60 cursor-not-allowed",
           dropzoneClassName
         )}
       >
@@ -102,7 +106,9 @@ export function FileUpload({
             file={files[0]}
             previewUrl={previewUrl}
             initialFilename={initialFilename}
+            fieldLabel={fieldLabel}
             formatBytes={formatBytes}
+            disabled={disabled}
             onOpenModal={() => setIsModalOpen(true)}
             onReuploadClick={onButtonClick}
           />
