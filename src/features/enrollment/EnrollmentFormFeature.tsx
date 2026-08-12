@@ -36,6 +36,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
     isFormSavedToDb,
     handleSubmitForm,
     handleSubmitBukti,
+    resetEnrollmentData,
   } = useEnrollmentState({ slug, initialPid })
 
   // ── Render states ─────────────────────────────────────────────────────────
@@ -149,6 +150,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
             isAccepted={isAccepted}
             onSubmitBukti={handleSubmitBukti}
             onBack={() => setStep(1)}
+            onResetData={resetEnrollmentData}
             submitting={submitting}
           />
         )}

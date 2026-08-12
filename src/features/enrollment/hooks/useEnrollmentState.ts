@@ -55,6 +55,53 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
   // Smart change tracking ref to avoid unnecessary API re-submissions
   const lastSubmittedFormDataRef = React.useRef<string>("")
 
+  // Centralized function to wipe enrollment state, clear URL slug, and reset step to 1
+  const resetEnrollmentData = React.useCallback((errorMessage?: string) => {
+    const newId = generatePendaftarId()
+    setPendaftarId(newId)
+    setNomorPendaftaran(generateNomorPendaftaran(newId))
+    setFormData({})
+    setBuktiPath(null)
+    setPendaftarStatus("")
+    setAlasanTolak(null)
+    setStep(1)
+    lastSubmittedFormDataRef.current = ""
+
+    if (typeof window !== "undefined") {
+      const cleanUrl = `/daftar/${slug}`
+      window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, "", cleanUrl)
+    }
+
+    if (errorMessage) {
+      toast.error(errorMessage)
+    }
+  }, [slug])
+
+  // Guarded step setter preventing navigation to step 2/3 when form data is empty
+  const handleSetStep = React.useCallback((targetStep: EnrollmentStep) => {
+    const hasSubmittedForm = Boolean(
+      pendaftarStatus ||
+      (lastSubmittedFormDataRef.current && lastSubmittedFormDataRef.current !== "{}" && lastSubmittedFormDataRef.current !== "")
+    )
+
+    if (targetStep > 1 && !hasSubmittedForm) {
+      toast.error("Silakan isi dan simpan formulir pendaftaran terlebih dahulu.")
+      setStep(1)
+      return
+    }
+
+    if (
+      targetStep === 3 &&
+      !(pendaftarStatus === "Menunggu_Verifikasi" || pendaftarStatus === "Disetujui" || pendaftarStatus === "Siswa_Aktif")
+    ) {
+      toast.error("Bukti pembayaran belum diunggah.")
+      setStep(hasSubmittedForm ? 2 : 1)
+      return
+    }
+
+    setStep(targetStep)
+  }, [pendaftarStatus])
+
   // Load class data + existing pendaftar
   React.useEffect(() => {
     let isMounted = true
@@ -97,20 +144,7 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
             }
           } catch {
             if (isMounted) {
-              const newId = generatePendaftarId()
-              setPendaftarId(newId)
-              setNomorPendaftaran(generateNomorPendaftaran(newId))
-              setFormData({})
-              setBuktiPath(null)
-              setPendaftarStatus("")
-              setAlasanTolak(null)
-              setStep(1)
-              lastSubmittedFormDataRef.current = ""
-              if (typeof window !== "undefined") {
-                const cleanUrl = `/daftar/${slug}`
-                window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, "", cleanUrl)
-              }
-              toast.error("Data pendaftaran Anda tidak ditemukan atau telah dihapus. Silakan isi kembali formulir.")
+              resetEnrollmentData("Data pendaftaran Anda tidak ditemukan atau telah dihapus. Silakan isi kembali formulir.")
             }
           }
         }
@@ -127,7 +161,7 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     return () => {
       isMounted = false
     }
-  }, [slug, initialPid])
+  }, [slug, initialPid, resetEnrollmentData])
 
   // Load admin WhatsApp config
   React.useEffect(() => {
@@ -234,13 +268,10 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
       )
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan"
-      toast.error(msg)
-      if (msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("kadaluarsa")) {
-        const newId = generatePendaftarId()
-        setPendaftarId(newId)
-        setNomorPendaftaran(generateNomorPendaftaran(newId))
-        lastSubmittedFormDataRef.current = ""
-        setStep(1)
+      if (msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("kadaluarsa") || msg.toLowerCase().includes("dihapus")) {
+        resetEnrollmentData("Data pendaftaran tidak ditemukan atau telah dihapus. Silakan isi kembali formulir.")
+      } else {
+        toast.error(msg)
       }
     } finally {
       setSubmitting(false)
@@ -258,21 +289,10 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
       toast.success("Bukti berhasil dikirim! Menunggu verifikasi admin.")
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal mengirim bukti"
-      toast.error(msg)
-      if (msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("kadaluarsa")) {
-        const newId = generatePendaftarId()
-        setPendaftarId(newId)
-        setNomorPendaftaran(generateNomorPendaftaran(newId))
-        setFormData({})
-        setBuktiPath(null)
-        setPendaftarStatus("")
-        setAlasanTolak(null)
-        setStep(1)
-        lastSubmittedFormDataRef.current = ""
-        if (typeof window !== "undefined") {
-          const cleanUrl = `/daftar/${slug}`
-          window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, "", cleanUrl)
-        }
+      if (msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("kadaluarsa") || msg.toLowerCase().includes("dihapus")) {
+        resetEnrollmentData("Data pendaftaran tidak ditemukan atau telah dihapus. Silakan isi kembali formulir.")
+      } else {
+        toast.error(msg)
       }
     } finally {
       setSubmitting(false)
@@ -290,7 +310,7 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     error,
     adminPhone,
     step,
-    setStep,
+    setStep: handleSetStep,
     formData,
     setFormData,
     pendaftarId,
@@ -303,5 +323,6 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     isFormSavedToDb,
     handleSubmitForm,
     handleSubmitBukti,
+    resetEnrollmentData,
   }
 }

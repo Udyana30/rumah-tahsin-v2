@@ -35,6 +35,7 @@ interface PaymentStepProps {
   isAccepted?: boolean
   onSubmitBukti: (buktiPath: string) => Promise<void>
   onBack: () => void
+  onResetData?: (msg?: string) => void
   submitting?: boolean
 }
 
@@ -50,6 +51,7 @@ export function PaymentStep({
   isAccepted = false,
   onSubmitBukti,
   onBack,
+  onResetData,
   submitting = false,
 }: PaymentStepProps) {
   const [buktiFile, setBuktiFile] = React.useState<File | null>(null)
@@ -100,7 +102,11 @@ export function PaymentStep({
     if (isAccepted) return
     if (!pendaftarId) {
       toast.error("Data pendaftaran tidak ditemukan. Silakan isi kembali formulir.")
-      onBack()
+      if (onResetData) {
+        onResetData("Data pendaftaran tidak ditemukan. Silakan isi kembali formulir.")
+      } else {
+        onBack()
+      }
       return
     }
     if (!buktiFile) {
@@ -115,13 +121,19 @@ export function PaymentStep({
       await onSubmitBukti(data.path)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal mengirim bukti pembayaran"
-      toast.error(msg)
       if (
         msg.toLowerCase().includes("tidak ditemukan") ||
         msg.toLowerCase().includes("dihapus") ||
         msg.toLowerCase().includes("kadaluarsa")
       ) {
-        onBack()
+        if (onResetData) {
+          onResetData("Data pendaftaran Anda tidak ditemukan atau telah dihapus. Silakan isi kembali formulir.")
+        } else {
+          toast.error(msg)
+          onBack()
+        }
+      } else {
+        toast.error(msg)
       }
     } finally {
       setUploading(false)
