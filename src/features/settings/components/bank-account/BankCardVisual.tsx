@@ -51,11 +51,14 @@ export function BankCardVisual({ acc, copiedId, onCopy, menu, isLoading }: CardV
 
       <div className="relative z-10 flex flex-col justify-between h-full space-y-5">
         {/* Top row: Bank Name + Integrated Ellipsis Menu */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-black uppercase tracking-widest text-white drop-shadow leading-tight truncate">
+        <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+          <span
+            className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-white drop-shadow leading-tight min-w-0 flex-1 truncate whitespace-nowrap"
+            title={acc.bank}
+          >
             {acc.bank}
           </span>
-          <div className="shrink-0">{menu}</div>
+          <div className="shrink-0 whitespace-nowrap">{menu}</div>
         </div>
 
         {/* Middle: Chip + Account Number */}

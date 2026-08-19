@@ -36,14 +36,17 @@ export function QrisCardVisual({ acc, menu, isLoading }: CardVisualProps) {
       </div>
 
       {/* Top Header Row */}
-      <div className="relative z-20 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <QrCode className="w-4 h-4 text-white drop-shadow-sm" />
-          <span className="text-xs font-black uppercase tracking-widest text-white drop-shadow-sm truncate max-w-[190px]">
+      <div className="relative z-20 flex items-center justify-between gap-2 min-w-0 w-full">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <QrCode className="w-3.5 h-3.5 text-white drop-shadow-sm shrink-0" />
+          <span
+            className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-white drop-shadow-sm min-w-0 flex-1 truncate whitespace-nowrap"
+            title={acc.bank}
+          >
             {acc.bank}
           </span>
         </div>
-        <div className="shrink-0 relative z-30 pointer-events-auto">{menu}</div>
+        <div className="shrink-0 relative z-30 pointer-events-auto whitespace-nowrap">{menu}</div>
       </div>
 
       {/* Main Body Content: Added top spacing (pt-5) & precise bottom alignment matching status badge */}

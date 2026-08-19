@@ -169,7 +169,7 @@ export function PaymentStep({
               })()}
             </div>
           ) : kelas.rekening.length === 2 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch pt-1.5 pb-2.5 px-0.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch pt-1.5 pb-2.5 px-0.5 min-w-0">
               {kelas.rekening.map((rek, i) => {
                 const isQris = rek.type === "qris" || !!rek.imageUrl
                 return isQris ? (
@@ -180,20 +180,13 @@ export function PaymentStep({
               })}
             </div>
           ) : (
-            <div className="flex items-center gap-3.5 overflow-x-auto pt-2 pb-3.5 px-1 snap-x snap-mandatory scrollbar-thin scrollbar-thumb-primary/20 scrollbar-track-transparent">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch pt-1.5 pb-2.5 px-0.5 min-w-0">
               {kelas.rekening.map((rek, i) => {
                 const isQris = rek.type === "qris" || !!rek.imageUrl
-                return (
-                  <div
-                    key={rek.id || i}
-                    className="shrink-0 w-[285px] sm:w-[320px] snap-start"
-                  >
-                    {isQris ? (
-                      <QrisCardVisual rek={rek} />
-                    ) : (
-                      <BankCardVisual rek={rek} />
-                    )}
-                  </div>
+                return isQris ? (
+                  <QrisCardVisual key={rek.id || i} rek={rek} />
+                ) : (
+                  <BankCardVisual key={rek.id || i} rek={rek} />
                 )
               })}
             </div>

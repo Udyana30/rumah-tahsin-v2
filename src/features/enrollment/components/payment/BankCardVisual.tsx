@@ -43,12 +43,15 @@ export function BankCardVisual({ rek }: BankCardVisualProps) {
       </div>
 
       <div className="relative z-10 flex flex-col justify-between h-full space-y-5">
-        {/* Top Header: Bank Name */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-black uppercase tracking-widest text-white drop-shadow leading-tight truncate">
+        {/* Top Header: Bank Name & Badge */}
+        <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+          <span
+            className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-white drop-shadow leading-tight min-w-0 flex-1 truncate whitespace-nowrap"
+            title={rek.bank}
+          >
             {rek.bank}
           </span>
-          <span className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md bg-white/20 text-white backdrop-blur-sm shadow-xs border border-white/20">
+          <span className="text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/20 text-white backdrop-blur-sm shadow-xs border border-white/20 shrink-0 whitespace-nowrap">
             Bank Transfer
           </span>
         </div>
@@ -79,10 +82,13 @@ export function BankCardVisual({ rek }: BankCardVisualProps) {
         </div>
 
         {/* Bottom: Account Owner Name */}
-        <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-white/15">
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-white/15 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <User className="w-3.5 h-3.5 text-white/80 shrink-0 drop-shadow-sm" />
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/90 drop-shadow truncate">
+            <p
+              className="text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-white/90 drop-shadow min-w-0 truncate whitespace-nowrap"
+              title={rek.atasNama}
+            >
               {rek.atasNama}
             </p>
           </div>

@@ -57,14 +57,17 @@ export function QrisCardVisual({ rek }: QrisCardVisualProps) {
       </div>
 
       {/* Top Header Row */}
-      <div className="relative z-20 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <QrCode className="w-4 h-4 text-white drop-shadow-sm" />
-          <span className="text-xs font-black uppercase tracking-widest text-white drop-shadow-sm truncate max-w-[190px]">
+      <div className="relative z-20 flex items-center justify-between gap-2 min-w-0 w-full">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <QrCode className="w-3.5 h-3.5 text-white drop-shadow-sm shrink-0" />
+          <span
+            className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-white drop-shadow-sm min-w-0 flex-1 truncate whitespace-nowrap"
+            title={rek.bank}
+          >
             {rek.bank}
           </span>
         </div>
-        <span className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md bg-white/20 text-white backdrop-blur-sm shadow-xs border border-white/20">
+        <span className="text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/20 text-white backdrop-blur-sm shadow-xs border border-white/20 shrink-0 whitespace-nowrap">
           QRIS
         </span>
       </div>
