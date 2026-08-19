@@ -133,7 +133,7 @@ export default function DashboardLayout({
                   </p>
                 </div>
                 <div className="text-xs text-white/60 font-semibold tracking-wider uppercase">
-                  © 2026 Yayasan Al Fatih · Versi 1.0
+                  © 2026 Rumah Tahsin Al Fatih · Versi 1.0
                 </div>
               </div>
             </motion.div>

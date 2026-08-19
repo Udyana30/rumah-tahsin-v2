@@ -44,20 +44,15 @@ export async function GET(
       orderBy: { createdAt: "asc" }
     })
 
-    const rekeningList = activeRekeningList.length > 0
-      ? activeRekeningList.map((r) => ({
-          id: r.id,
-          bank: r.bank,
-          noRekening: r.noRekening,
-          atasNama: r.atasNama,
-          type: r.type,
-          imageUrl: r.imageUrl,
-          color: r.color,
-        }))
-      : [
-          { id: "1", bank: "BSI", noRekening: "708820240001", atasNama: "Yayasan Al Fatih", type: "bank", color: "emerald" },
-          { id: "2", bank: "Mandiri", noRekening: "1360030942806", atasNama: "Yayasan Al Fatih", type: "bank", color: "blue" }
-        ]
+    const rekeningList = activeRekeningList.map((r) => ({
+      id: r.id,
+      bank: r.bank,
+      noRekening: r.noRekening,
+      atasNama: r.atasNama,
+      type: r.type,
+      imageUrl: r.imageUrl,
+      color: r.color,
+    }))
 
     return NextResponse.json({
       id: kelas.id,

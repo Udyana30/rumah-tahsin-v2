@@ -32,7 +32,7 @@ export class WhatsappSettingsService {
       reminder_simple:
         "Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}*\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan pengingat tagihan SPP yang belum diselesaikan:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n- Kelompok : {kelompok}\n\n*Bulan Tunggakan SPP:*\n{bulan}\n\n*Total Tagihan: {nominal}* ({tunggakan_count} bulan)\n\nMohon untuk melakukan pembayaran dan mengunggah bukti transfer melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.",
       reminder_table:
-        "Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n- Kelompok : {kelompok}\n\n*Rincian Tagihan SPP:*\n{tabel_tagihan}\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Yayasan Al Fatih*\n\nSetelah transfer, mohon unggah bukti pembayaran melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.",
+        "Assalamu'alaikum wr. wb.\nBapak/Ibu wali murid dari *{nama}* (NIS: {nis})\n\nKami dari bendahara *Rumah Tahsin Al Fatih* menginfokan tagihan SPP yang belum diselesaikan untuk tahun {tahun}:\n\n- Siswa : *{nama}*\n- Kelas : {kelas}\n- Kelompok : {kelompok}\n\n*Rincian Tagihan SPP:*\n{tabel_tagihan}\n\nPembayaran via transfer ke:\nBank BSN *7088 2024 0001*\na.n. *Rumah Tahsin Al Fatih*\n\nSetelah transfer, mohon unggah bukti pembayaran melalui tautan berikut:\n{portal_url}\n\nSyukran jazakumullah khairan.",
     },
   }
 

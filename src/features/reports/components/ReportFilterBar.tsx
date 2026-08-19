@@ -24,8 +24,10 @@ export function ReportFilterBar({
   kelompokList,
   isLoading
 }: ReportFilterBarProps) {
-  // Generate year options from 2024 to 2030
-  const yearOptions: number[] = [2024, 2025, 2026, 2027, 2028, 2029, 2030]
+  const currentYear = new Date().getFullYear()
+  const yearOptions: number[] = React.useMemo(() => {
+    return Array.from({ length: Math.max(1, currentYear - 2024 + 1) }, (_, i) => 2024 + i)
+  }, [currentYear])
 
   const isAllYears = filters.tahun === "semua"
 

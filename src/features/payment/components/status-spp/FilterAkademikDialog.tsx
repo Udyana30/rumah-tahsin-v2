@@ -60,7 +60,7 @@ export function FilterAkademikDialog({
 
   const kelasOptions: SearchableSelectOption[] = React.useMemo(() => {
     const opts = [{ value: "semua", label: "Semua Kelas" }]
-    kelasList.filter((k) => k.aktif).forEach((k) => opts.push({ value: k.id, label: k.nama }))
+    kelasList.forEach((k) => opts.push({ value: k.id, label: k.nama }))
     return opts
   }, [kelasList])
 

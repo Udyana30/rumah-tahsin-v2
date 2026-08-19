@@ -16,6 +16,7 @@ import { CardMenu } from "../bank-account/CardMenu"
 export function BankAccountsTab() {
   const {
     accounts,
+    error,
     fetching,
     loadingCardId,
     modalOpen,
@@ -53,7 +54,17 @@ export function BankAccountsTab() {
       </div>
 
       {/* Content */}
-      {fetching ? (
+      {error ? (
+        <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium space-y-2">
+          <p className="font-bold text-sm">Gagal memuat metode pembayaran dari server:</p>
+          <p className="font-mono bg-background/50 p-2 rounded-xl border border-rose-500/20">
+            {error?.response?.data?.detail || error?.message || "Terjadi kesalahan koneksi / otentikasi."}
+          </p>
+          <p className="text-[11px] text-muted-foreground leading-relaxed pt-1">
+            Jika error berupa <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-bold">column settings_rekening.type does not exist</code>, jalankan <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-bold">npx prisma migrate deploy</code> di terminal VPS.
+          </p>
+        </div>
+      ) : fetching ? (
         <LoadingState text="Memuat metode pembayaran..." />
       ) : safeAccounts.length === 0 ? (
         /* Empty state — unified interactive button */

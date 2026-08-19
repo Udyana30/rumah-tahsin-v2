@@ -26,7 +26,7 @@ export function AuthPanelFrame({ children }: AuthPanelFrameProps) {
             <h2 className="text-4xl font-extrabold leading-tight tracking-tight text-white">Sistem Akademik<br />& Keuangan</h2>
             <p className="mt-4 text-white/80 text-sm max-w-md leading-relaxed">Kelola data siswa, verifikasi pembayaran SPP, dan rekapitulasi laporan dengan satu antarmuka yang ergonomis.</p>
           </div>
-          <div className="text-xs text-white/60 font-semibold tracking-wider uppercase">© 2026 Yayasan Al Fatih · Versi 1.0</div>
+          <div className="text-xs text-white/60 font-semibold tracking-wider uppercase">© 2026 Rumah Tahsin Al Fatih · Versi 1.0</div>
         </div>
       </div>
       {/* Right panel — container for form or loading spinner */}

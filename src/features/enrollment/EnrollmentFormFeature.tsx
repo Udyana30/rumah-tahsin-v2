@@ -170,7 +170,7 @@ export function EnrollmentFormFeature({ slug, initialPid }: EnrollmentFormFeatur
 
       {/* ── Footer ──────────────────────────────────────────────────────── */}
       <footer className="border-t border-border/50 py-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Rumah Tahsin Alfatih. All rights reserved.
+        © {new Date().getFullYear()} Rumah Tahsin Al Fatih. All rights reserved.
       </footer>
     </div>
   )

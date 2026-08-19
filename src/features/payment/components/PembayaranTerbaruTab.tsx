@@ -634,7 +634,7 @@ function ReceiptMockup({ target }: { target: Payment }) {
         </div>
         <div className="flex justify-between gap-3">
           <span className="text-muted-foreground shrink-0">Penerima</span>
-          <span className="text-foreground font-bold text-right truncate">Yayasan Al Fatih</span>
+          <span className="text-foreground font-bold text-right truncate">Rumah Tahsin Al Fatih</span>
         </div>
         <div className="flex justify-between gap-3">
           <span className="text-muted-foreground shrink-0">Keterangan</span>

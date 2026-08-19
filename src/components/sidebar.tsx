@@ -162,7 +162,7 @@ export function Sidebar({ isCollapsed, onToggle, isVisible = false }: SidebarPro
           <div className="rounded-xl bg-white/10 border border-white/20 p-3 text-white">
             <div className="text-[8px] uppercase tracking-wider opacity-70 font-extrabold">Versi Aplikasi</div>
             <div className="text-[11px] font-black mt-0.5">SIM Al Fatih 1.0</div>
-            <div className="text-[9px] opacity-65 mt-0.5 font-semibold">© 2026 Yayasan Al Fatih</div>
+            <div className="text-[9px] opacity-65 mt-0.5 font-semibold">© Rumah Tahsin Al Fatih</div>
           </div>
         </div>
       </div>

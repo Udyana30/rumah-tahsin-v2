@@ -126,7 +126,7 @@ export function SppPublicFeature() {
               </div>
               <div className="min-w-0 leading-tight">
                 <h1 className="text-xs sm:text-sm font-black text-white tracking-tight truncate">
-                  Rumah Tahsin Alfatih
+                  Rumah Tahsin Al Fatih
                 </h1>
                 {/* 1. Subtitle non-capslock */}
                 <p className="text-[9px] sm:text-[10px] text-white/85 font-semibold capitalize tracking-wide truncate">
@@ -275,7 +275,7 @@ export function SppPublicFeature() {
 
         {/* Footer info */}
         <footer className="text-center py-6 text-xs text-muted-foreground font-semibold">
-          © {new Date().getFullYear()} Rumah Tahsin Alfatih. All rights reserved.
+          © {new Date().getFullYear()} Rumah Tahsin Al Fatih. All rights reserved.
         </footer>
       </div>
     </div>

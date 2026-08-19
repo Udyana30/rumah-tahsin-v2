@@ -49,7 +49,7 @@ export function StudentCardTab({ student, initials }: StudentCardTabProps) {
 
           <div className="flex justify-between items-end border-t border-white/10 pt-2 text-[8px] text-white/60 font-semibold">
             <span>Status: {student.status}</span>
-            <span>Yayasan Al Fatih © {new Date().getFullYear()}</span>
+            <span>Rumah Tahsin Al Fatih © {new Date().getFullYear()}</span>
           </div>
         </div>
 

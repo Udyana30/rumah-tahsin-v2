@@ -82,16 +82,27 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
       .forEach((p) => {
         p.detailPembayaran.forEach((d) => {
           const parsed = parseMonthStr(d.bulan, d.tahun)
-          if (!parsed) return
-          const idx = parsed.month - 1
+          const mIdx = parsed ? parsed.month - 1 : 0
+          const monthName = INDO_MONTHS_LONG[mIdx] || d.bulan
+          const yr = d.tahun || (parsed ? parsed.year : new Date().getFullYear())
+
+          const displayMonthYear = d.bulan.includes(String(yr))
+            ? d.bulan
+            : `${monthName} ${yr}`
+
+          const uniqueId = `${p.id}-${monthName}-${yr}`
+
           result.push({
+            id: uniqueId,
             bulan: d.bulan,
-            namaBulan: INDO_MONTHS_LONG[idx] || d.bulan,
-            idx,
+            tahun: yr,
+            namaBulan: displayMonthYear,
+            idx: yr * 12 + mIdx,
             trx_id: p.id,
             tanggal: typeof p.tanggal === "string" ? p.tanggal : new Date(p.tanggal).toISOString(),
             nominal: d.nominal,
             pengirim: p.pengirim,
+            buktiPath: p.buktiPath || null,
           })
         })
       })
@@ -255,7 +266,13 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
       <InvoicePrintDialog
         open={showInvoiceDialog}
         onClose={() => setShowInvoiceDialog(false)}
-        siswa={{ nis: siswa.nis, nama: siswa.nama, kelas: siswaKelas ?? "—" }}
+        siswa={{ 
+            nis: siswa.nis, 
+            nama: siswa.nama, 
+            kelas: siswaKelas ?? "—", 
+            kelompok: siswaKelompok ?? "—", 
+            periode: periodeName ?? "—" 
+        }}
         paidMonthsList={paidMonthsList}
       />
     </div>

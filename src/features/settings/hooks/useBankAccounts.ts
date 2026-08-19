@@ -1,25 +1,21 @@
 "use client"
 
 import * as React from "react"
+import axios from "axios"
 import useSWR from "swr"
 import { toast } from "sonner"
 import { BankAccount } from "../types/bank-account"
 
 const fetcher = (url: string) =>
-  fetch(url)
-    .then((r) => {
-      if (!r.ok) return { rekening: [] }
-      return r.json()
-    })
-    .then((d) => {
-      if (Array.isArray(d?.rekening)) return d.rekening
-      if (Array.isArray(d)) return d
-      return []
-    })
-    .catch(() => [])
+  axios.get(url).then((res) => {
+    const d = res.data
+    if (Array.isArray(d?.rekening)) return d.rekening
+    if (Array.isArray(d)) return d
+    return []
+  })
 
 export function useBankAccounts() {
-  const { data: accountsData, isLoading: fetching, mutate } = useSWR<BankAccount[]>(
+  const { data: accountsData, error, isLoading: fetching, mutate } = useSWR<BankAccount[]>(
     "/api/settings/rekening",
     fetcher,
     {
@@ -117,6 +113,7 @@ export function useBankAccounts() {
 
   return {
     accounts,
+    error,
     fetching,
     loadingCardId,
     modalOpen,

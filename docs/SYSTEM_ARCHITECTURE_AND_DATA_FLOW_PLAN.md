@@ -302,7 +302,7 @@ Mengatur channel pembayaran resmi yayasan dan template notifikasi otomatis.
 | NAMA BANK / E-WALLET  | NO REKENING / NO HP | ATAS NAMA        | BADGE BADGE | STATUS   | AKSI           |
 +-----------------------+---------------------+------------------+-------------+----------+----------------+
 | Bank Syariah Indonesia| 7123-4567-89        | Rumah Tahsin     | Primary Bank| 🟢 Aktif | [✏️ Edit] [🗑️]  |
-| QRIS Yayasan          | qris_tahsin.png     | Yayasan Al Fatih | QRIS Code   | 🟢 Aktif | [✏️ Edit] [🗑️]  |
+| QRIS Rumah Tahsin     | qris_tahsin.png     | Rumah Tahsin Al Fatih | QRIS Code   | 🟢 Aktif | [✏️ Edit] [🗑️]  |
 +---------------------------------------------------------------------------------------------------------+
 ```
 

@@ -49,7 +49,7 @@ export class ReportService {
 
     doc.setFont("helvetica", "normal")
     doc.setFontSize(8)
-    doc.text("Yayasan Al Fatih — Sistem Informasi Manajemen Pembayaran SPP & Pendaftaran", 10, 16)
+    doc.text("Rumah Tahsin Al Fatih — Sistem Informasi Manajemen Pembayaran SPP & Pendaftaran", 10, 16)
     doc.text("Hubungi: wa.me/6285857831087 | Email: info@rumahtahsinalfatih.org", 10, 20)
 
     // --- Receipt Title Block ---
@@ -162,7 +162,7 @@ export class ReportService {
     doc.setFont("helvetica", "bold")
     doc.setFontSize(8)
     doc.setTextColor(secondaryColor.r, secondaryColor.g, secondaryColor.b)
-    doc.text("Yayasan Al Fatih", sigX, notesY + 16)
+    doc.text("Rumah Tahsin Al Fatih", sigX, notesY + 16)
 
     // --- Bottom Decorative Bar ---
     doc.setFillColor(primaryColor.r, primaryColor.g, primaryColor.b)

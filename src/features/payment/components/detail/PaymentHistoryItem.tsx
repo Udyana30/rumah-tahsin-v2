@@ -39,7 +39,12 @@ export function PaymentHistoryItem({ payment: p, onViewProof }: PaymentHistoryIt
   const statusConfig = getStatusConfig(p.status)
 
   const formattedMonths = React.useMemo(() => {
-    const months = p.detailPembayaran.map((d) => d.bulan)
+    const months = p.detailPembayaran.map((d) => {
+      if (d.tahun && !d.bulan.includes(String(d.tahun))) {
+        return `${d.bulan} ${d.tahun}`
+      }
+      return d.bulan
+    })
     if (months.length === 0) return p.keterangan || "—"
     if (months.length === 1) return months[0]
     if (months.length === 2) return `${months[0]} dan ${months[1]}`
@@ -155,14 +160,17 @@ export function PaymentHistoryItem({ payment: p, onViewProof }: PaymentHistoryIt
           <div className="border-t border-border/10 pt-3">
             <p className="text-muted-foreground font-bold mb-1 text-[10px] uppercase tracking-wider">Bulan Dibayar</p>
             <div className="flex flex-wrap gap-1">
-              {p.detailPembayaran.map((d) => (
-                <span
-                  key={d.id}
-                  className="bg-primary/10 text-primary border border-primary/20 font-bold px-2 py-0.5 rounded text-[10px]"
-                >
-                  {d.bulan}
-                </span>
-              ))}
+              {p.detailPembayaran.map((d) => {
+                const monthYearLabel = d.tahun && !d.bulan.includes(String(d.tahun)) ? `${d.bulan} ${d.tahun}` : d.bulan
+                return (
+                  <span
+                    key={d.id}
+                    className="bg-primary/10 text-primary border border-primary/20 font-bold px-2 py-0.5 rounded text-[10px]"
+                  >
+                    {monthYearLabel}
+                  </span>
+                )
+              })}
             </div>
           </div>
 

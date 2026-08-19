@@ -119,7 +119,7 @@ export function RekeningDialog({ open, onOpenChange }: RekeningDialogProps) {
                     <Input
                       value={rek.atasNama}
                       onChange={(e) => handleUpdateField(idx, "atasNama", e.target.value)}
-                      placeholder="Contoh: Yayasan Al Fatih"
+                      placeholder="Contoh: Rumah Tahsin Al Fatih"
                       className="mt-1 rounded-lg border-border/15 bg-background h-9 text-xs"
                     />
                   </div>
