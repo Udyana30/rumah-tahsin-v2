@@ -45,34 +45,59 @@ export function ReportExportDialog({
   const handleExport = async () => {
     setIsExporting(true)
     try {
-      let exportData = reportData
+      if (selectedTahun === "semua") {
+        // Multi-year export: fetch reports individually for 2024 up to currentYear
+        const yearsList: number[] = Array.from(
+          { length: Math.max(1, currentYear - startYear + 1) },
+          (_, i) => startYear + i
+        )
 
-      // Fetch on the fly if selected year inside modal differs from active page filter
-      if (selectedTahun !== filters.tahun || !exportData) {
-        const queryParams = new URLSearchParams({
-          tahun: String(selectedTahun),
-          bulanAwal: selectedTahun === "semua" ? "Jan" : filters.bulanAwal,
-          bulanAkhir: selectedTahun === "semua" ? "Des" : filters.bulanAkhir,
-          kelas: filters.kelas,
-          kelompok: filters.kelompok
-        }).toString()
+        const multiYearItems = await Promise.all(
+          yearsList.map(async (y) => {
+            const queryParams = new URLSearchParams({
+              tahun: String(y),
+              bulanAwal: "Jan",
+              bulanAkhir: "Des",
+              kelas: filters.kelas,
+              kelompok: filters.kelompok
+            }).toString()
+            const res = await axios.get<ReportResponseData>(`/api/reports?${queryParams}`)
+            return { tahun: y, data: res.data }
+          })
+        )
 
-        const res = await axios.get<ReportResponseData>(`/api/reports?${queryParams}`)
-        exportData = res.data
-      }
-
-      if (!exportData) {
-        toast.error("Data laporan tidak tersedia untuk diunduh")
-        return
-      }
-
-      const bulanAwal = selectedTahun === "semua" ? "Jan" : filters.bulanAwal
-      const bulanAkhir = selectedTahun === "semua" ? "Des" : filters.bulanAkhir
-
-      if (format === "pdf") {
-        await exportReportPDF(exportData, bulanAwal, bulanAkhir, selectedTahun)
+        if (format === "pdf") {
+          await exportReportPDF(multiYearItems, "Jan", "Des", "semua")
+        } else {
+          exportReportExcel(multiYearItems, "Jan", "Des", "semua")
+        }
       } else {
-        exportReportExcel(exportData, bulanAwal, bulanAkhir, selectedTahun)
+        // Single year export
+        let exportData = reportData
+
+        if (selectedTahun !== filters.tahun || !exportData) {
+          const queryParams = new URLSearchParams({
+            tahun: String(selectedTahun),
+            bulanAwal: filters.bulanAwal,
+            bulanAkhir: filters.bulanAkhir,
+            kelas: filters.kelas,
+            kelompok: filters.kelompok
+          }).toString()
+
+          const res = await axios.get<ReportResponseData>(`/api/reports?${queryParams}`)
+          exportData = res.data
+        }
+
+        if (!exportData) {
+          toast.error("Data laporan tidak tersedia untuk diunduh")
+          return
+        }
+
+        if (format === "pdf") {
+          await exportReportPDF(exportData, filters.bulanAwal, filters.bulanAkhir, selectedTahun)
+        } else {
+          exportReportExcel(exportData, filters.bulanAwal, filters.bulanAkhir, selectedTahun)
+        }
       }
 
       onOpenChange(false)
