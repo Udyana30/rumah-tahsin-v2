@@ -62,13 +62,18 @@ function parseCSVLine(line: string): string[] {
 
 function cleanNis(raw: string): string {
   if (!raw) return ""
-  let s = raw.trim()
-  if (s.toUpperCase().startsWith("NIS :")) {
-    s = s.substring(5).trim()
-  } else if (s.toUpperCase().startsWith("NIS:")) {
-    s = s.substring(4).trim()
-  }
-  return s
+  return raw.replace(/^(NIS|NIM)\s*:\s*/i, "").trim()
+}
+
+function cleanWhatsApp(raw: string): string {
+  if (!raw) return ""
+  return raw.replace(/[^\d+]/g, "").trim()
+}
+
+function extractKelompokPrefix(raw: string): string {
+  if (!raw) return "TF"
+  const clean = raw.trim().replace(/\s+/g, "").toUpperCase()
+  return clean || "TF"
 }
 
 function parseTransactionDate(dateStr: string, targetMonthNum: number, targetYear: number): Date {
@@ -97,7 +102,7 @@ function parseTransactionDate(dateStr: string, targetMonthNum: number, targetYea
 
 const FILES_2024 = [
   { fileName: "20-21 (AGUSTUS 24).csv", batchMonth: 8, batchYear: 2024, expectedPeriodeName: "Angkatan 32 (Agustus 2024)" },
-  { fileName: "28-30 (DESEMBER 24).csv", batchMonth: 12, batchYear: 2024, expectedPeriodeName: "Angkatan 36 (Desember 2024)" }
+  { fileName: "28-30 (DESEMBER 24).csv", batchMonth: 12, batchYear: 2024, expectedPeriodeName: "Angkatan 34 (Desember 2024)" }
 ]
 
 async function seedTahfidz2024() {
@@ -118,7 +123,6 @@ async function seedTahfidz2024() {
 
   console.log(`📋 Membaca ${allPeriodes.length} periode pendaftaran dari database...`)
 
-  // Helper pencari periode utama berdasarkan bulan & tahun batch CSV
   function findBatchPeriode(batchMonth: number, batchYear: number, expectedName: string): string {
     const byName = allPeriodes.find(p => p.nama === expectedName)
     if (byName) return byName.id
@@ -132,9 +136,9 @@ async function seedTahfidz2024() {
     return allPeriodes[0].id
   }
 
-  // 2. Dapatkan / Buat Kelas Master "Tahsin Tahfidz"
+  // 2. Target Kelas "Tahsin Tahfidz"
   let targetKelas = await prisma.kelas.findFirst({
-    where: { OR: [{ slug: "tahsin-tahfidz" }, { nama: "Tahsin Tahfidz" }] }
+    where: { OR: [{ slug: "tahsin-tahfidz" }, { slug: "kelas-tahfidz" }, { nama: "Tahsin Tahfidz" }, { nama: "Kelas Tahfidz" }] }
   })
 
   if (!targetKelas) {
@@ -144,7 +148,7 @@ async function seedTahfidz2024() {
         slug: "tahsin-tahfidz",
         biaya: 150000,
         kapasitas: 3000,
-        deskripsi: "Kelas gabungan perbaikan bacaan dan hafalan Al-Qur'an.",
+        deskripsi: "Kelas program hafalan Al-Qur'an / Tahfidz.",
         periodeId: allPeriodes[0].id
       }
     })
@@ -153,36 +157,53 @@ async function seedTahfidz2024() {
     console.log(`🏫 Menggunakan Target Kelas: ${targetKelas.nama} (ID: ${targetKelas.id})`)
   }
 
-  // 3. Kumpulkan NIS & data dari seluruh CSV 2024
+  // 3. Kumpulkan NIS & data dari seluruh CSV 2024 Tahfidz
+  const existingNisSeen = new Set<string>()
   const targetNisSet = new Set<string>()
 
-  FILES_2024.forEach(({ fileName, batchMonth, batchYear }) => {
+  FILES_2024.forEach(({ fileName }) => {
     const filePath = path.join(baseDir, fileName)
     if (!fs.existsSync(filePath)) return
     const content = fs.readFileSync(filePath, "utf-8")
     const lines = content.split(/\r?\n/)
+
+    let hasWa = false
 
     lines.forEach((lineStr, i) => {
       if (!lineStr.trim()) return
       const cols = parseCSVLine(lineStr)
       const c0 = (cols[0] || "").toUpperCase()
       const c1 = (cols[1] || "").toUpperCase()
-      if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH") || c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) return
+
+      if (c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) {
+        if (cols[2] && cols[2].toUpperCase().includes("WA")) hasWa = true
+        return
+      }
+      if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH")) return
       if (cols.slice(4).some(col => col.toUpperCase().includes("TANGGAL") || col.toUpperCase().includes("JUMLAH"))) return
 
       let rawNis = (cols[1] || "").trim()
-      let rawNama = (cols[2] || "").trim()
+      let rawNama = hasWa ? (cols[3] || "").trim() : (cols[2] || "").trim()
+      let rawKelompok = hasWa ? (cols[4] || "").trim() : (cols[3] || "").trim()
+
       if (!rawNama && !rawNis) return
 
-      const finalNis = cleanNis(rawNis) || `DIBUAT_T${String(batchMonth).padStart(2, "0")}${String(batchYear).slice(-2)}_${i}`
-      targetNisSet.add(finalNis)
+      let cleaned = cleanNis(rawNis)
+      if (!cleaned) {
+        const prefix = extractKelompokPrefix(rawKelompok)
+        cleaned = `${prefix}-${String(i).padStart(2, "0")}`
+      } else if (existingNisSeen.has(cleaned)) {
+        cleaned = `SAMA-NIS-${cleaned}`
+      }
+      existingNisSeen.add(cleaned)
+      targetNisSet.add(cleaned)
     })
   })
 
-  // 4. Hapus Data 2024 Lama (Idempotent execution)
+  // 4. Hapus Data 2024 Tahfidz Lama (Idempotent execution)
   const targetNisList = Array.from(targetNisSet)
   if (targetNisList.length > 0) {
-    console.log(`🧹 Menghapus data ${targetNisList.length} siswa angkatan 2024 lama beserta riwayat pembayarannya...`)
+    console.log(`🧹 Menghapus data ${targetNisList.length} siswa angkatan 2024 Kelas Tahfidz lama beserta riwayat pembayarannya...`)
     await prisma.detailPembayaran.deleteMany({
       where: { pembayaran: { nis: { in: targetNisList } } }
     })
@@ -198,14 +219,16 @@ async function seedTahfidz2024() {
     await prisma.siswa.deleteMany({
       where: { nis: { in: targetNisList } }
     })
-    console.log(`✅ Pembersihan data lama 2024 selesai.\n`)
+    console.log(`✅ Pembersihan data lama 2024 Kelas Tahfidz selesai.\n`)
   }
 
   let totalSiswaSeeded = 0
   let totalPembayaranSeeded = 0
   let totalNominalSeeded = 0
 
-  // 5. Processing File Per File (1 CSV Batch = 1 Periode Utama Batch = 1 Kelompok Utama per Nama Kelompok)
+  const globalNisSeen = new Set<string>()
+
+  // 5. Seed File per File
   for (const fileConfig of FILES_2024) {
     const { fileName, batchMonth, batchYear, expectedPeriodeName } = fileConfig
     const filePath = path.join(baseDir, fileName)
@@ -218,6 +241,7 @@ async function seedTahfidz2024() {
     const content = fs.readFileSync(filePath, "utf-8")
     const lines = content.split(/\r?\n/)
     let currentMonthCols: MonthColMap[] = []
+    let hasWaCol = false
 
     for (let i = 0; i < lines.length; i++) {
       const lineStr = lines[i].trim()
@@ -226,14 +250,23 @@ async function seedTahfidz2024() {
       const c0 = (cols[0] || "").toUpperCase()
       const c1 = (cols[1] || "").toUpperCase()
 
-      // Detect Header Row
+      // Header Row
       if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH") || c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) {
         if (c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) {
+          let monthStartIdx = 4
+          if (cols[2] && cols[2].toUpperCase().includes("WA")) {
+            hasWaCol = true
+            monthStartIdx = 5
+          } else {
+            hasWaCol = false
+            monthStartIdx = 4
+          }
+
           const monthCols: MonthColMap[] = []
           let curYear = batchYear
           let prevMonthNum = 0
 
-          for (let cIdx = 4; cIdx < cols.length; cIdx += 2) {
+          for (let cIdx = monthStartIdx; cIdx < cols.length; cIdx += 2) {
             const rawMName = cols[cIdx]?.trim().toUpperCase()
             if (!rawMName || !MONTH_MAP[rawMName]) continue
             const monthNum = MONTH_MAP[rawMName]
@@ -259,26 +292,35 @@ async function seedTahfidz2024() {
       }
 
       let rawNis = (cols[1] || "").trim()
-      let rawNama = (cols[2] || "").trim()
-      let rawKelompok = (cols[3] || "").trim()
+      let rawWa = ""
+      let rawNama = ""
+      let rawKelompok = ""
+
+      if (hasWaCol) {
+        rawWa = (cols[2] || "").trim()
+        rawNama = (cols[3] || "").trim()
+        rawKelompok = (cols[4] || "").trim()
+      } else {
+        rawNama = (cols[2] || "").trim()
+        rawKelompok = (cols[3] || "").trim()
+      }
 
       if (!rawNama && !rawNis) continue
 
-      const finalNis = cleanNis(rawNis) || `DIBUAT_T${String(batchMonth).padStart(2, "0")}${String(batchYear).slice(-2)}_${i}`
-
-      // Format Nama Kelompok
-      let kelompokNama = rawKelompok
-      if (rawKelompok) {
-        if (/^\d+$/.test(rawKelompok)) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        } else if (!rawKelompok.toLowerCase().startsWith("kelompok")) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        }
-      } else {
-        kelompokNama = "Kelompok 20"
+      let finalNis = cleanNis(rawNis)
+      if (!finalNis) {
+        const prefix = extractKelompokPrefix(rawKelompok)
+        finalNis = `${prefix}-${String(i).padStart(2, "0")}`
+      } else if (globalNisSeen.has(finalNis)) {
+        finalNis = `SAMA-NIS-${finalNis}`
       }
+      globalNisSeen.add(finalNis)
+
+      const cleanWa = cleanWhatsApp(rawWa)
+      const kelompokNamaAsli = rawKelompok.trim() || "Kelompok Tahfidz"
 
       // Cari bulan pertama pembayaran SPP santri (untuk bulanMulaiSpp & tanggalDaftar)
+      // Logika Late Payment Start: Bulan kosong di awal diset ke bulan pertama bayar aktif!
       let startSppDate = new Date(Date.UTC(batchYear, batchMonth - 1, 1))
       for (const mCol of currentMonthCols) {
         const dateStr = cols[mCol.colIdx]?.trim()
@@ -292,29 +334,30 @@ async function seedTahfidz2024() {
         }
       }
 
-      // KELOMPOK: Terikat ke mainPeriodeId (Periode Utama Batch CSV Ini!)
+      // KELOMPOK: Preservasi nama asli CSV, pencarian idempotent
       let targetKelompok = await prisma.kelompok.findFirst({
-        where: { nama: kelompokNama, kelasId: targetKelas.id, periodeId: mainPeriodeId }
+        where: { nama: kelompokNamaAsli, kelasId: targetKelas.id, periodeId: mainPeriodeId }
       })
 
       if (!targetKelompok) {
         targetKelompok = await prisma.kelompok.create({
           data: {
-            nama: kelompokNama,
+            nama: kelompokNamaAsli,
             kelasId: targetKelas.id,
             periodeId: mainPeriodeId,
-            prefixNis: rawKelompok || "20",
+            prefixNis: extractKelompokPrefix(rawKelompok),
             kapasitas: 10
           }
         })
         console.log(`   ✨ Kelompok Dibuat: ${targetKelompok.nama} (Periode: ${mainPeriode?.nama})`)
       }
 
-      // SISWA: Terikat ke mainPeriodeId (Periode Utama Batch CSV Ini!)
+      // SISWA: Terikat ke mainPeriodeId
       const student = await prisma.siswa.upsert({
         where: { nis: finalNis },
         update: {
           nama: rawNama,
+          whatsapp: cleanWa,
           status: StatusSiswa.Aktif,
           tanggalDaftar: startSppDate,
           bulanMulaiSpp: startSppDate,
@@ -326,7 +369,7 @@ async function seedTahfidz2024() {
           jenisKelamin: Gender.Perempuan,
           ttl: "-",
           alamat: "-",
-          whatsapp: "",
+          whatsapp: cleanWa,
           status: StatusSiswa.Aktif,
           tanggalDaftar: startSppDate,
           bulanMulaiSpp: startSppDate,
@@ -349,7 +392,7 @@ async function seedTahfidz2024() {
 
       totalSiswaSeeded++
 
-      // Transaksi SPP
+      // Transaksi SPP: Hanya buat record pembayaran jika ada tanggal & nominal valid
       for (const mCol of currentMonthCols) {
         const dateStr = cols[mCol.colIdx]?.trim()
         const amountStr = cols[mCol.colIdx + 1]?.trim()
@@ -360,7 +403,7 @@ async function seedTahfidz2024() {
         if (isNaN(nominal) || nominal <= 0) continue
 
         const txDate = parseTransactionDate(dateStr, mCol.monthNum, mCol.year)
-        const paymentId = `TRX-2024-${student.nis}-${mCol.year}-${String(mCol.monthNum).padStart(2, "0")}`
+        const paymentId = `TRX-TAHFIDZ-2024-${student.nis}-${mCol.year}-${String(mCol.monthNum).padStart(2, "0")}`
 
         const payment = await prisma.pembayaran.create({
           data: {
@@ -370,7 +413,7 @@ async function seedTahfidz2024() {
             tanggal: txDate,
             keterangan: `Pembayaran SPP ${mCol.monthName} ${mCol.year}`,
             pengirim: student.nama,
-            catatan: `Seeded dari batch 2024 (${fileName})`,
+            catatan: `Seeded dari Tahsin Tahfidz batch 2024 (${fileName})`,
             status: StatusPembayaran.Tervalidasi,
             validatedBy: "admin@tahsin.com",
             validatedAt: txDate
@@ -391,12 +434,12 @@ async function seedTahfidz2024() {
         totalNominalSeeded += nominal
       }
 
-      console.log(`   👤 [${totalSiswaSeeded}] Santri: ${student.nis} - ${student.nama} ➔ SPP Mulai: ${startSppDate.toISOString().slice(0, 7)} (${targetKelompok.nama} | ${mainPeriode?.nama})`)
+      console.log(`   👤 [${totalSiswaSeeded}] Santri: ${student.nis} - ${student.nama} (WA: ${student.whatsapp || "-"}) ➔ SPP Mulai: ${startSppDate.toISOString().slice(0, 7)} (${targetKelompok.nama} | ${mainPeriode?.nama})`)
     }
   }
 
   console.log("\n==========================================================")
-  console.log("🎉 SEEDING DATA TAHFIDZ 2024 BERHASIL SELESAI SUKSES!")
+  console.log("🎉 SEEDING DATA KELAS TAHSIN TAHFIDZ 2024 BERHASIL SELESAI SUKSES!")
   console.log("==========================================================")
   console.log(`📊 Ringkasan Data Ter-seed:`)
   console.log(`   ├─ Total Berkas CSV     : ${FILES_2024.length} File`)

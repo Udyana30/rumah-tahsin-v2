@@ -102,7 +102,9 @@ const FILES_2026 = [
   { fileName: "568-584 (APRIL) #52.csv", batchMonth: 4, batchYear: 2026, expectedPeriodeName: "Angkatan 52 (April 2026)" },
   { fileName: "585-603 (MEI) #53.csv", batchMonth: 5, batchYear: 2026, expectedPeriodeName: "Angkatan 53 (Mei 2026)" },
   { fileName: "604-622 (JUNI) #54.csv", batchMonth: 6, batchYear: 2026, expectedPeriodeName: "Angkatan 54 (Juni 2026)" },
-  { fileName: "623-643 (JULI) #55.csv", batchMonth: 7, batchYear: 2026, expectedPeriodeName: "Angkatan 55 (Juli 2026)" }
+  { fileName: "623-643 (JULI) #55.csv", batchMonth: 7, batchYear: 2026, expectedPeriodeName: "Angkatan 55 (Juli 2026)" },
+  { fileName: "644-664 (AGUSTUS) #56.csv", batchMonth: 8, batchYear: 2026, expectedPeriodeName: "Angkatan 56 (Agustus 2026)" },
+  { fileName: "665-684 (SEPTEMBER) #57.csv", batchMonth: 9, batchYear: 2026, expectedPeriodeName: "Angkatan 57 (September 2026)" }
 ]
 
 async function seedDasar2026() {
@@ -124,14 +126,14 @@ async function seedDasar2026() {
   console.log(`📋 Membaca ${allPeriodes.length} periode pendaftaran dari database...`)
 
   function findBatchPeriode(batchMonth: number, batchYear: number, expectedName: string): string {
-    const byName = allPeriodes.find(p => p.nama === expectedName)
-    if (byName) return byName.id
-
     const byMonthYear = allPeriodes.find(p => {
       if (!p.bulanMulaiSpp) return false
       return p.bulanMulaiSpp.getUTCFullYear() === batchYear && (p.bulanMulaiSpp.getUTCMonth() + 1) === batchMonth
     })
     if (byMonthYear) return byMonthYear.id
+
+    const byName = allPeriodes.find(p => p.nama === expectedName)
+    if (byName) return byName.id
 
     return allPeriodes[0].id
   }
@@ -285,17 +287,8 @@ async function seedDasar2026() {
       }
       globalNisSeen.add(finalNis)
 
-      // Format Nama Kelompok
-      let kelompokNama = rawKelompok
-      if (rawKelompok) {
-        if (/^\d+$/.test(rawKelompok)) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        } else if (!rawKelompok.toLowerCase().startsWith("kelompok")) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        }
-      } else {
-        kelompokNama = "Kelompok D49"
-      }
+      // Format Nama Kelompok (Menggunakan kode murni dari CSV tanpa prefix "Kelompok ")
+      let kelompokNama = rawKelompok ? rawKelompok.trim() : "D49"
 
       // Cari bulan pertama pembayaran SPP santri (untuk bulanMulaiSpp & tanggalDaftar)
       let startSppDate = new Date(Date.UTC(batchYear, batchMonth - 1, 1))

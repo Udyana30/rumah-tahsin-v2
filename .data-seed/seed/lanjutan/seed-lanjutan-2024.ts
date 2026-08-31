@@ -62,13 +62,27 @@ function parseCSVLine(line: string): string[] {
 
 function cleanNis(raw: string): string {
   if (!raw) return ""
-  let s = raw.trim()
-  if (s.toUpperCase().startsWith("NIS :")) {
-    s = s.substring(5).trim()
-  } else if (s.toUpperCase().startsWith("NIS:")) {
-    s = s.substring(4).trim()
+  return raw.replace(/^(NIS|NIM)\s*:\s*/i, "").trim()
+}
+
+function cleanWhatsApp(raw: string): string {
+  if (!raw) return ""
+  return raw.replace(/[^\d+]/g, "").trim()
+}
+
+function normalizeKelompokName(raw: string): string {
+  if (!raw) return "KL 01"
+  const clean = raw.trim().replace(/\s+/g, " ").toUpperCase()
+  const match = clean.match(/^([A-Z]+)\s*(\d+)$/)
+  if (match) {
+    return `${match[1]} ${match[2]}`
   }
-  return s
+  return clean
+}
+
+function extractKelompokPrefix(raw: string): string {
+  const norm = normalizeKelompokName(raw)
+  return norm.replace(/\s+/g, "")
 }
 
 function parseTransactionDate(dateStr: string, targetMonthNum: number, targetYear: number): Date {
@@ -156,27 +170,37 @@ async function seedLanjutan2024() {
   const existingNisSeen = new Set<string>()
   const targetNisSet = new Set<string>()
 
-  FILES_2024.forEach(({ fileName, batchMonth, batchYear }) => {
+  FILES_2024.forEach(({ fileName }) => {
     const filePath = path.join(baseDir, fileName)
     if (!fs.existsSync(filePath)) return
     const content = fs.readFileSync(filePath, "utf-8")
     const lines = content.split(/\r?\n/)
+
+    let hasWa = false
 
     lines.forEach((lineStr, i) => {
       if (!lineStr.trim()) return
       const cols = parseCSVLine(lineStr)
       const c0 = (cols[0] || "").toUpperCase()
       const c1 = (cols[1] || "").toUpperCase()
-      if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH") || c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) return
+
+      if (c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) {
+        if (cols[2] && cols[2].toUpperCase().includes("WA")) hasWa = true
+        return
+      }
+      if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH")) return
       if (cols.slice(4).some(col => col.toUpperCase().includes("TANGGAL") || col.toUpperCase().includes("JUMLAH"))) return
 
       let rawNis = (cols[1] || "").trim()
-      let rawNama = (cols[2] || "").trim()
+      let rawNama = hasWa ? (cols[3] || "").trim() : (cols[2] || "").trim()
+      let rawKelompok = hasWa ? (cols[4] || "").trim() : (cols[3] || "").trim()
+
       if (!rawNama && !rawNis) return
 
       let cleaned = cleanNis(rawNis)
       if (!cleaned) {
-        cleaned = `DIBUAT_KL${String(batchMonth).padStart(2, "0")}${String(batchYear).slice(-2)}_${i}`
+        const prefix = extractKelompokPrefix(rawKelompok)
+        cleaned = `${prefix}-${String(i).padStart(2, "0")}`
       } else if (existingNisSeen.has(cleaned)) {
         cleaned = `CLON-${cleaned}`
       }
@@ -226,6 +250,7 @@ async function seedLanjutan2024() {
     const content = fs.readFileSync(filePath, "utf-8")
     const lines = content.split(/\r?\n/)
     let currentMonthCols: MonthColMap[] = []
+    let hasWaCol = false
 
     for (let i = 0; i < lines.length; i++) {
       const lineStr = lines[i].trim()
@@ -237,11 +262,20 @@ async function seedLanjutan2024() {
       // Header Row
       if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH") || c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) {
         if (c1 === "NIS" || (c0 === "NO" && c1 === "NIS")) {
+          let monthStartIdx = 4
+          if (cols[2] && cols[2].toUpperCase().includes("WA")) {
+            hasWaCol = true
+            monthStartIdx = 5
+          } else {
+            hasWaCol = false
+            monthStartIdx = 4
+          }
+
           const monthCols: MonthColMap[] = []
           let curYear = batchYear
           let prevMonthNum = 0
 
-          for (let cIdx = 4; cIdx < cols.length; cIdx += 2) {
+          for (let cIdx = monthStartIdx; cIdx < cols.length; cIdx += 2) {
             const rawMName = cols[cIdx]?.trim().toUpperCase()
             if (!rawMName || !MONTH_MAP[rawMName]) continue
             const monthNum = MONTH_MAP[rawMName]
@@ -267,30 +301,33 @@ async function seedLanjutan2024() {
       }
 
       let rawNis = (cols[1] || "").trim()
-      let rawNama = (cols[2] || "").trim()
-      let rawKelompok = (cols[3] || "").trim()
+      let rawWa = ""
+      let rawNama = ""
+      let rawKelompok = ""
+
+      if (hasWaCol) {
+        rawWa = (cols[2] || "").trim()
+        rawNama = (cols[3] || "").trim()
+        rawKelompok = (cols[4] || "").trim()
+      } else {
+        rawNama = (cols[2] || "").trim()
+        rawKelompok = (cols[3] || "").trim()
+      }
 
       if (!rawNama && !rawNis) continue
 
       let finalNis = cleanNis(rawNis)
       if (!finalNis) {
-        finalNis = `DIBUAT_KL${String(batchMonth).padStart(2, "0")}${String(batchYear).slice(-2)}_${i}`
+        const prefix = extractKelompokPrefix(rawKelompok)
+        finalNis = `${prefix}-${String(i).padStart(2, "0")}`
       } else if (globalNisSeen.has(finalNis)) {
         finalNis = `CLON-${finalNis}`
       }
       globalNisSeen.add(finalNis)
 
-      // Format Nama Kelompok
-      let kelompokNama = rawKelompok
-      if (rawKelompok) {
-        if (/^\d+$/.test(rawKelompok)) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        } else if (!rawKelompok.toLowerCase().startsWith("kelompok") && !rawKelompok.toLowerCase().startsWith("kl")) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        }
-      } else {
-        kelompokNama = "Kelompok KL11"
-      }
+      const cleanWa = cleanWhatsApp(rawWa)
+      const kelompokNama = normalizeKelompokName(rawKelompok)
+      const kelompokPrefix = extractKelompokPrefix(rawKelompok)
 
       // Cari bulan pertama pembayaran SPP santri (untuk bulanMulaiSpp & tanggalDaftar)
       let startSppDate = new Date(Date.UTC(batchYear, batchMonth - 1, 1))
@@ -317,7 +354,7 @@ async function seedLanjutan2024() {
             nama: kelompokNama,
             kelasId: targetKelas.id,
             periodeId: mainPeriodeId,
-            prefixNis: rawKelompok || "KL",
+            prefixNis: kelompokPrefix,
             kapasitas: 10
           }
         })
@@ -329,6 +366,7 @@ async function seedLanjutan2024() {
         where: { nis: finalNis },
         update: {
           nama: rawNama,
+          whatsapp: cleanWa,
           status: StatusSiswa.Aktif,
           tanggalDaftar: startSppDate,
           bulanMulaiSpp: startSppDate,
@@ -340,7 +378,7 @@ async function seedLanjutan2024() {
           jenisKelamin: Gender.Perempuan,
           ttl: "-",
           alamat: "-",
-          whatsapp: "",
+          whatsapp: cleanWa,
           status: StatusSiswa.Aktif,
           tanggalDaftar: startSppDate,
           bulanMulaiSpp: startSppDate,
@@ -405,7 +443,7 @@ async function seedLanjutan2024() {
         totalNominalSeeded += nominal
       }
 
-      console.log(`   👤 [${totalSiswaSeeded}] Santri: ${student.nis} - ${student.nama} ➔ SPP Mulai: ${startSppDate.toISOString().slice(0, 7)} (${targetKelompok.nama} | ${mainPeriode?.nama})`)
+      console.log(`   👤 [${totalSiswaSeeded}] Santri: ${student.nis} - ${student.nama} (WA: ${student.whatsapp || "-"}) ➔ SPP Mulai: ${startSppDate.toISOString().slice(0, 7)} (${targetKelompok.nama} | ${mainPeriode?.nama})`)
     }
   }
 

@@ -121,14 +121,14 @@ async function seedDasar2024() {
   console.log(`📋 Membaca ${allPeriodes.length} periode pendaftaran dari database...`)
 
   function findBatchPeriode(batchMonth: number, batchYear: number, expectedName: string): string {
-    const byName = allPeriodes.find(p => p.nama === expectedName)
-    if (byName) return byName.id
-
     const byMonthYear = allPeriodes.find(p => {
       if (!p.bulanMulaiSpp) return false
       return p.bulanMulaiSpp.getUTCFullYear() === batchYear && (p.bulanMulaiSpp.getUTCMonth() + 1) === batchMonth
     })
     if (byMonthYear) return byMonthYear.id
+
+    const byName = allPeriodes.find(p => p.nama === expectedName)
+    if (byName) return byName.id
 
     return allPeriodes[0].id
   }
@@ -282,17 +282,8 @@ async function seedDasar2024() {
       }
       globalNisSeen.add(finalNis)
 
-      // Format Nama Kelompok
-      let kelompokNama = rawKelompok
-      if (rawKelompok) {
-        if (/^\d+$/.test(rawKelompok)) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        } else if (!rawKelompok.toLowerCase().startsWith("kelompok")) {
-          kelompokNama = `Kelompok ${rawKelompok}`
-        }
-      } else {
-        kelompokNama = "Kelompok D32"
-      }
+      // Format Nama Kelompok (Menggunakan kode murni dari CSV tanpa prefix "Kelompok ")
+      let kelompokNama = rawKelompok ? rawKelompok.trim() : "D32"
 
       // Cari bulan pertama pembayaran SPP santri (untuk bulanMulaiSpp & tanggalDaftar)
       let startSppDate = new Date(Date.UTC(batchYear, batchMonth - 1, 1))
