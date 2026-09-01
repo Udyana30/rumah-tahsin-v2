@@ -5,9 +5,9 @@ import { Calendar, UserRoundX, Info } from "lucide-react"
 import { StudentPaymentStatusResponse } from "../types/spp.types"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { INDO_MONTHS_SHORT } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 
-const BULAN_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 6 }, (_, i) => String(currentYear - 3 + i))
 
@@ -75,18 +75,30 @@ function PreRegResponsiveGrid({ preRegCount, registrationLabel }: { preRegCount:
 
   if (preRegCount <= 0) return null
 
-  const colSpan = Math.min(cols, preRegCount)
-  const rowSpan = rows.length
+  // Determine row and column span for floating overlay text so it NEVER overlaps active month cards
+  const fullRowsCount = rows.filter((r) => r.span === cols).length
+  const overlayRowSpan = fullRowsCount > 0 ? fullRowsCount : 1
+  const overlayColSpan = fullRowsCount > 0 ? cols : Math.min(cols, preRegCount)
 
   return (
     <>
       {rows.map((row, idx) => {
         const isFirst = idx === 0
         const isLast = idx === rows.length - 1
+        const nextSpan = !isLast ? rows[idx + 1].span : 0
+
         const borderTop = isFirst ? "border-t" : ""
         const borderBottom = isLast ? "border-b" : ""
         const borderSides = "border-l border-r"
         const borderClass = `${borderTop} ${borderBottom} ${borderSides} border-dashed border-slate-300/70 dark:border-slate-700/60`
+
+        // Corner rounding logic matching Bendahara page: straight/flush inside, rounded only on outer boundaries
+        const roundTL = isFirst ? "rounded-tl-xl" : "rounded-tl-none"
+        const roundTR = isFirst || row.span < cols ? "rounded-tr-xl" : "rounded-tr-none"
+        const roundBL = isLast ? "rounded-bl-xl" : "rounded-bl-none"
+        const roundBR = isLast || nextSpan < cols ? "rounded-br-xl" : "rounded-br-none"
+        const roundClass = `${roundTL} ${roundTR} ${roundBL} ${roundBR}`
+
         const marginClass = !isFirst ? "-mt-2" : ""
 
         return (
@@ -94,15 +106,15 @@ function PreRegResponsiveGrid({ preRegCount, registrationLabel }: { preRegCount:
             key={row.rowIndex}
             style={{ gridColumn: `span ${row.span} / span ${row.span}` }}
             title={`Belum Terdaftar (Terdaftar mulai ${registrationLabel})`}
-            className={`bg-slate-200/40 dark:bg-slate-800/20 rounded-xl ${borderClass} ${marginClass} min-h-[58px] select-none transition-all duration-150`}
+            className={`bg-slate-200/40 dark:bg-slate-800/20 ${roundClass} ${borderClass} ${marginClass} min-h-[58px] select-none transition-all duration-150`}
           />
         )
       })}
 
       <div
         style={{
-          gridColumn: `1 / span ${colSpan}`,
-          gridRow: `1 / span ${rowSpan}`,
+          gridColumn: `1 / span ${overlayColSpan}`,
+          gridRow: `1 / span ${overlayRowSpan}`,
         }}
         className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center gap-1 z-10 select-none"
       >
@@ -127,26 +139,33 @@ export function SppMonthStatusGrid({
   // Map month index (0..11) to payment status (0: Belum, 1: Lunas, 2: Menunggu)
   const rawPaymentMap = React.useMemo(() => {
     const map = Array(12).fill(0)
-    if (!paymentStatus) return map
+    if (!paymentStatus?.payments) return map
 
-    paymentStatus.payments.forEach((p) => {
-      p.bulan.forEach((bStr) => {
+    const sorted = [...paymentStatus.payments].sort(
+      (a, b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime()
+    )
+    for (const p of sorted) {
+      if (!p.bulan || !Array.isArray(p.bulan)) continue
+      for (const bStr of p.bulan) {
         const parts = bStr.trim().split(" ")
-        const monthName = parts[0]
+        const mName = parts[0]
         const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
         if (yr === targetYearNum) {
-          const idx = BULAN_SHORT.findIndex((m) => m.toLowerCase() === monthName.slice(0, 3).toLowerCase())
+          const idx = INDO_MONTHS_SHORT.findIndex(
+            (m) => m.toLowerCase() === mName.slice(0, 3).toLowerCase()
+          )
           if (idx !== -1) {
             if (p.status === "Tervalidasi") {
               map[idx] = 1
             } else if (p.status === "Menunggu" && map[idx] !== 1) {
               map[idx] = 2
+            } else if (p.status === "Ditolak" && map[idx] !== 1) {
+              map[idx] = 0
             }
           }
         }
-      })
-    })
-
+      }
+    }
     return map
   }, [paymentStatus, targetYearNum])
 
@@ -159,7 +178,7 @@ export function SppMonthStatusGrid({
 
   // Evaluated status map for 12 months taking study history (Cuti, Lulus, Keluar) into account
   const monthDetails = React.useMemo(() => {
-    return BULAN_SHORT.map((bName, idx) => {
+    return INDO_MONTHS_SHORT.map((bName, idx) => {
       const isBeforeReg = isBeforeRegistration(studentTanggalDaftar, targetYearNum, idx)
       const rawPay = rawPaymentMap[idx]
       const classStatus = getStudentClassStatusInMonth(studentData, targetYearNum, idx, studentData.kelas)

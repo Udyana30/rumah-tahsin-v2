@@ -39,6 +39,7 @@ export interface StudentPaymentRecord {
   id: string
   total: number
   keterangan: string | null
+  catatan?: string | null
   tanggal: string
   buktiPath: string | null
   pengirim: string | null

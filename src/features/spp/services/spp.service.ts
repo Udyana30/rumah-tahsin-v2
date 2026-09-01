@@ -137,6 +137,7 @@ export class SppService {
         id: p.id,
         total: p.total,
         keterangan: p.keterangan,
+        catatan: p.catatan,
         tanggal: p.tanggal.toISOString(),
         buktiPath: p.buktiPath,
         pengirim: p.pengirim,

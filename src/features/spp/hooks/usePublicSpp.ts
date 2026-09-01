@@ -12,8 +12,7 @@ import {
   SubmitSppPaymentResponse
 } from "../types/spp.types"
 
-const BULAN_LBL = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
-const BULAN_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+import { INDO_MONTHS_LONG, INDO_MONTHS_SHORT } from "@/utils/date-utils"
 
 export function usePublicSpp() {
   const currentYear = new Date().getFullYear()
@@ -34,6 +33,7 @@ export function usePublicSpp() {
   const [paymentStatus, setPaymentStatus] = useState<StudentPaymentStatusResponse | null>(null)
   const [rekeningList, setRekeningList] = useState<PublicBankAccount[]>([])
   const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false)
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
   const [adminPhone, setAdminPhone] = useState<string>("6285857831087")
 
   // Payment Form State
@@ -163,6 +163,24 @@ export function usePublicSpp() {
     }
   }
 
+  // Refresh payment status data for current selected student quietly (no UI unmount, no success toast)
+  const handleRefreshStudent = async () => {
+    if (!selectedStudent || isRefreshing) return
+    setIsRefreshing(true)
+    try {
+      const res = await fetch(`/api/public/status-pembayaran/${selectedStudent.nis}`)
+      if (!res.ok) throw new Error("Gagal menyegarkan rincian status SPP")
+      const data: StudentPaymentStatusResponse = await res.json()
+      setPaymentStatus(data)
+    } catch (err: any) {
+      toast.error(err.message || "Gagal menyegarkan data siswa")
+    } finally {
+      setTimeout(() => {
+        setIsRefreshing(false)
+      }, 300)
+    }
+  }
+
   // Store proof file locally (no remote Cloudinary upload yet until form submission)
   const handleUploadBukti = (file: File) => {
     if (file.size > 5 * 1024 * 1024) {
@@ -188,24 +206,36 @@ export function usePublicSpp() {
     const regYear = regDate && !isNaN(regDate.getTime()) ? regDate.getFullYear() : null
     const regMonth = regDate && !isNaN(regDate.getTime()) ? regDate.getMonth() : null
 
-    const paidMap: Record<number, number> = {}
-    if (paymentStatus) {
-      paymentStatus.payments.forEach((p) => {
-        p.bulan.forEach((bStr) => {
+    const paidMap = Array(12).fill(0)
+    if (paymentStatus?.payments) {
+      const sorted = [...paymentStatus.payments].sort(
+        (a, b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime()
+      )
+      for (const p of sorted) {
+        if (!p.bulan || !Array.isArray(p.bulan)) continue
+        for (const bStr of p.bulan) {
           const parts = bStr.trim().split(" ")
-          const monthName = parts[0]
+          const mName = parts[0]
           const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
           if (yr === targetYr) {
-            const idx = BULAN_SHORT.findIndex((m) => m.toLowerCase() === monthName.slice(0, 3).toLowerCase())
+            const idx = INDO_MONTHS_SHORT.findIndex(
+              (m) => m.toLowerCase() === mName.slice(0, 3).toLowerCase()
+            )
             if (idx !== -1) {
-              paidMap[idx] = p.status === "Tervalidasi" ? 1 : 2
+              if (p.status === "Tervalidasi") {
+                paidMap[idx] = 1
+              } else if (p.status === "Menunggu" && paidMap[idx] !== 1) {
+                paidMap[idx] = 2
+              } else if (p.status === "Ditolak" && paidMap[idx] !== 1) {
+                paidMap[idx] = 0 // Revert to unpaid so rejected month can be paid again
+              }
             }
           }
-        })
-      })
+        }
+      }
     }
 
-    return BULAN_SHORT.map((shortName, idx) => {
+    return INDO_MONTHS_SHORT.map((shortName, idx) => {
       const isBeforeReg = regYear !== null && regMonth !== null && (targetYr < regYear || (targetYr === regYear && idx < regMonth))
       const classStatus = getStudentClassStatusInMonth(studentObj, targetYr, idx, selectedStudent.kelas)
 
@@ -220,7 +250,7 @@ export function usePublicSpp() {
       return {
         index: idx,
         shortName,
-        fullName: BULAN_LBL[idx],
+        fullName: INDO_MONTHS_LONG[idx],
         type
       }
     })
@@ -233,14 +263,14 @@ export function usePublicSpp() {
 
   // Toggle month selection (Sequential constraint)
   const toggleMonthSelection = (shortName: string) => {
-    const monthIdx = BULAN_SHORT.indexOf(shortName)
+    const monthIdx = INDO_MONTHS_SHORT.indexOf(shortName)
     const isAlreadySelected = selectedMonths.includes(shortName)
 
     if (isAlreadySelected) {
       const idxInSelected = selectedMonths.indexOf(shortName)
       setSelectedMonths(selectedMonths.slice(0, idxInSelected))
     } else {
-      const selectedIndices = selectedMonths.map((m) => BULAN_SHORT.indexOf(m))
+      const selectedIndices = selectedMonths.map((m) => INDO_MONTHS_SHORT.indexOf(m))
       let nextExpectedIndex = -1
 
       if (selectedIndices.length === 0) {
@@ -307,7 +337,11 @@ export function usePublicSpp() {
         setIsUploading(false)
       }
 
-      const formattedMonthStrings = selectedMonths.map((m) => `${m} ${paymentYear}`)
+      const formattedMonthStrings = selectedMonths.map((m) => {
+        const idx = INDO_MONTHS_SHORT.indexOf(m)
+        const fullMonth = idx !== -1 ? INDO_MONTHS_LONG[idx] : m
+        return `${fullMonth} ${paymentYear}`
+      })
       const total = selectedMonths.length * selectedStudent.biaya
 
       const res = await fetch("/api/portal/pembayaran", {
@@ -382,6 +416,7 @@ export function usePublicSpp() {
     paymentStatus,
     rekeningList,
     isLoadingDetails,
+    isRefreshing,
     selectedYear,
     setSelectedYear,
     paymentYear,
@@ -406,6 +441,7 @@ export function usePublicSpp() {
     handleSelectKelas,
     handleSelectKelompok,
     handleSelectStudent,
+    handleRefreshStudent,
     handleUploadBukti,
     toggleMonthSelection,
     handleSubmitPayment,

@@ -5,6 +5,8 @@ import { History, CheckCircle2, Clock, XCircle, ChevronRight, FileImage } from "
 import { StudentPaymentRecord } from "../types/spp.types"
 import { Pagination } from "@/components/ui/pagination"
 
+import { INDO_MONTHS_LONG, INDO_MONTHS_SHORT } from "@/utils/date-utils"
+
 interface SppHistorySectionProps {
   payments: StudentPaymentRecord[]
 }
@@ -13,6 +15,15 @@ const cleanMonthStr = (str: string) => {
   if (!str) return ""
   // Deduplicate consecutive repeated terms like "2026 2026"
   const parts = str.trim().split(/\s+/)
+  if (parts.length > 0) {
+    const idx = INDO_MONTHS_SHORT.findIndex(
+      (m) => m.toLowerCase() === parts[0].slice(0, 3).toLowerCase()
+    )
+    if (idx !== -1) {
+      parts[0] = INDO_MONTHS_LONG[idx]
+    }
+  }
+
   const uniqueParts: string[] = []
   for (const p of parts) {
     if (!uniqueParts.includes(p)) {
@@ -41,7 +52,7 @@ export function SppHistorySection({ payments }: SppHistorySectionProps) {
   const formatDate = (isoStr: string) => {
     try {
       const d = new Date(isoStr)
-      return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+      return d.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
     } catch {
       return isoStr
     }
@@ -164,7 +175,22 @@ export function SppHistorySection({ payments }: SppHistorySectionProps) {
                       </div>
                     </div>
 
-                    {p.keterangan && (
+                    {p.status === "Ditolak" && (
+                      <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-[11px] font-medium space-y-1 my-1">
+                        <span className="font-bold flex items-center gap-1 text-[10px] uppercase tracking-wider">
+                          <XCircle className="w-3.5 h-3.5 shrink-0" /> Pembayaran Ditolak Bendahara
+                        </span>
+                        {p.catatan || p.keterangan ? (
+                          <p className="text-foreground/90 font-semibold">{p.catatan || p.keterangan}</p>
+                        ) : (
+                          <p className="text-muted-foreground/80 italic">
+                            Silakan lakukan pengajuan pembayaran ulang pada tab Pembayaran SPP.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {p.keterangan && p.status !== "Ditolak" && (
                       <div className="pt-1">
                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
                           Catatan / Keterangan

@@ -13,7 +13,8 @@ import { SppSuccessView } from "./components/SppSuccessView"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { IconUserSwitch } from "@/components/icons"
-import { Sun, Moon, CreditCard, History } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { Sun, Moon, CreditCard, History, RefreshCw } from "lucide-react"
 
 export function SppPublicFeature() {
   const { setTheme, resolvedTheme } = useTheme()
@@ -40,6 +41,7 @@ export function SppPublicFeature() {
     paymentStatus,
     rekeningList,
     isLoadingDetails,
+    isRefreshing,
     selectedYear,
     setSelectedYear,
     paymentYear,
@@ -61,6 +63,7 @@ export function SppPublicFeature() {
     handleSelectKelas,
     handleSelectKelompok,
     handleSelectStudent,
+    handleRefreshStudent,
     handleUploadBukti,
     toggleMonthSelection,
     handleSubmitPayment,
@@ -199,14 +202,27 @@ export function SppPublicFeature() {
                 <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">
                   Profil Siswa Terpilih
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsSearchOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card dark:bg-[#161c28] border border-primary/30 text-primary font-bold text-xs shadow-xs hover:bg-primary/10 transition-all cursor-pointer select-none active:scale-95"
-                >
-                  <IconUserSwitch className="w-3.5 h-3.5 text-primary shrink-0" />
-                  <span>{isSearchOpen ? "Sembunyikan Pencarian" : "Ganti Siswa"}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsSearchOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card dark:bg-[#161c28] border border-primary/30 text-primary font-bold text-xs shadow-xs hover:bg-primary/10 transition-all cursor-pointer select-none active:scale-95"
+                  >
+                    <IconUserSwitch className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span>{isSearchOpen ? "Sembunyikan Pencarian" : "Ganti Siswa"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleRefreshStudent}
+                    disabled={isRefreshing || isLoadingDetails}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card dark:bg-[#161c28] border border-primary/30 text-primary font-bold text-xs shadow-xs hover:bg-primary/10 transition-all cursor-pointer select-none active:scale-95 disabled:opacity-50"
+                    title="Refresh Data Siswa"
+                  >
+                    <RefreshCw className={cn("w-3.5 h-3.5 text-primary shrink-0 transition-transform duration-500", isRefreshing && "animate-spin")} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
               </div>
               <SppStudentSummaryCard student={selectedStudent} />
             </div>
