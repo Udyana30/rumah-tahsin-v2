@@ -64,32 +64,36 @@ export function PembayaranTerbaruTab() {
 
   // Filter & Sort States
   const [searchQuery, setSearchQuery] = React.useState("")
-  const [debouncedSearch, setDebouncedSearch] = React.useState("")
+  const [submittedSearch, setSubmittedSearch] = React.useState("")
   const [selectedClass, setSelectedClass] = React.useState("all")
   const [selectedGroup, setSelectedGroup] = React.useState("all")
   const [sortOrder, setSortOrder] = React.useState<"desc" | "asc">("desc")
   const [page, setPage] = React.useState(1)
   const [limit, setLimit] = React.useState(30)
 
-  // Debounce search query
+  const handleSearchSubmit = (val: string) => {
+    setSubmittedSearch(val)
+    setPage(1)
+  }
+
+  // Auto reset when input cleared
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery)
+    if (!searchQuery && submittedSearch) {
+      setSubmittedSearch("")
       setPage(1)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [searchQuery])
+    }
+  }, [searchQuery, submittedSearch])
 
   // Reset page when filters change
   React.useEffect(() => {
     setPage(1)
-  }, [selectedClass, selectedGroup, sortOrder])
+  }, [submittedSearch, selectedClass, selectedGroup, sortOrder])
 
   const { payments, total, isLoading, mutate, validatePayment, rejectPayment } = usePayments({
     page,
     limit,
     status: "Menunggu",
-    q: debouncedSearch,
+    q: submittedSearch,
     kelas: selectedClass,
     kelompok: selectedGroup,
     sortOrder
@@ -160,9 +164,10 @@ export function PembayaranTerbaruTab() {
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
             {/* Search Input */}
             <FilterSearchInput
-              placeholder="Cari Pembayaran..."
+              placeholder="Cari Pembayaran... (Tekan Enter)"
               value={searchQuery}
               onValueChange={setSearchQuery}
+              onSearch={handleSearchSubmit}
               containerClassName="flex-1 sm:w-64 min-w-[200px]"
             />
 

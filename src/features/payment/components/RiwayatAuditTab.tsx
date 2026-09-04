@@ -318,54 +318,84 @@ function AuditDetailDialog({ record, onClose, onCorrect }: AuditDetailDialogProp
 
             {/* Scrollable Content Area */}
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 min-h-0">
-              {/* Student profile card with class and group badges */}
-              <div className="rounded-xl border border-border/15 bg-foreground/[0.02] p-4 flex items-center gap-3">
-                <StudentAvatar nama={studentName} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-black text-foreground truncate">
-                    {studentName}
-                  </div>
-                  <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                    NIS: {studentNis}
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className="text-[9px] px-2 py-0.5 rounded bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20 font-bold select-none">
-                      {record.siswa?.siswaKelas?.[0]?.kelas?.nama || record.kelas || pd?.siswa?.siswaKelas?.[0]?.kelas?.nama || pd?.kelas || "—"}
-                    </span>
-                    <span className="text-[9px] px-2 py-0.5 rounded border border-border/30 text-foreground/75 font-bold select-none bg-muted/60 dark:bg-white/5">
-                      {record.siswa?.siswaKelompok?.[0]?.kelompok?.nama || record.kelompok || pd?.siswa?.siswaKelompok?.[0]?.kelompok?.nama || pd?.kelompok || "—"}
-                    </span>
+              {/* Student profile card with class and group badges + Konfirmasi WA button on far right */}
+              <div className="rounded-xl border border-border/15 bg-foreground/[0.02] p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <StudentAvatar nama={studentName} size="md" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-foreground truncate">
+                      {studentName}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                      NIS: {studentNis}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                      <span className="text-[9px] px-2 py-0.5 rounded bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20 font-bold select-none">
+                        {record.siswa?.siswaKelas?.[0]?.kelas?.nama || record.kelas || pd?.siswa?.siswaKelas?.[0]?.kelas?.nama || pd?.kelas || "—"}
+                      </span>
+                      <span className="text-[9px] px-2 py-0.5 rounded border border-border/30 text-foreground/75 font-bold select-none bg-muted/60 dark:bg-white/5">
+                        {record.siswa?.siswaKelompok?.[0]?.kelompok?.nama || record.kelompok || pd?.siswa?.siswaKelompok?.[0]?.kelompok?.nama || pd?.kelompok || "—"}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {/* Konfirmasi WA button on far right, vertically centered */}
+                {isRejected && (
+                  <div className="shrink-0 flex items-center">
+                    {waPhone ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-8.5 rounded-xl px-3.5 text-xs font-bold text-foreground border-border/30 bg-card hover:bg-muted shadow-sm transition-all"
+                      >
+                        <a
+                          href={waLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Kirim Konfirmasi WA Penolakan SPP"
+                        >
+                          <IconWhatsApp variant="outline" className="w-4 h-4 shrink-0 text-foreground" />
+                          <span>Konfirmasi WA</span>
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-[10px] text-muted-foreground italic font-medium bg-muted/40 px-2.5 py-1 rounded-lg border border-border/20">
+                        No. WA tidak ada
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Transaction Metadata (Responsive Grid, Text Left) */}
+              {/* Transaction Metadata Grid */}
               <div className="rounded-xl border border-border/10 p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-left">
-                  {/* Left: ID Transaksi */}
+                  {/* Row 1 Left: ID Transaksi */}
                   <div className="min-w-0">
                     <div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">
-                      ID Transaksi
+                      ID TRANSAKSI
                     </div>
                     <div className="text-foreground font-mono text-[11px] font-bold truncate">
-                      {record.trx_id || record.id}
+                      {record.trx_id || pd?.id || record.id}
                     </div>
                   </div>
 
-                  {/* Right: Waktu Verifikasi */}
+                  {/* Row 1 Right: Waktu Transaksi */}
                   <div className="min-w-0">
                     <div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">
-                      Waktu Verifikasi
+                      WAKTU TRANSAKSI
                     </div>
                     <div className="text-foreground font-mono font-bold text-[11px]">
-                      {formatDateTimeIndo(record.created_at)}
+                      {formatDateTimeIndo(pd?.tanggal || pd?.created_at || record.created_at)}
                     </div>
                   </div>
 
-                  {/* Bottom Left: Diverifikasi Oleh */}
+                  {/* Row 2 Left: Diverifikasi Oleh */}
                   <div className="min-w-0 border-t border-border/10 pt-2.5">
                     <div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">
-                      Diverifikasi Oleh
+                      DIVERIFIKASI OLEH
                     </div>
                     <div className="text-foreground font-black">{record.by}</div>
                     {record.by_email && (
@@ -373,32 +403,14 @@ function AuditDetailDialog({ record, onClose, onCorrect }: AuditDetailDialogProp
                     )}
                   </div>
 
-                  {/* Bottom Right: Konfirmasi WA (Aligned directly under Waktu Verifikasi column) */}
-                  <div className="min-w-0 border-t border-border/10 pt-2.5 flex items-start sm:items-center">
-                    {isRejected && (
-                      waPhone ? (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className="h-8 rounded-xl text-xs font-bold text-foreground hover:text-foreground"
-                        >
-                          <a
-                            href={waLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Kirim Konfirmasi WA Penolakan SPP"
-                          >
-                            <IconWhatsApp variant="outline" className="w-4 h-4 shrink-0 text-foreground" />
-                            <span>Konfirmasi WA</span>
-                          </a>
-                        </Button>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground italic font-medium bg-muted/40 px-2.5 py-1 rounded-lg border border-border/20">
-                          No. WA tidak ada
-                        </span>
-                      )
-                    )}
+                  {/* Row 2 Right: Waktu Verifikasi */}
+                  <div className="min-w-0 border-t border-border/10 pt-2.5">
+                    <div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-0.5">
+                      WAKTU VERIFIKASI
+                    </div>
+                    <div className="text-foreground font-mono font-bold text-[11px]">
+                      {formatDateTimeIndo(record.created_at)}
+                    </div>
                   </div>
                 </div>
 
@@ -584,7 +596,7 @@ export function RiwayatAuditTab() {
   const { groups } = useGroups()
 
   const [search, setSearch] = React.useState("")
-  const [debouncedSearch, setDebouncedSearch] = React.useState("")
+  const [submittedSearch, setSubmittedSearch] = React.useState("")
   const [selectedKelas, setSelectedKelas] = React.useState("all")
   const [selectedKelompok, setSelectedKelompok] = React.useState("all")
   const [selectedStatus, setSelectedStatus] = React.useState("all")
@@ -595,24 +607,28 @@ export function RiwayatAuditTab() {
   const [page, setPage] = React.useState(1)
   const [limit, setLimit] = React.useState(30)
 
-  // Debounce search query
+  const handleSearchSubmit = (val: string) => {
+    setSubmittedSearch(val)
+    setPage(1)
+  }
+
+  // Auto reset when search clear
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search)
+    if (!search && submittedSearch) {
+      setSubmittedSearch("")
       setPage(1)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [search])
+    }
+  }, [search, submittedSearch])
 
   // Reset page when filters change
   React.useEffect(() => {
     setPage(1)
-  }, [selectedKelas, selectedKelompok, selectedStatus, selectedValidator, sortOrder])
+  }, [submittedSearch, selectedKelas, selectedKelompok, selectedStatus, selectedValidator, sortOrder])
 
   const { logs, total, isLoading, correctAuditStatus } = useAuditLogs({
     page,
     limit,
-    q: debouncedSearch,
+    q: submittedSearch,
     action: selectedStatus,
     kelas: selectedKelas,
     kelompok: selectedKelompok,
@@ -647,8 +663,9 @@ export function RiwayatAuditTab() {
             <FilterSearchInput
               value={search}
               onValueChange={setSearch}
-              placeholder="Cari Audit..."
-              containerClassName="w-full sm:w-48"
+              onSearch={handleSearchSubmit}
+              placeholder="Cari Audit... (Tekan Enter)"
+              containerClassName="w-full sm:w-56"
             />
 
             {/* Filter Akademik Dialog */}

@@ -11,6 +11,57 @@ export interface AuditLogQueryOptions {
   sortOrder?: "asc" | "desc"
 }
 
+function parseDateQuery(q: string): { gte: Date; lte: Date } | null {
+  const clean = q.toLowerCase().trim()
+  
+  // Try YYYY-MM-DD
+  const isoMatch = clean.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (isoMatch) {
+    const y = parseInt(isoMatch[1], 10)
+    const m = parseInt(isoMatch[2], 10) - 1
+    const d = parseInt(isoMatch[3], 10)
+    return {
+      gte: new Date(Date.UTC(y, m, d, 0, 0, 0)),
+      lte: new Date(Date.UTC(y, m, d, 23, 59, 59, 999))
+    }
+  }
+
+  // Try DD-MM-YYYY or DD/MM/YYYY
+  const indoMatch = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/)
+  if (indoMatch) {
+    const d = parseInt(indoMatch[1], 10)
+    const m = parseInt(indoMatch[2], 10) - 1
+    const y = parseInt(indoMatch[3], 10)
+    return {
+      gte: new Date(Date.UTC(y, m, d, 0, 0, 0)),
+      lte: new Date(Date.UTC(y, m, d, 23, 59, 59, 999))
+    }
+  }
+
+  // Try "1 September" or "1 September 2026"
+  const monthMap: Record<string, number> = {
+    januari: 0, jan: 0, feb: 1, februari: 1, mar: 2, maret: 2, apr: 3, april: 3,
+    mei: 4, jun: 5, juni: 5, jul: 6, juli: 6, ags: 7, agustus: 7, sep: 8, september: 8,
+    okt: 9, oktober: 9, nov: 10, november: 10, des: 11, desember: 11
+  }
+
+  const textDateMatch = clean.match(/^(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?$/)
+  if (textDateMatch) {
+    const d = parseInt(textDateMatch[1], 10)
+    const mStr = textDateMatch[2]
+    const y = textDateMatch[3] ? parseInt(textDateMatch[3], 10) : new Date().getFullYear()
+    if (monthMap[mStr] !== undefined) {
+      const m = monthMap[mStr]
+      return {
+        gte: new Date(Date.UTC(y, m, d, 0, 0, 0)),
+        lte: new Date(Date.UTC(y, m, d, 23, 59, 59, 999))
+      }
+    }
+  }
+
+  return null
+}
+
 export class AuditService {
   static async listAuditLogs(options: AuditLogQueryOptions = {}) {
     const page = Math.max(1, options.page || 1)
@@ -69,19 +120,21 @@ export class AuditService {
       })
     }
 
-    // Search query q (name, nis, id, trx_id, validator, catatan)
+    // Search query q (name, nis, id, trx_id, validator, catatan, date)
     if (options.q && options.q.trim()) {
       const q = options.q.trim()
-      where.AND.push({
-        OR: [
-          { id: { contains: q, mode: "insensitive" } },
-          { pembayaranId: { contains: q, mode: "insensitive" } },
-          { nis: { contains: q, mode: "insensitive" } },
-          { performedByName: { contains: q, mode: "insensitive" } },
-          { performedByEmail: { contains: q, mode: "insensitive" } },
-          { catatan: { contains: q, mode: "insensitive" } },
-          {
-            pembayaran: {
+      const dateRange = parseDateQuery(q)
+
+      const searchOr: any[] = [
+        { id: { contains: q, mode: "insensitive" } },
+        { pembayaranId: { contains: q, mode: "insensitive" } },
+        { nis: { contains: q, mode: "insensitive" } },
+        { performedByName: { contains: q, mode: "insensitive" } },
+        { performedByEmail: { contains: q, mode: "insensitive" } },
+        { catatan: { contains: q, mode: "insensitive" } },
+        {
+          pembayaran: {
+            is: {
               OR: [
                 { pengirim: { contains: q, mode: "insensitive" } },
                 { nis: { contains: q, mode: "insensitive" } },
@@ -96,8 +149,14 @@ export class AuditService {
               ]
             }
           }
-        ]
-      })
+        }
+      ]
+
+      if (dateRange) {
+        searchOr.push({ createdAt: { gte: dateRange.gte, lte: dateRange.lte } })
+      }
+
+      where.AND.push({ OR: searchOr })
     }
 
     const [total, logs] = await Promise.all([

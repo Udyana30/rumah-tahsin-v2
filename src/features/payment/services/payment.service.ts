@@ -152,10 +152,12 @@ export class PaymentService {
           { keterangan: { contains: q, mode: "insensitive" } },
           {
             siswa: {
-              OR: [
-                { nama: { contains: q, mode: "insensitive" } },
-                { nis: { contains: q, mode: "insensitive" } }
-              ]
+              is: {
+                OR: [
+                  { nama: { contains: q, mode: "insensitive" } },
+                  { nis: { contains: q, mode: "insensitive" } }
+                ]
+              }
             }
           }
         ]

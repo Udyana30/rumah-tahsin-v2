@@ -22,7 +22,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <input
           type={actualType}
           className={cn(
-            "peer flex h-11 w-full rounded-lg border border-border bg-input py-2 text-base text-input-foreground shadow-inset placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&::-ms-reveal]:hidden [&::-ms-clear]:hidden [&::-webkit-contacts-auto-fill-button]:hidden",
+            "peer flex h-11 w-full rounded-lg border border-border bg-input py-2 text-base text-input-foreground shadow-inset placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&::-ms-reveal]:hidden [&::-ms-clear]:hidden [&::-webkit-contacts-auto-fill-button]:hidden [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
             hasLeftIcon ? "pl-10" : "px-4",
             hasRightIcon ? "pr-10" : "pr-4",
             className
@@ -90,18 +90,32 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
       if (onClear) {
         onClear()
       }
+      if (onSearch) {
+        onSearch("")
+      }
     }
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter" && onSearch) {
+      if (e.key === "Enter") {
+        e.preventDefault()
+        if (onSearch) {
+          onSearch(currentValue)
+        }
+      }
+    }
+
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault()
+      if (onSearch) {
         onSearch(currentValue)
       }
     }
 
     return (
-      <div className={cn("relative flex items-center min-w-[180px]", containerClassName)}>
+      <form onSubmit={handleSubmit} className={cn("relative flex items-center min-w-[180px]", containerClassName)}>
         <Input
-          type="text"
+          type="search"
+          enterKeyHint="search"
           value={currentValue}
           onChange={handleTextChange}
           onKeyDown={handleKeyDown}
@@ -114,7 +128,15 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             "focus-visible:ring-1 focus-visible:ring-primary/40 focus-visible:border-primary/40 transition-all",
             className
           )}
-          leftIcon={<Search className="h-3.5 w-3.5" />}
+          leftIcon={
+            <button
+              type="submit"
+              className="p-1 text-muted-foreground hover:text-primary transition-colors cursor-pointer outline-none focus:outline-none"
+              title="Cari"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          }
           rightIcon={
             currentValue ? (
               <button
@@ -130,7 +152,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           ref={ref}
           {...props}
         />
-      </div>
+      </form>
     )
   }
 )

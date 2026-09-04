@@ -23,7 +23,7 @@ import { Pagination } from "@/components/ui/pagination"
 export function StudentListFeature() {
   // State Management
   const [search, setSearch] = React.useState("")
-  const [debouncedSearch, setDebouncedSearch] = React.useState("")
+  const [submittedSearch, setSubmittedSearch] = React.useState("")
   const [showFilters, setShowFilters] = React.useState(false)
   const [selectedPeriod, setSelectedPeriod] = React.useState("all")
   const [selectedClassId, setSelectedClassId] = React.useState("all")
@@ -37,18 +37,23 @@ export function StudentListFeature() {
   const [page, setPage] = React.useState(1)
   const [limit, setLimit] = React.useState(30)
 
-  // Debounce search query to prevent unnecessary server requests per keystroke
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [search])
+  const handleSearchSubmit = (val: string) => {
+    setSubmittedSearch(val)
+    setPage(1)
+  }
 
-  // Reset page to 1 when any filter or search query changes
+  // Reset submittedSearch if search text is cleared
+  React.useEffect(() => {
+    if (!search && submittedSearch) {
+      setSubmittedSearch("")
+      setPage(1)
+    }
+  }, [search, submittedSearch])
+
+  // Reset page to 1 when any filter changes
   React.useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, selectedPeriod, selectedClassId, selectedGroupId, selectedStatus, sortBy])
+  }, [submittedSearch, selectedPeriod, selectedClassId, selectedGroupId, selectedStatus, sortBy])
 
   // Fetch server-side paginated data using SWR
   const { 
@@ -64,7 +69,7 @@ export function StudentListFeature() {
   } = useStudents({
     page,
     limit,
-    q: debouncedSearch,
+    q: submittedSearch,
     periode: selectedPeriod,
     kelasId: selectedClassId,
     kelompokId: selectedGroupId,
@@ -101,7 +106,8 @@ export function StudentListFeature() {
           <FilterSearchInput
             value={search}
             onValueChange={setSearch}
-            placeholder="Cari siswa (nama atau NIS)..."
+            onSearch={handleSearchSubmit}
+            placeholder="Cari siswa (nama atau NIS)... (Tekan Enter)"
             containerClassName="w-full md:flex-1"
           />
 

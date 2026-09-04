@@ -27,7 +27,8 @@ export function useStudents(filters?: StudentListFilters) {
     studentsFetcher,
     {
       revalidateOnFocus: false,
-      shouldRetryOnError: false
+      shouldRetryOnError: false,
+      keepPreviousData: true,
     }
   )
 
@@ -73,7 +74,7 @@ export function useStudents(filters?: StudentListFilters) {
     groups,
     waConfig,
     error: studentsError,
-    isLoading: isLoadingStudents || isLoadingClasses || isLoadingGroups,
+    isLoading: (isLoadingStudents && !responseData) || (isLoadingClasses && classes.length === 0) || (isLoadingGroups && groups.length === 0),
     updateStudent,
     mutate: mutateStudents
   }

@@ -135,8 +135,21 @@ const VALID_MODES: readonly ViewMode[] = ["rekap", "tunggakan"]
 export function StatusSppTab() {
   const router = useRouter()
   const [search, setSearch]       = React.useState("")
+  const [submittedSearch, setSubmittedSearch] = React.useState("")
   const [viewMode, setViewMode]   = usePersistedQueryState<ViewMode>("mode", "rekap", VALID_MODES)
   const [arrearMinMonths, setArrearMinMonths] = React.useState("0")
+
+  const handleSearchSubmit = (val: string) => {
+    setSubmittedSearch(val)
+    setPage(1)
+  }
+
+  React.useEffect(() => {
+    if (!search && submittedSearch) {
+      setSubmittedSearch("")
+      setPage(1)
+    }
+  }, [search, submittedSearch])
 
   const handleViewModeChange = (mode: ViewMode) => {
     setViewMode(mode)
@@ -198,10 +211,10 @@ export function StatusSppTab() {
       return isActiveInRange
     })
 
-    if (!search.trim()) return activeRows
-    const q = search.toLowerCase()
+    if (!submittedSearch.trim()) return activeRows
+    const q = submittedSearch.toLowerCase().trim()
     return activeRows.filter((r) => r.nama.toLowerCase().includes(q) || r.nis.toLowerCase().includes(q))
-  }, [rows, search, selectedYear, startMonth, endMonth])
+  }, [rows, submittedSearch, selectedYear, startMonth, endMonth])
 
   const displayedMonths = React.useMemo(
     () => INDO_MONTHS_SHORT.map((name, index) => ({ name, index }))
@@ -218,18 +231,16 @@ export function StatusSppTab() {
   const filteredArrears = React.useMemo(() => {
     const minM = Number(arrearMinMonths)
     let result = minM > 0 ? allArrears.filter((e) => e.overdueMonthCount >= minM) : allArrears
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      result = result.filter((e) => e.nama.toLowerCase().includes(q) || e.nis.toLowerCase().includes(q))
-    }
-    return result
-  }, [allArrears, arrearMinMonths, search])
+    if (!submittedSearch.trim()) return result
+    const q = submittedSearch.toLowerCase().trim()
+    return result.filter((r) => r.nama.toLowerCase().includes(q) || r.nis.toLowerCase().includes(q))
+  }, [allArrears, arrearMinMonths, submittedSearch])
 
   const paginatedRekap   = filteredRows.slice((page - 1) * limit, page * limit)
   const paginatedArrears = filteredArrears.slice((page - 1) * limit, page * limit)
 
   React.useEffect(() => { setPage(1) }, [
-    search, selectedKelas, selectedYear, selectedKelompok,
+    submittedSearch, selectedKelas, selectedYear, selectedKelompok,
     selectedPeriode, startMonth, endMonth, viewMode, arrearMinMonths,
   ])
 
@@ -351,7 +362,8 @@ export function StatusSppTab() {
             <FilterSearchInput
               value={search}
               onValueChange={setSearch}
-              placeholder="Cari siswa..."
+              onSearch={handleSearchSubmit}
+              placeholder="Cari siswa... (Tekan Enter)"
               containerClassName="w-full sm:w-72"
             />
 
