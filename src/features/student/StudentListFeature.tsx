@@ -437,6 +437,9 @@ export function StudentListFeature() {
           setSelectedStudent(null)
           mutate()
         }}
+        onRefreshList={() => {
+          mutate()
+        }}
         updateStudent={updateStudent}
       />
     </div>

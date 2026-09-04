@@ -24,6 +24,7 @@ interface StudentDetailModalProps {
   kelasList: Kelas[]
   groups: Kelompok[]
   onSaveSuccess: () => void
+  onRefreshList?: () => void
   updateStudent: (nis: string, payload: any) => Promise<any>
 }
 
@@ -41,6 +42,7 @@ export function StudentDetailModal({
   kelasList,
   groups,
   onSaveSuccess,
+  onRefreshList,
   updateStudent
 }: StudentDetailModalProps) {
   // Modal Top-Level View Mode: "detail" (default) or "pengajuan" (full modal view)
@@ -170,15 +172,23 @@ export function StudentDetailModal({
                   groups={groups}
                   equivalentClasses={equivalentClasses}
                   updateStudent={updateStudent}
-                  onSaveSuccess={onSaveSuccess}
+                  onSaveSuccess={() => {
+                    onRefreshList?.()
+                    onSaveSuccess()
+                  }}
                 />
 
                 <StudentCardTab student={student} initials={initials} />
 
                 <StudentHistoryTab
+                  siswaNis={student.nis}
                   statusHistory={statusHistory}
                   riwayatKelasList={riwayatKelasList}
                   loadingHistory={loadingHistory}
+                  refetchHistories={fetchHistories}
+                  onDeleteSuccess={() => {
+                    onRefreshList?.()
+                  }}
                 />
               </Tabs>
             </motion.div>
@@ -190,7 +200,7 @@ export function StudentDetailModal({
               higherTierClasses={higherTierClasses}
               onBackToDetail={() => setViewMode("detail")}
               onSuccess={() => {
-                onSaveSuccess()
+                onRefreshList?.()
                 setViewMode("detail")
                 setActiveTab("riwayat_studi")
               }}

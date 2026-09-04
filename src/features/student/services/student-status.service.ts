@@ -18,6 +18,56 @@ export interface CutiPeriodInput {
 
 export class StudentStatusService {
   /**
+   * Synchronize real-time status of student based on today's date (SSOT)
+   * A student is only 'Cuti' in real-time if today falls within their Cuti date range.
+   */
+  static async syncRealtimeStudentStatus(siswaNis: string) {
+    const today = new Date()
+
+    // 1. Check if there is an active status record covering TODAY
+    const activeRecordToday = await prisma.riwayatStudiSiswa.findFirst({
+      where: {
+        siswaNis,
+        tanggalMulai: { lte: today },
+        OR: [
+          { tanggalSelesai: null },
+          { tanggalSelesai: { gte: today } }
+        ]
+      },
+      orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
+    })
+
+    let effectiveStatus: StatusStudiSiswa = "Aktif"
+
+    if (activeRecordToday) {
+      effectiveStatus = activeRecordToday.status
+    } else {
+      // 2. If no record covers today (e.g. past cuti ended and no newer record created yet), check latest overall
+      const latestOverall = await prisma.riwayatStudiSiswa.findFirst({
+        where: { siswaNis },
+        orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
+      })
+
+      if (latestOverall) {
+        if (latestOverall.status === "Lulus" || latestOverall.status === "Keluar") {
+          effectiveStatus = latestOverall.status
+        } else if (latestOverall.status === "Cuti" && latestOverall.tanggalSelesai && latestOverall.tanggalSelesai < today) {
+          effectiveStatus = "Aktif"
+        } else {
+          effectiveStatus = latestOverall.status
+        }
+      }
+    }
+
+    await prisma.siswa.update({
+      where: { nis: siswaNis },
+      data: { status: effectiveStatus as any }
+    })
+
+    return effectiveStatus
+  }
+
+  /**
    * Evaluasi dan sinkronisasi otomatis status siswa jika masa cuti telah berakhir
    */
   static async evaluateAndSyncStudentStatus(siswaNis: string) {
@@ -37,7 +87,6 @@ export class StudentStatusService {
     })
 
     if (expiredCuti && expiredCuti.tanggalSelesai) {
-      // Periksa apakah setelah cuti ini sudah ada record Aktif atau transisi lain
       const newerRecord = await prisma.riwayatStudiSiswa.findFirst({
         where: {
           siswaNis,
@@ -51,15 +100,19 @@ export class StudentStatusService {
         const returnDate = new Date(expiredCuti.tanggalSelesai)
         returnDate.setDate(returnDate.getDate() + 1)
 
-        await this.createStatusTransition({
-          siswaNis,
-          status: "Aktif",
-          tanggalMulai: returnDate,
-          alasan: "Otomatis aktif kembali setelah masa cuti berakhir",
-          approvedBy: "Sistem (Otomatis)"
+        await prisma.riwayatStudiSiswa.create({
+          data: {
+            siswaNis,
+            status: "Aktif",
+            tanggalMulai: returnDate,
+            alasan: "Otomatis aktif kembali setelah masa cuti berakhir",
+            approvedBy: "Sistem (Otomatis)"
+          }
         })
       }
     }
+
+    return this.syncRealtimeStudentStatus(siswaNis)
   }
 
   /**
@@ -112,13 +165,11 @@ export class StudentStatusService {
 
     for (const rec of futureOrOverlapping) {
       if (endDate === null || new Date(rec.tanggalMulai) <= endDate) {
-        // This future record falls within the new status period — delete it as it's now superseded
         await prisma.riwayatStudiSiswa.delete({ where: { id: rec.id } })
       }
     }
 
     // 3. Truncate any record whose range overlaps the new period from behind
-    //    (tanggalMulai < startDate but tanggalSelesai >= startDate)
     const overlappingBehind = await prisma.riwayatStudiSiswa.findMany({
       where: {
         siswaNis,
@@ -150,11 +201,8 @@ export class StudentStatusService {
       }
     })
 
-    // 5. Update the denormalized status field on Siswa for fast lookups
-    await prisma.siswa.update({
-      where: { nis: siswaNis },
-      data: { status: status as any }
-    })
+    // 5. Synchronize real-time status on Siswa according to today's date
+    await this.syncRealtimeStudentStatus(siswaNis)
 
     return newRecord
   }
@@ -169,7 +217,6 @@ export class StudentStatusService {
   ) {
     if (!periods || periods.length === 0) return []
 
-    // Sort periods by start date ascending
     const sorted = [...periods].sort(
       (a, b) => new Date(a.tanggalMulai).getTime() - new Date(b.tanggalMulai).getTime()
     )
@@ -202,5 +249,31 @@ export class StudentStatusService {
       alasan: "Re-aktivasi dini (Kembali Aktif)",
       approvedBy
     })
+  }
+
+  /**
+   * Hapus / Batalkan catatan riwayat status studi siswa (misal salah pengajuan cuti)
+   * Mengkalkulasi ulang status keaktifan siswa terkini secara otomatis (SSOT).
+   */
+  static async deleteStatusTransition(id: string, siswaNis: string) {
+    const latestRecord = await prisma.riwayatStudiSiswa.findFirst({
+      where: { siswaNis },
+      orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
+    })
+
+    if (latestRecord && latestRecord.id === id) {
+      throw new Error("Versi berjalan saat ini tidak dapat dihapus. Silahkan gunakan alur Pengajuan Status untuk mengubah keaktifan terkini.")
+    }
+
+    await prisma.riwayatStudiSiswa.deleteMany({
+      where: {
+        id,
+        siswaNis
+      }
+    })
+
+    const updatedStatus = await this.syncRealtimeStudentStatus(siswaNis)
+
+    return { ok: true, currentStatus: updatedStatus }
   }
 }

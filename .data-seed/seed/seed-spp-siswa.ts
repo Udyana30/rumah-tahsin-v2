@@ -51,6 +51,51 @@ function parseNominal(val: string): number {
   return cleaned ? parseInt(cleaned, 10) : 0
 }
 
+function parseCsvRecords(csvContent: string): string[][] {
+  const records: string[][] = []
+  let currentField = ""
+  let currentRecord: string[] = []
+  let inQuotes = false
+
+  for (let i = 0; i < csvContent.length; i++) {
+    const char = csvContent[i]
+    const nextChar = csvContent[i + 1]
+
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        currentField += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (char === ',' && !inQuotes) {
+      currentRecord.push(currentField.trim())
+      currentField = ""
+    } else if ((char === '\r' || char === '\n') && !inQuotes) {
+      if (char === '\r' && nextChar === '\n') {
+        i++
+      }
+      currentRecord.push(currentField.trim())
+      if (currentRecord.some(f => f.length > 0)) {
+        records.push(currentRecord)
+      }
+      currentRecord = []
+      currentField = ""
+    } else {
+      currentField += char
+    }
+  }
+
+  if (currentField || currentRecord.length > 0) {
+    currentRecord.push(currentField.trim())
+    if (currentRecord.some(f => f.length > 0)) {
+      records.push(currentRecord)
+    }
+  }
+
+  return records
+}
+
 function parseArguments(): { filePath?: string; nama?: string } {
   const args = process.argv.slice(2)
   let filePath: string | undefined
@@ -136,7 +181,7 @@ async function seedSppSiswa() {
 
     // Baca CSV
     const csvContent = fs.readFileSync(targetFilePath, "utf8")
-    const lines = csvContent.split(/\r?\n/)
+    const records = parseCsvRecords(csvContent)
 
     // 2. Tentukan Nama / NIS Siswa Target
     if (!targetNama) {
@@ -149,9 +194,9 @@ async function seedSppSiswa() {
 
     // 3. Deteksi Header & Kolom Bulan SPP
     let headerLineIdx = -1
-    for (let i = 0; i < lines.length; i++) {
-      const upper = lines[i].toUpperCase()
-      if (upper.includes("NIS") && upper.includes("NAMA")) {
+    for (let i = 0; i < records.length; i++) {
+      const rowUpper = records[i].map(c => c.toUpperCase())
+      if (rowUpper.some(c => c.includes("NIS")) && rowUpper.some(c => c.includes("NAMA"))) {
         headerLineIdx = i
         break
       }
@@ -161,7 +206,7 @@ async function seedSppSiswa() {
       throw new Error("❌ Format header CSV tidak valid (tidak ditemukan kolom NIS dan NAMA).")
     }
 
-    const headerCols = lines[headerLineIdx].split(",").map(c => c.trim().toUpperCase())
+    const headerCols = records[headerLineIdx].map(c => c.trim().toUpperCase())
     const nisColIdx = headerCols.findIndex(c => c === "NIS")
     const namaColIdx = headerCols.findIndex(c => c === "NAMA")
     const kelompokColIdx = headerCols.findIndex(c => c.includes("KELOMPOK"))
@@ -205,12 +250,10 @@ async function seedSppSiswa() {
 
     // 4. Cari Baris Siswa di CSV
     let matchedRow: string[] | null = null
-    for (let i = headerLineIdx + 1; i < lines.length; i++) {
-      const line = lines[i].trim()
-      if (!line) continue
-      const cols = line.split(",").map(c => c.trim())
-      const nisVal = cols[nisColIdx] || ""
-      const namaVal = cols[namaColIdx] || ""
+    for (let i = headerLineIdx + 1; i < records.length; i++) {
+      const cols = records[i]
+      const nisVal = (cols[nisColIdx] || "").trim()
+      const namaVal = (cols[namaColIdx] || "").replace(/[\r\n]+/g, " ").trim()
 
       if (!namaVal && !nisVal) continue
 
@@ -227,10 +270,10 @@ async function seedSppSiswa() {
       throw new Error(`❌ Siswa '${targetNama}' tidak ditemukan di berkas CSV ${path.basename(targetFilePath)}!`)
     }
 
-    const rawNis = matchedRow[nisColIdx] || ""
-    const rawNama = matchedRow[namaColIdx] || ""
-    const rawKelompok = matchedRow[kelompokColIdx] || ""
-    const rawWa = waColIdx !== -1 ? matchedRow[waColIdx] || "" : ""
+    const rawNis = (matchedRow[nisColIdx] || "").trim()
+    const rawNama = (matchedRow[namaColIdx] || "").replace(/[\r\n]+/g, " ").trim()
+    const rawKelompok = (matchedRow[kelompokColIdx] || "").trim()
+    const rawWa = waColIdx !== -1 ? (matchedRow[waColIdx] || "").trim() : ""
 
     let cleanNis = rawNis.replace(/^(NIS|NIM)\s*:\s*/i, "").trim()
     if (!cleanNis) {

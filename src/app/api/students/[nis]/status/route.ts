@@ -60,3 +60,28 @@ export async function POST(
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
   }
 }
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ nis: string }> }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session) {
+      return NextResponse.json({ ok: false, error: "Tidak memiliki akses" }, { status: 401 })
+    }
+
+    const { nis } = await params
+    const { searchParams } = new URL(req.url)
+    const id = searchParams.get("id")
+
+    if (!id) {
+      return NextResponse.json({ ok: false, error: "ID riwayat status wajib disertakan" }, { status: 400 })
+    }
+
+    const result = await StudentStatusService.deleteStatusTransition(id, nis)
+    return NextResponse.json({ ok: true, data: result })
+  } catch (error: any) {
+    return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
+  }
+}
