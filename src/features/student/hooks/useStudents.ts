@@ -1,16 +1,29 @@
 import * as React from "react"
 import useSWR from "swr"
 import axios from "axios"
-import { Student, Kelas, Kelompok, WhatsAppSettings } from "../types"
+import { Student, Kelas, Kelompok, WhatsAppSettings, PaginatedStudentsResponse, StudentListFilters } from "../types"
 
-const studentsFetcher = (url: string) => axios.get<Student[]>(url).then((res) => res.data)
+const studentsFetcher = (url: string) => axios.get<PaginatedStudentsResponse>(url).then((res) => res.data)
 const classesFetcher = (url: string) => axios.get<Kelas[]>(url).then((res) => res.data)
 const groupsFetcher = (url: string) => axios.get<Kelompok[]>(url).then((res) => res.data)
 const waFetcher = (url: string) => axios.get<WhatsAppSettings>(url).then((res) => res.data)
 
-export function useStudents() {
-  const { data: students = [], error: studentsError, isLoading: isLoadingStudents, mutate: mutateStudents } = useSWR<Student[]>(
-    "/api/students",
+export function useStudents(filters?: StudentListFilters) {
+  const queryParams = new URLSearchParams()
+  if (filters?.page) queryParams.set("page", String(filters.page))
+  if (filters?.limit) queryParams.set("limit", String(filters.limit))
+  if (filters?.q && filters.q.trim()) queryParams.set("q", filters.q.trim())
+  if (filters?.periode && filters.periode !== "all") queryParams.set("periode", filters.periode)
+  if (filters?.kelasId && filters.kelasId !== "all") queryParams.set("kelasId", filters.kelasId)
+  if (filters?.kelompokId && filters.kelompokId !== "all") queryParams.set("kelompokId", filters.kelompokId)
+  if (filters?.status && filters.status !== "all") queryParams.set("status", filters.status)
+  if (filters?.sortBy) queryParams.set("sortBy", filters.sortBy)
+
+  const queryString = queryParams.toString()
+  const swrKey = `/api/students${queryString ? `?${queryString}` : ""}`
+
+  const { data: responseData, error: studentsError, isLoading: isLoadingStudents, mutate: mutateStudents } = useSWR<PaginatedStudentsResponse>(
+    swrKey,
     studentsFetcher,
     {
       revalidateOnFocus: false,
@@ -45,10 +58,6 @@ export function useStudents() {
     }
   )
 
-  const activeClasses = React.useMemo(() => {
-    return classes.filter((c) => c.aktif)
-  }, [classes])
-
   const updateStudent = async (nis: string, payload: Partial<Student> & { kelas_ids?: string[]; kelompok_ids?: string[] }) => {
     const res = await axios.put<{ ok: boolean }>(`/api/students/${nis}`, payload)
     await mutateStudents()
@@ -56,7 +65,10 @@ export function useStudents() {
   }
 
   return {
-    students,
+    students: responseData?.data || [],
+    total: responseData?.total || 0,
+    totalPages: responseData?.totalPages || 1,
+    uniquePeriods: responseData?.uniquePeriods || [],
     classes,
     groups,
     waConfig,

@@ -8,11 +8,25 @@ export async function GET(req: NextRequest) {
     if (!authorized) return response!
 
     const { searchParams } = new URL(req.url)
+    const page = searchParams.get("page") ? parseInt(searchParams.get("page")!, 10) : undefined
+    const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : undefined
     const q = searchParams.get("q") || undefined
-    const kelas = searchParams.get("kelas") || undefined
+    const kelasId = searchParams.get("kelasId") || searchParams.get("kelas") || undefined
+    const kelompokId = searchParams.get("kelompokId") || searchParams.get("kelompok") || undefined
     const status = searchParams.get("status") || undefined
+    const periode = searchParams.get("periode") || undefined
+    const sortBy = searchParams.get("sortBy") || undefined
 
-    const data = await StudentService.listSiswa({ q, kelas, status })
+    const data = await StudentService.listSiswa({
+      page,
+      limit,
+      q,
+      kelasId,
+      kelompokId,
+      status,
+      periode,
+      sortBy
+    })
     return NextResponse.json(data)
   } catch (error: any) {
     return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 500 })

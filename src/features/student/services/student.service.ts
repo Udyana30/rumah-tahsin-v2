@@ -23,54 +23,117 @@ export class StudentService {
   }
 
   static async listSiswa(filters: {
+    page?: number
+    limit?: number
     q?: string
+    kelasId?: string
     kelas?: string
+    kelompokId?: string
     status?: string
+    periode?: string
+    sortBy?: string
   }) {
+    const page = Math.max(1, filters.page || 1)
+    const limit = Math.max(1, filters.limit || 30)
+    const skip = (page - 1) * limit
+
     const whereClause: any = {}
 
-    if (filters.status && filters.status !== "semua") {
+    // Status filter
+    if (filters.status && filters.status !== "all" && filters.status !== "semua") {
       whereClause.status = filters.status as StatusSiswa
     }
 
-    if (filters.kelas && filters.kelas !== "semua") {
+    // Kelas filter (supports kelasId or legacy kelas name)
+    const activeKelasFilter = filters.kelasId || filters.kelas
+    if (activeKelasFilter && activeKelasFilter !== "all" && activeKelasFilter !== "semua") {
       whereClause.siswaKelas = {
         some: {
-          kelas: {
-            nama: { contains: filters.kelas, mode: "insensitive" }
-          }
+          OR: [
+            { kelasId: activeKelasFilter },
+            { kelas: { nama: { contains: activeKelasFilter, mode: "insensitive" } } }
+          ]
         }
       }
     }
 
-    if (filters.q) {
-      whereClause.OR = [
-        { nama: { contains: filters.q, mode: "insensitive" } },
-        { nis: { contains: filters.q, mode: "insensitive" } }
-      ]
+    // Kelompok filter
+    if (filters.kelompokId && filters.kelompokId !== "all" && filters.kelompokId !== "semua") {
+      whereClause.siswaKelompok = {
+        some: { kelompokId: filters.kelompokId }
+      }
     }
 
-    const siswaList = await prisma.siswa.findMany({
-      where: whereClause,
-      include: {
-        siswaKelas: {
-          include: {
-            kelas: true
+    // Periode filter (supports periodeId or periode_nama)
+    if (filters.periode && filters.periode !== "all" && filters.periode !== "semua") {
+      whereClause.periode = {
+        OR: [
+          { id: filters.periode },
+          { nama: { contains: filters.periode, mode: "insensitive" } }
+        ]
+      }
+    }
+
+    // Search query filter
+    if (filters.q && filters.q.trim()) {
+      const qStr = filters.q.trim()
+      whereClause.AND = whereClause.AND || []
+      whereClause.AND.push({
+        OR: [
+          { nama: { contains: qStr, mode: "insensitive" } },
+          { nis: { contains: qStr, mode: "insensitive" } }
+        ]
+      })
+    }
+
+    // Sorting logic
+    let orderByClause: any = { createdAt: "desc" }
+    switch (filters.sortBy) {
+      case "oldest":
+        orderByClause = { createdAt: "asc" }
+        break
+      case "name-asc":
+        orderByClause = { nama: "asc" }
+        break
+      case "name-desc":
+        orderByClause = { nama: "desc" }
+        break
+      case "newest":
+      default:
+        orderByClause = { createdAt: "desc" }
+        break
+    }
+
+    // Execute database queries in parallel for maximum performance
+    const [siswaList, totalCount, periods] = await Promise.all([
+      prisma.siswa.findMany({
+        where: whereClause,
+        skip,
+        take: limit,
+        include: {
+          siswaKelas: {
+            include: {
+              kelas: true
+            }
+          },
+          siswaKelompok: {
+            include: {
+              kelompok: true
+            }
           }
         },
-        siswaKelompok: {
-          include: {
-            kelompok: true
-          }
-        }
-      },
-      orderBy: { createdAt: "desc" }
-    })
+        orderBy: orderByClause
+      }),
+      prisma.siswa.count({ where: whereClause }),
+      prisma.periodePendaftaran.findMany({
+        select: { id: true, nama: true, aktif: true }
+      })
+    ])
 
-    const periods = await prisma.periodePendaftaran.findMany()
     const periodMap = new Map(periods.map((p) => [p.id, p]))
+    const uniquePeriods = Array.from(new Set(periods.map((p) => p.nama).filter(Boolean)))
 
-    return siswaList.map((s) => {
+    const formattedData = siswaList.map((s) => {
       const formattedDate = s.tanggalDaftar ? this.formatTanggalDaftar(s.tanggalDaftar) : ""
       const period = s.periodeId ? periodMap.get(s.periodeId) : null
       const firstKelas = s.siswaKelas[0]?.kelas.nama || ""
@@ -80,7 +143,7 @@ export class StudentService {
         ...s,
         kelas: firstKelas,
         tanggalDaftar: formattedDate,
-        jenisKelamin: s.jenisKelamin === "Laki_laki" ? "Laki-laki" : "Perempuan",
+        jenisKelamin: (s.jenisKelamin === "Laki_laki" ? "Laki-laki" : "Perempuan") as "Laki-laki" | "Perempuan",
         periode: period ? { id: period.id, nama: period.nama, aktif: period.aktif } : null,
         periode_nama: period?.nama || null,
         kelas_ids: s.siswaKelas.map((cj) => cj.kelasId),
@@ -88,6 +151,15 @@ export class StudentService {
         kelompok_nama: firstKelompok
       }
     })
+
+    return {
+      data: formattedData,
+      total: totalCount,
+      page,
+      limit,
+      totalPages: Math.ceil(totalCount / limit) || 1,
+      uniquePeriods
+    }
   }
 
   static async getSiswaByNis(nis: string) {

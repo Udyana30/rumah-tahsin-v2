@@ -51,3 +51,23 @@ export interface WhatsAppSettings {
     reminder_table?: string
   }
 }
+
+export interface StudentListFilters {
+  page?: number
+  limit?: number
+  q?: string
+  periode?: string
+  kelasId?: string
+  kelompokId?: string
+  status?: string
+  sortBy?: string
+}
+
+export interface PaginatedStudentsResponse {
+  data: Student[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+  uniquePeriods: string[]
+}

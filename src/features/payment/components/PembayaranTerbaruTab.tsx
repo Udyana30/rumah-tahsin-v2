@@ -25,6 +25,7 @@ import { FilterSearchInput, FilterSelect } from "@/components/ui/filter-controls
 import { SelectItem } from "@/components/ui/select"
 import { IconKelasInduk } from "@/components/icons"
 import { StudentAvatar } from "@/components/student-avatar"
+import { Pagination } from "@/components/ui/pagination"
 
 function CorruptImagePlaceholder() {
   return (
@@ -53,10 +54,6 @@ function CorruptImagePlaceholder() {
 // =============================================================================
 
 export function PembayaranTerbaruTab() {
-  const { payments, isLoading, mutate, validatePayment, rejectPayment } = usePayments({
-    status: "Menunggu",
-  })
-
   const { classes } = useClassList()
   const { groups } = useGroups()
 
@@ -67,9 +64,36 @@ export function PembayaranTerbaruTab() {
 
   // Filter & Sort States
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [selectedClass, setSelectedClass] = React.useState("all")
   const [selectedGroup, setSelectedGroup] = React.useState("all")
   const [sortOrder, setSortOrder] = React.useState<"desc" | "asc">("desc")
+  const [page, setPage] = React.useState(1)
+  const [limit, setLimit] = React.useState(30)
+
+  // Debounce search query
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Reset page when filters change
+  React.useEffect(() => {
+    setPage(1)
+  }, [selectedClass, selectedGroup, sortOrder])
+
+  const { payments, total, isLoading, mutate, validatePayment, rejectPayment } = usePayments({
+    page,
+    limit,
+    status: "Menunggu",
+    q: debouncedSearch,
+    kelas: selectedClass,
+    kelompok: selectedGroup,
+    sortOrder
+  })
 
   // Rejection Dialog states
   const [isRejectDialogOpen, setIsRejectDialogOpen] = React.useState(false)
@@ -117,40 +141,6 @@ export function PembayaranTerbaruTab() {
       setProcessing(false)
     }
   }
-
-  // Client-side filtering & sorting
-  const filteredPayments = React.useMemo(() => {
-    const list = payments.filter((p) => {
-      // 1. Search Query (name, NIS, ID, or Date string)
-      const query = searchQuery.toLowerCase().trim()
-      const formattedDate = formatDateTimeIndo(p.tanggal).toLowerCase()
-      const matchesSearch =
-        !query ||
-        p.id.toLowerCase().includes(query) ||
-        (p.pengirim || "").toLowerCase().includes(query) ||
-        (p.siswa?.nama || "").toLowerCase().includes(query) ||
-        (p.siswa?.nis || "").toLowerCase().includes(query) ||
-        formattedDate.includes(query)
-
-      // 2. Class Filter
-      const matchesClass =
-        selectedClass === "all" ||
-        p.siswa?.siswaKelas?.some((sk) => sk.kelasId === selectedClass)
-
-      // 3. Group Filter
-      const matchesGroup =
-        selectedGroup === "all" ||
-        p.siswa?.siswaKelompok?.some((sg) => sg.kelompokId === selectedGroup)
-
-      return matchesSearch && matchesClass && matchesGroup
-    })
-
-    return [...list].sort((a, b) => {
-      const timeA = new Date(a.tanggal).getTime()
-      const timeB = new Date(b.tanggal).getTime()
-      return sortOrder === "desc" ? timeB - timeA : timeA - timeB
-    })
-  }, [payments, searchQuery, selectedClass, selectedGroup, sortOrder])
 
   const buktiUrl = verifTarget?.buktiPath ? resolveImageUrl(verifTarget.buktiPath) : null
 
@@ -222,7 +212,7 @@ export function PembayaranTerbaruTab() {
           <div className="flex items-center justify-center py-24">
             <LoadingSpinner label="Memuat data pembayaran..." size="md" />
           </div>
-        ) : filteredPayments.length === 0 ? (
+        ) : payments.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 mb-3">
               <Info className="w-6 h-6" />
@@ -263,7 +253,7 @@ export function PembayaranTerbaruTab() {
                 </tr>
               </thead>
               <tbody>
-                {filteredPayments.map((p) => {
+                {payments.map((p) => {
                   const studentClass = p.siswa?.siswaKelas?.[0]?.kelas?.nama || "—"
                   const studentGroup = p.siswa?.siswaKelompok?.[0]?.kelompok?.nama || "—"
                   const name = p.siswa?.nama || p.pengirim || "Siswa"
@@ -351,6 +341,20 @@ export function PembayaranTerbaruTab() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {/* Pagination Control */}
+        {total > 0 && (
+          <Pagination
+            page={page}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={(newLimit) => {
+              setLimit(newLimit)
+              setPage(1)
+            }}
+          />
         )}
       </div>
 

@@ -580,11 +580,11 @@ function AuditDetailDialog({ record, onClose, onCorrect }: AuditDetailDialogProp
 
 // Main tab component
 export function RiwayatAuditTab() {
-  const { logs, isLoading, correctAuditStatus } = useAuditLogs(200)
   const { classes } = useClassList()
   const { groups } = useGroups()
 
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [selectedKelas, setSelectedKelas] = React.useState("all")
   const [selectedKelompok, setSelectedKelompok] = React.useState("all")
   const [selectedStatus, setSelectedStatus] = React.useState("all")
@@ -595,7 +595,32 @@ export function RiwayatAuditTab() {
   const [page, setPage] = React.useState(1)
   const [limit, setLimit] = React.useState(30)
 
-  // Unique verifikator names list
+  // Debounce search query
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  // Reset page when filters change
+  React.useEffect(() => {
+    setPage(1)
+  }, [selectedKelas, selectedKelompok, selectedStatus, selectedValidator, sortOrder])
+
+  const { logs, total, isLoading, correctAuditStatus } = useAuditLogs({
+    page,
+    limit,
+    q: debouncedSearch,
+    action: selectedStatus,
+    kelas: selectedKelas,
+    kelompok: selectedKelompok,
+    validator: selectedValidator,
+    sortOrder
+  })
+
+  // Unique verifikator names list from current result
   const validators = React.useMemo(() => {
     const set = new Set<string>()
     logs.forEach((l) => {
@@ -603,58 +628,6 @@ export function RiwayatAuditTab() {
     })
     return Array.from(set)
   }, [logs])
-
-  // Filter & sort logic
-  const displayLogs = React.useMemo(() => {
-    const list = logs.filter((log) => {
-      // 1. Search Query (name, NIS, ID, Date, or Verifikator)
-      const q = search.toLowerCase().trim()
-      const studentName = (log.pembayaran_detail?.siswa?.nama || log.pembayaran_detail?.pengirim || log.nama || "").toLowerCase()
-      const studentNis = (log.pembayaran_detail?.siswa?.nis || log.nis || "").toLowerCase()
-      const formattedDate = formatDateTimeIndo(log.created_at).toLowerCase()
-      const verifikator = (log.by || "").toLowerCase()
-      const trxId = (log.trx_id || log.id).toLowerCase()
-
-      const matchesSearch =
-        !q ||
-        studentName.includes(q) ||
-        studentNis.includes(q) ||
-        formattedDate.includes(q) ||
-        verifikator.includes(q) ||
-        trxId.includes(q)
-
-      // 2. Class Filter
-      const matchesClass =
-        selectedKelas === "semua" || selectedKelas === "all" ||
-        log.pembayaran_detail?.siswa?.siswaKelas?.some((sk) => sk.kelasId === selectedKelas)
-
-      // 3. Group Filter
-      const matchesGroup =
-        selectedKelompok === "semua" || selectedKelompok === "all" ||
-        log.pembayaran_detail?.siswa?.siswaKelompok?.some((sg) => sg.kelompokId === selectedKelompok)
-
-      // 4. Status Filter
-      const matchesStatus =
-        selectedStatus === "all" ||
-        (selectedStatus === "koreksi" ? log.corrected : log.action === selectedStatus)
-
-      // 5. Validator Filter
-      const matchesValidator =
-        selectedValidator === "all" || log.by === selectedValidator
-
-      return matchesSearch && matchesClass && matchesGroup && matchesStatus && matchesValidator
-    })
-
-    return [...list].sort((a, b) => {
-      const timeA = new Date(a.created_at).getTime()
-      const timeB = new Date(b.created_at).getTime()
-      return sortOrder === "desc" ? timeB - timeA : timeA - timeB
-    })
-  }, [logs, search, selectedKelas, selectedKelompok, selectedStatus, selectedValidator, sortOrder])
-
-  const paginated = displayLogs.slice((page - 1) * limit, page * limit)
-
-  React.useEffect(() => { setPage(1) }, [search, selectedKelas, selectedKelompok, selectedStatus, selectedValidator])
 
   return (
     <div className="bg-card text-card-foreground rounded-2xl border-0 shadow-sm overflow-hidden select-none transition-all duration-300">
@@ -763,7 +736,7 @@ export function RiwayatAuditTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paginated.map((a) => {
+                  {logs.map((a) => {
                     const studentName = a.pembayaran_detail?.siswa?.nama || a.pembayaran_detail?.pengirim || a.nama
                     const studentNis = a.pembayaran_detail?.siswa?.nis || a.nis || "—"
                     return (
@@ -810,7 +783,7 @@ export function RiwayatAuditTab() {
                       </tr>
                     )
                   })}
-                  {paginated.length === 0 && (
+                  {logs.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-6 py-16 text-center text-sm text-muted-foreground">
                         Tidak ada riwayat verifikasi yang cocok.
@@ -822,10 +795,10 @@ export function RiwayatAuditTab() {
             </div>
 
             {/* Pagination */}
-            {displayLogs.length > 0 && (
+            {total > 0 && (
               <Pagination
                 page={page}
-                total={displayLogs.length}
+                total={total}
                 limit={limit}
                 onPageChange={setPage}
                 onLimitChange={(newLimit) => {

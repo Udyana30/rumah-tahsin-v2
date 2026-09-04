@@ -93,39 +93,113 @@ function formatSppKeterangan(bulanList: string[]): string {
   return `SPP ${bulanList[0]} - ${bulanList[bulanList.length - 1]}`
 }
 
+export interface ListPaymentsOptions {
+  page?: number
+  limit?: number
+  status?: string
+  nis?: string
+  q?: string
+  kelasId?: string
+  kelompokId?: string
+  sortOrder?: "asc" | "desc"
+}
+
 export class PaymentService {
-  static async listPayments(filters: { status?: string; nis?: string }) {
-    const whereClause: any = {}
+  static async listPayments(filters: ListPaymentsOptions = {}) {
+    const page = Math.max(1, filters.page || 1)
+    const limit = Math.max(1, Math.min(200, filters.limit || 30))
+    const skip = (page - 1) * limit
+    const sortOrder = filters.sortOrder === "asc" ? "asc" : "desc"
+
+    const whereClause: any = { AND: [] }
+
     if (filters.status) {
-      whereClause.status = filters.status as any
-    }
-    if (filters.nis) {
-      whereClause.nis = filters.nis
+      whereClause.AND.push({ status: filters.status as any })
     }
 
-    return prisma.pembayaran.findMany({
-      where: whereClause,
-      include: {
-        detailPembayaran: true,
+    if (filters.nis) {
+      whereClause.AND.push({ nis: filters.nis })
+    }
+
+    if (filters.kelasId && filters.kelasId !== "all" && filters.kelasId !== "semua") {
+      whereClause.AND.push({
         siswa: {
-          include: {
-            siswaKelas: {
-              include: {
-                kelas: true
-              }
-            },
-            siswaKelompok: {
-              include: {
-                kelompok: true
+          siswaKelas: {
+            some: { kelasId: filters.kelasId }
+          }
+        }
+      })
+    }
+
+    if (filters.kelompokId && filters.kelompokId !== "all" && filters.kelompokId !== "semua") {
+      whereClause.AND.push({
+        siswa: {
+          siswaKelompok: {
+            some: { kelompokId: filters.kelompokId }
+          }
+        }
+      })
+    }
+
+    if (filters.q && filters.q.trim()) {
+      const q = filters.q.trim()
+      whereClause.AND.push({
+        OR: [
+          { id: { contains: q, mode: "insensitive" } },
+          { pengirim: { contains: q, mode: "insensitive" } },
+          { nis: { contains: q, mode: "insensitive" } },
+          { catatan: { contains: q, mode: "insensitive" } },
+          { keterangan: { contains: q, mode: "insensitive" } },
+          {
+            siswa: {
+              OR: [
+                { nama: { contains: q, mode: "insensitive" } },
+                { nis: { contains: q, mode: "insensitive" } }
+              ]
+            }
+          }
+        ]
+      })
+    }
+
+    const finalWhere = whereClause.AND.length > 0 ? whereClause : {}
+
+    const [total, payments] = await Promise.all([
+      prisma.pembayaran.count({ where: finalWhere }),
+      prisma.pembayaran.findMany({
+        where: finalWhere,
+        include: {
+          detailPembayaran: true,
+          siswa: {
+            include: {
+              siswaKelas: {
+                include: {
+                  kelas: true
+                }
+              },
+              siswaKelompok: {
+                include: {
+                  kelompok: true
+                }
               }
             }
           }
-        }
-      },
-      orderBy: {
-        createdAt: "desc"
-      }
-    })
+        },
+        orderBy: {
+          createdAt: sortOrder
+        },
+        skip,
+        take: limit
+      })
+    ])
+
+    return {
+      payments,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    }
   }
 
   static async getPaymentDetail(id: string) {

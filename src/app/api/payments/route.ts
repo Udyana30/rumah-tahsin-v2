@@ -15,10 +15,28 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url)
+    const pageStr = searchParams.get("page")
+    const limitStr = searchParams.get("limit")
     const status = searchParams.get("status") || undefined
     const nis = searchParams.get("nis") || undefined
+    const q = searchParams.get("q") || undefined
+    const kelasId = searchParams.get("kelas") || undefined
+    const kelompokId = searchParams.get("kelompok") || undefined
+    const sortOrder = (searchParams.get("sortOrder") as "asc" | "desc") || "desc"
 
-    const data = await PaymentService.listPayments({ status, nis })
+    const page = pageStr ? parseInt(pageStr, 10) : 1
+    const limit = limitStr ? parseInt(limitStr, 10) : 30
+
+    const data = await PaymentService.listPayments({
+      page,
+      limit,
+      status,
+      nis,
+      q,
+      kelasId,
+      kelompokId,
+      sortOrder
+    })
     return NextResponse.json(data)
   } catch (error: any) {
     return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 500 })

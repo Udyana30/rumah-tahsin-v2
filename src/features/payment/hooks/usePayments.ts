@@ -9,32 +9,50 @@ import { Payment, SppPerKelasRow } from "../types"
 // =============================================================================
 
 const paymentFetcher = (url: string) =>
-  axios.get<Payment[]>(url).then((res) => res.data)
+  axios.get<any>(url).then((res) => res.data)
 
 const sppFetcher = (url: string) =>
   axios.get<SppPerKelasRow[]>(url).then((res) => res.data)
 
 interface UsePaymentsOptions {
+  page?: number
+  limit?: number
   status?: string
   nis?: string
+  q?: string
+  kelas?: string
+  kelompok?: string
+  sortOrder?: "asc" | "desc"
 }
 
 export function usePayments(options: UsePaymentsOptions = {}) {
   const params = new URLSearchParams()
+  if (options.page) params.append("page", String(options.page))
+  if (options.limit) params.append("limit", String(options.limit))
   if (options.status) params.append("status", options.status)
   if (options.nis) params.append("nis", options.nis)
+  if (options.q) params.append("q", options.q)
+  if (options.kelas && options.kelas !== "all" && options.kelas !== "semua") params.append("kelas", options.kelas)
+  if (options.kelompok && options.kelompok !== "all" && options.kelompok !== "semua") params.append("kelompok", options.kelompok)
+  if (options.sortOrder) params.append("sortOrder", options.sortOrder)
   const qs = params.toString()
 
   const {
-    data: payments = [],
+    data,
     error,
     isLoading,
     mutate
-  } = useSWR<Payment[]>(
+  } = useSWR<any>(
     `/api/payments${qs ? `?${qs}` : ""}`,
     paymentFetcher,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   )
+
+  const payments: Payment[] = Array.isArray(data) ? data : data?.payments || []
+  const total: number = Array.isArray(data) ? payments.length : data?.total || 0
+  const page: number = Array.isArray(data) ? 1 : data?.page || 1
+  const limit: number = Array.isArray(data) ? payments.length : data?.limit || 30
+  const totalPages: number = Array.isArray(data) ? 1 : data?.totalPages || 1
 
   const validatePayment = async (id: string, catatan?: string) => {
     await axios.post(`/api/payments/${id}/validate`, { catatan: catatan || "" })
@@ -46,7 +64,18 @@ export function usePayments(options: UsePaymentsOptions = {}) {
     await mutate()
   }
 
-  return { payments, error, isLoading, mutate, validatePayment, rejectPayment }
+  return {
+    payments,
+    total,
+    page,
+    limit,
+    totalPages,
+    error,
+    isLoading,
+    mutate,
+    validatePayment,
+    rejectPayment
+  }
 }
 
 interface UseSppPerKelasOptions {

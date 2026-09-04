@@ -10,7 +10,6 @@ import { useStudents } from "./hooks/useStudents"
 import { StudentListItem } from "./components/StudentListItem"
 import { StudentCard } from "./components/StudentCard"
 import { StudentDetailModal } from "./components/StudentDetailModal"
-import { Input } from "@/components/ui/input"
 import { FilterSearchInput } from "@/components/ui/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -22,18 +21,9 @@ import { LoadingSpinner } from "@/components/loading-spinner"
 import { Pagination } from "@/components/ui/pagination"
 
 export function StudentListFeature() {
-  const { 
-    students, 
-    classes, 
-    groups, 
-    waConfig, 
-    isLoading, 
-    updateStudent, 
-    mutate 
-  } = useStudents()
-
   // State Management
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [showFilters, setShowFilters] = React.useState(false)
   const [selectedPeriod, setSelectedPeriod] = React.useState("all")
   const [selectedClassId, setSelectedClassId] = React.useState("all")
@@ -47,21 +37,40 @@ export function StudentListFeature() {
   const [page, setPage] = React.useState(1)
   const [limit, setLimit] = React.useState(30)
 
-  // Reset page when filters change
+  // Debounce search query to prevent unnecessary server requests per keystroke
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  // Reset page to 1 when any filter or search query changes
   React.useEffect(() => {
     setPage(1)
-  }, [search, selectedPeriod, selectedClassId, selectedGroupId, selectedStatus, sortBy])
+  }, [debouncedSearch, selectedPeriod, selectedClassId, selectedGroupId, selectedStatus, sortBy])
 
-  // Extract unique periods dynamically from student list
-  const uniquePeriods = React.useMemo(() => {
-    const periodSet = new Set<string>()
-    students.forEach((s) => {
-      if (s.periode_nama) {
-        periodSet.add(s.periode_nama)
-      }
-    })
-    return Array.from(periodSet)
-  }, [students])
+  // Fetch server-side paginated data using SWR
+  const { 
+    students, 
+    total,
+    uniquePeriods,
+    classes, 
+    groups, 
+    waConfig, 
+    isLoading, 
+    updateStudent, 
+    mutate 
+  } = useStudents({
+    page,
+    limit,
+    q: debouncedSearch,
+    periode: selectedPeriod,
+    kelasId: selectedClassId,
+    kelompokId: selectedGroupId,
+    status: selectedStatus,
+    sortBy
+  })
 
   // Filter groups dropdown based on selected class
   const filteredGroupsDropdown = React.useMemo(() => {
@@ -80,71 +89,6 @@ export function StudentListFeature() {
     filteredGroupsDropdown.forEach((g) => opts.push({ value: g.id, label: g.nama }))
     return opts
   }, [filteredGroupsDropdown])
-
-  // Process filters and sorting client-side
-  const filteredAndSortedStudents = React.useMemo(() => {
-    let result = [...students]
-
-    // 1. Search filter
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      result = result.filter(
-        (s) => 
-          s.nama.toLowerCase().includes(q) || 
-          s.nis.toLowerCase().includes(q)
-      )
-    }
-
-    // 2. Period filter
-    if (selectedPeriod !== "all") {
-      result = result.filter((s) => s.periode_nama === selectedPeriod)
-    }
-
-    // 3. Class filter
-    if (selectedClassId !== "all") {
-      result = result.filter((s) => s.kelas_ids?.includes(selectedClassId))
-    }
-
-    // 4. Group filter
-    if (selectedGroupId !== "all") {
-      result = result.filter((s) => s.kelompok_ids?.includes(selectedGroupId))
-    }
-
-    // 5. Status filter
-    if (selectedStatus !== "all") {
-      result = result.filter((s) => s.status === selectedStatus)
-    }
-
-    // 6. Sorting
-    result.sort((a, b) => {
-      switch (sortBy) {
-        case "newest": {
-          const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0
-          const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0
-          return tB - tA
-        }
-        case "oldest": {
-          const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0
-          const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0
-          return tA - tB
-        }
-        case "name-asc":
-          return a.nama.localeCompare(b.nama, undefined, { numeric: true })
-        case "name-desc":
-          return b.nama.localeCompare(a.nama, undefined, { numeric: true })
-        default:
-          return 0
-      }
-    })
-
-    return result
-  }, [students, search, selectedPeriod, selectedClassId, selectedGroupId, selectedStatus, sortBy])
-
-  // Paginated students slice
-  const paginatedStudents = React.useMemo(() => {
-    const startIndex = (page - 1) * limit
-    return filteredAndSortedStudents.slice(startIndex, startIndex + limit)
-  }, [filteredAndSortedStudents, page, limit])
 
 
 
@@ -334,7 +278,7 @@ export function StudentListFeature() {
           {/* Count Badge */}
           <div className="flex items-center gap-1.5 bg-[#ebedf3] dark:bg-[#131722] px-3 h-9.5 rounded-xl border border-black/5 dark:border-white/5 shadow-[inset_1px_1px_2.5px_#cfd4df,inset_-1px_-1px_2.5px_#ffffff] dark:shadow-[inset_1px_1px_2.5px_#0a0d13,inset_-1px_-1px_2.5px_#1e2433] text-xs font-black shrink-0 whitespace-nowrap select-none">
             <span className="bg-amber-500 text-white font-mono text-[11px] h-5 px-1.5 flex items-center justify-center rounded-lg shadow-sm border border-amber-500/20">
-              {filteredAndSortedStudents.length}
+              {total}
             </span>
             <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-extrabold">Siswa</span>
           </div>
@@ -387,7 +331,7 @@ export function StudentListFeature() {
                       </tr>
                     </thead>
                     <tbody>
-                      {paginatedStudents.length === 0 ? (
+                      {students.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="text-center py-24 text-xs font-black text-muted-foreground">
                             <UserMinus className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
@@ -395,7 +339,7 @@ export function StudentListFeature() {
                           </td>
                         </tr>
                       ) : (
-                        paginatedStudents.map((s) => (
+                        students.map((s) => (
                           <StudentListItem
                             key={s.nis}
                             student={s}
@@ -409,10 +353,10 @@ export function StudentListFeature() {
                 </div>
 
                 {/* Pagination controls inside the unified card */}
-                {filteredAndSortedStudents.length > 0 && (
+                {total > 0 && (
                   <Pagination
                     page={page}
-                    total={filteredAndSortedStudents.length}
+                    total={total}
                     limit={limit}
                     onPageChange={setPage}
                     onLimitChange={(newLimit) => {
@@ -437,7 +381,7 @@ export function StudentListFeature() {
                   {renderFilters(false)}
                 </div>
                   {/* Cards Grid */}
-                  {paginatedStudents.length === 0 ? (
+                  {students.length === 0 ? (
                     <div className="border border-dashed border-border/15 rounded-2xl bg-card/5 py-24 text-center">
                       <UserMinus className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
                       <p className="text-xs font-bold text-muted-foreground">
@@ -446,7 +390,7 @@ export function StudentListFeature() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {paginatedStudents.map((s) => (
+                      {students.map((s) => (
                         <StudentCard
                           key={s.nis}
                           student={s}
@@ -458,10 +402,10 @@ export function StudentListFeature() {
                   )}
 
                   {/* Pagination controls below the cards grid */}
-                  {filteredAndSortedStudents.length > 0 && (
+                  {total > 0 && (
                     <Pagination
                       page={page}
-                      total={filteredAndSortedStudents.length}
+                      total={total}
                       limit={limit}
                       onPageChange={setPage}
                       onLimitChange={(newLimit) => {
@@ -471,7 +415,7 @@ export function StudentListFeature() {
                     />
                   )}
                 </motion.div>
-              )}
+            )}
             </AnimatePresence>
           </div>
       )}

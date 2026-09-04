@@ -15,13 +15,31 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url)
+    const pageStr = searchParams.get("page")
     const limitStr = searchParams.get("limit")
-    const limit = limitStr ? parseInt(limitStr, 10) : 100
+    const q = searchParams.get("q") || undefined
+    const action = searchParams.get("action") || undefined
+    const kelasId = searchParams.get("kelas") || undefined
+    const kelompokId = searchParams.get("kelompok") || undefined
+    const validator = searchParams.get("validator") || undefined
+    const sortOrder = (searchParams.get("sortOrder") as "asc" | "desc") || "desc"
 
-    const logs = await AuditService.listAuditLogs(limit)
+    const page = pageStr ? parseInt(pageStr, 10) : 1
+    const limit = limitStr ? parseInt(limitStr, 10) : 30
+
+    const result = await AuditService.listAuditLogs({
+      page,
+      limit,
+      q,
+      action,
+      kelasId,
+      kelompokId,
+      validator,
+      sortOrder
+    })
 
     // Format logs structure to match the frontend expectations
-    const formatted = logs.map((log) => {
+    const formatted = result.logs.map((log) => {
       const p = log.pembayaran
       const studentName = p?.siswa?.nama || p?.pengirim || (log.nis ? `Siswa (${log.nis})` : "Siswa")
       return {
@@ -64,7 +82,13 @@ export async function GET(req: NextRequest) {
       }
     })
 
-    return NextResponse.json(formatted)
+    return NextResponse.json({
+      logs: formatted,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages
+    })
   } catch (error: any) {
     return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 500 })
   }

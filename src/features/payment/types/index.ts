@@ -121,13 +121,6 @@ export interface SppPerKelasRow {
   riwayatPembayaran?: Array<{ bulan: string; tahun: number }>
 }
 
-export interface PaginatedAuditLogs {
-  data: AuditLog[]
-  total: number
-  page: number
-  totalPages: number
-}
-
 export interface Kelas {
   id: string
   nama: string
@@ -146,3 +139,42 @@ export interface Periode {
   nama: string
   aktif: boolean
 }
+
+export interface PaymentListFilters {
+  page?: number
+  limit?: number
+  status?: string
+  nis?: string
+  q?: string
+  kelasId?: string
+  kelompokId?: string
+  sortOrder?: "asc" | "desc"
+}
+
+export interface PaginatedPaymentsResponse {
+  payments: Payment[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+export interface AuditLogFilters {
+  page?: number
+  limit?: number
+  q?: string
+  action?: string
+  kelasId?: string
+  kelompokId?: string
+  validator?: string
+  sortOrder?: "asc" | "desc"
+}
+
+export interface PaginatedAuditLogsResponse {
+  logs: AuditLog[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
