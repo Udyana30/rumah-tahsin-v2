@@ -41,11 +41,15 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
   const [page, setPage] = React.useState(1)
   const [limit, setLimit] = React.useState(10)
 
+  const safePayments: Payment[] = React.useMemo(() => {
+    return Array.isArray(payments) ? payments : (payments as any)?.payments || []
+  }, [payments])
+
   // Filter payments based on search query
   const filteredPayments = React.useMemo(() => {
-    if (!searchQuery) return payments
+    if (!searchQuery) return safePayments
     const query = searchQuery.toLowerCase()
-    return payments.filter((p) => {
+    return safePayments.filter((p) => {
       const idMatch = p.id.toLowerCase().includes(query)
       const pengirimMatch = p.pengirim?.toLowerCase().includes(query)
       const monthMatch = p.detailPembayaran.some((d) =>
@@ -53,10 +57,11 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
       )
       return idMatch || pengirimMatch || monthMatch
     })
-  }, [payments, searchQuery])
+  }, [safePayments, searchQuery])
 
   // Paginated payments
   const paginatedPayments = React.useMemo(() => {
+    if (!Array.isArray(filteredPayments)) return []
     const start = (page - 1) * limit
     return filteredPayments.slice(start, start + limit)
   }, [filteredPayments, page, limit])

@@ -12,7 +12,7 @@ const siswaFetcher = (url: string) =>
   axios.get<Siswa>(url).then((res) => res.data)
 
 const paymentsFetcher = (url: string) =>
-  axios.get<Payment[]>(url).then((res) => res.data)
+  axios.get<any>(url).then((res) => res.data)
 
 export function useSiswaPayments(nis: string) {
   const {
@@ -27,15 +27,19 @@ export function useSiswaPayments(nis: string) {
   )
 
   const {
-    data: payments = [],
+    data: rawPayments,
     error: paymentsError,
     isLoading: isLoadingPayments,
     mutate: mutatePayments
-  } = useSWR<Payment[]>(
-    nis ? `/api/payments?nis=${nis}` : null,
+  } = useSWR<any>(
+    nis ? `/api/payments?nis=${nis}&limit=1000` : null,
     paymentsFetcher,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   )
+
+  const payments: Payment[] = Array.isArray(rawPayments)
+    ? rawPayments
+    : rawPayments?.payments || []
 
   const mutate = async () => {
     await Promise.all([mutateSiswa(), mutatePayments()])
