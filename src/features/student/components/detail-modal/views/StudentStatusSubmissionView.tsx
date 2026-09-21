@@ -194,6 +194,7 @@ export function StudentStatusSubmissionView({
           keluar: "Keluar"
         } as const
 
+        const isTerminal = selectedAction === "lulus" || selectedAction === "keluar"
         const targetStatus = statusMap[selectedAction as keyof typeof statusMap]
         const res = await fetch(`/api/students/${student.nis}/status`, {
           method: "POST",
@@ -201,7 +202,7 @@ export function StudentStatusSubmissionView({
           body: JSON.stringify({
             status: targetStatus,
             tanggalMulai: statusForm.tanggalMulai,
-            tanggalSelesai: statusForm.tanggalSelesai || null,
+            tanggalSelesai: isTerminal ? null : (statusForm.tanggalSelesai || null),
             alasan: statusForm.alasan
           })
         })
@@ -470,34 +471,66 @@ export function StudentStatusSubmissionView({
             )}
 
             {(selectedAction === "lulus" || selectedAction === "keluar") && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[9.5px] uppercase font-extrabold text-muted-foreground tracking-wider block mb-1">Tanggal Mulai Efektif <span className="text-rose-500">*</span></label>
-                  <DatePicker
-                    value={statusForm.tanggalMulai}
-                    onChange={(dateStr) => setStatusForm({ ...statusForm, tanggalMulai: dateStr })}
-                    placeholder="Pilih Tanggal Mulai"
-                  />
+              <div className="space-y-4">
+                {/* Banner Informasi Konsekuensi Status */}
+                <div
+                  className={`p-3.5 rounded-2xl border flex items-start gap-3 transition-colors ${
+                    selectedAction === "lulus"
+                      ? "bg-purple-500/10 border-purple-500/20 text-purple-950 dark:text-purple-200"
+                      : "bg-rose-500/10 border-rose-500/20 text-rose-950 dark:text-rose-200"
+                  }`}
+                >
+                  {selectedAction === "lulus" ? (
+                    <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  )}
+                  <div className="text-xs">
+                    <div className="font-black">
+                      {selectedAction === "lulus" ? "Pengajuan Kelulusan Siswa" : "Pengajuan Siswa Berhenti / Keluar"}
+                    </div>
+                    <p className="text-[11px] opacity-85 mt-0.5 leading-relaxed">
+                      {selectedAction === "lulus"
+                        ? "Siswa dinyatakan menyelesaikan masa studi. Riwayat kelas aktif akan ditutup dan penagihan SPP bulanan mendatang otomatis dihentikan terhitung mulai tanggal ini."
+                        : "Siswa dinonaktifkan secara permanen dari kegiatan belajar. Kewajiban SPP bulanan mendatang otomatis dihentikan terhitung mulai tanggal ini."}
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="text-[9.5px] uppercase font-extrabold text-muted-foreground tracking-wider block mb-1">Tanggal Selesai (Opsional)</label>
-                  <DatePicker
-                    value={statusForm.tanggalSelesai}
-                    onChange={(dateStr) => setStatusForm({ ...statusForm, tanggalSelesai: dateStr })}
-                    placeholder="Pilih Tanggal Selesai"
-                  />
-                </div>
+                <div className="space-y-4">
+                  {/* Hanya Satu Field Tanggal Pengajuan (1 Kolom Penuh) */}
+                  <div>
+                    <label className="text-[9.5px] uppercase font-extrabold text-muted-foreground tracking-wider block mb-1">
+                      Terhitung Mulai Tanggal <span className="text-rose-500">*</span>
+                    </label>
+                    <DatePicker
+                      value={statusForm.tanggalMulai}
+                      onChange={(dateStr) => setStatusForm({ ...statusForm, tanggalMulai: dateStr })}
+                      placeholder="Pilih Tanggal Efektif"
+                    />
+                    <span className="text-[10px] text-muted-foreground mt-1 block">
+                      {selectedAction === "lulus"
+                        ? "Tanggal resmi penetapan status kelulusan santri."
+                        : "Tanggal resmi penonaktifan santri dari lembaga."}
+                    </span>
+                  </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-[9.5px] uppercase font-extrabold text-muted-foreground tracking-wider block mb-1">Alasan Pengajuan Status <span className="text-rose-500">*</span></label>
-                  <Input
-                    required
-                    value={statusForm.alasan}
-                    onChange={(e) => setStatusForm({ ...statusForm, alasan: e.target.value })}
-                    placeholder="Masukkan alasan atau keterangan pengajuan status..."
-                    className="rounded-xl bg-background"
-                  />
+                  <div>
+                    <label className="text-[9.5px] uppercase font-extrabold text-muted-foreground tracking-wider block mb-1">
+                      {selectedAction === "lulus" ? "Catatan / Evaluasi Kelulusan" : "Alasan Pengajuan Berhenti"} <span className="text-rose-500">*</span>
+                    </label>
+                    <Input
+                      required
+                      value={statusForm.alasan}
+                      onChange={(e) => setStatusForm({ ...statusForm, alasan: e.target.value })}
+                      placeholder={
+                        selectedAction === "lulus"
+                          ? "Masukkan catatan kelulusan atau evaluasi santri..."
+                          : "Masukkan alasan atau keterangan santri berhenti..."
+                      }
+                      className="rounded-xl bg-background"
+                    />
+                  </div>
                 </div>
               </div>
             )}

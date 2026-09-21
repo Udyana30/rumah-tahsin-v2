@@ -118,8 +118,11 @@ export function StudentHistoryTab({
           <div className="relative pl-6 border-l-2 border-border/40 space-y-6 ml-2 my-2">
             {statusHistory.map((item, idx) => {
               const startStr = formatDateSafe(item.tanggalMulai)
+              const isTerminal = item.status === "Lulus" || item.status === "Keluar"
               const endStr = item.tanggalSelesai
                 ? formatDateSafe(item.tanggalSelesai)
+                : isTerminal
+                ? null
                 : "Sekarang (Aktif)"
 
               const now = new Date()
@@ -156,7 +159,11 @@ export function StudentHistoryTab({
                       <div className="flex items-center gap-2">
                         <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-muted-foreground">
                           <Calendar className="w-3 h-3" />
-                          <span>{startStr} s.d. {endStr}</span>
+                          <span>
+                            {isTerminal
+                              ? `Terhitung mulai: ${startStr}`
+                              : `${startStr} s.d. ${endStr}`}
+                          </span>
                         </div>
                         {/* Action Hapus: Hanya untuk histori lampau atau pengajuan masa depan (!isRunning) */}
                         {siswaNis && (
