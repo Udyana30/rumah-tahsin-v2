@@ -20,6 +20,9 @@ const statusBadgeColor = (status: string) => {
       return "bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-400"
     case "Menunggu_Verifikasi":
       return "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400"
+    case "Follow_Up":
+    case "Follow Up":
+      return "bg-violet-500/10 border-violet-500/30 text-violet-700 dark:text-violet-400"
     case "Menunggu_Pembayaran":
       return "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400"
     case "Revisi_Diperlukan":
@@ -38,6 +41,9 @@ const getStatusDotColor = (status: string) => {
       return "bg-green-500"
     case "Menunggu_Verifikasi":
       return "bg-amber-500"
+    case "Follow_Up":
+    case "Follow Up":
+      return "bg-violet-500"
     case "Menunggu_Pembayaran":
       return "bg-blue-500"
     case "Revisi_Diperlukan":
@@ -55,6 +61,9 @@ const getStatusLabel = (s: string) => {
       return "Disetujui"
     case "Menunggu_Verifikasi":
       return "Menunggu Verifikasi"
+    case "Follow_Up":
+    case "Follow Up":
+      return "Follow Up"
     case "Menunggu_Pembayaran":
       return "Menunggu Pembayaran"
     case "Revisi_Diperlukan":

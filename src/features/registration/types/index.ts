@@ -7,7 +7,7 @@ export interface Registrant {
   biaya: number
   formData: Record<string, any>
   buktiPath: string | null
-  status: "Menunggu_Pembayaran" | "Menunggu_Verifikasi" | "Disetujui" | "Ditolak" | "Revisi_Diperlukan" | "Siswa_Aktif"
+  status: "Menunggu_Pembayaran" | "Follow_Up" | "Menunggu_Verifikasi" | "Disetujui" | "Ditolak" | "Revisi_Diperlukan" | "Siswa_Aktif"
   delete_mode: "otomatis" | "manual"
   auto_delete_at: string | null
   periode_id: string | null

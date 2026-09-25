@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SearchableSelect } from "@/components/ui/searchable-select"
+import { Clock, Undo2, Loader2 } from "lucide-react"
 import { Kelompok } from "../types"
 
 interface RejectDialogProps {
@@ -227,4 +228,78 @@ export function RevertDialog({
     </Dialog>
   )
 }
+
+interface FollowUpDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSubmit: () => void
+  loading: boolean
+  isCurrentlyFollowUp: boolean
+}
+
+export function FollowUpDialog({
+  open,
+  onOpenChange,
+  onSubmit,
+  loading,
+  isCurrentlyFollowUp
+}: FollowUpDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl p-6 text-foreground border-none">
+        <DialogHeader>
+          <div className="flex items-center gap-3 mb-1">
+            <div
+              className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ${
+                isCurrentlyFollowUp
+                  ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+                  : "bg-violet-500/10 border-violet-500/20 text-violet-600 dark:text-violet-400"
+              }`}
+            >
+              {isCurrentlyFollowUp ? (
+                <Undo2 className="w-5 h-5" />
+              ) : (
+                <Clock className="w-5 h-5" />
+              )}
+            </div>
+            <DialogTitle className="text-sm font-black text-left">
+              {isCurrentlyFollowUp ? "Batalkan Status Follow Up?" : "Tandai Pendaftar untuk Follow Up?"}
+            </DialogTitle>
+          </div>
+          <DialogDescription className="text-xs text-muted-foreground text-left leading-relaxed">
+            {isCurrentlyFollowUp
+              ? "Status pendaftaran calon santri ini akan dikembalikan dari Follow Up menjadi Menunggu Pembayaran."
+              : "Status pendaftaran calon santri ini akan ditandai sebagai Follow Up agar admin dapat memantau dan menindaklanjuti proses konfirmasi pembayarannya."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 pt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={loading}
+            className="rounded-xl"
+          >
+            Batal
+          </Button>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={onSubmit}
+            disabled={loading}
+            className={`rounded-xl font-bold gap-1.5 cursor-pointer ${
+              isCurrentlyFollowUp
+                ? "bg-amber-600 hover:bg-amber-700 text-white"
+                : "bg-violet-600 hover:bg-violet-700 text-white"
+            }`}
+          >
+            {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {isCurrentlyFollowUp ? "Ya, Batalkan Follow Up" : "Ya, Tandai Follow Up"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 

@@ -7,7 +7,7 @@ import { useRegistrants } from "../hooks/useRegistrants"
 import { useRegistrantDetailActions } from "../hooks/useRegistrantDetailActions"
 import { Button } from "@/components/ui/button"
 import { LoadingSpinner } from "@/components/loading-spinner"
-import { RejectDialog, RevisiDialog, FinalizeDialog, DeleteDialog, RevertDialog } from "./RegistrantDecisionDialogs"
+import { RejectDialog, RevisiDialog, FinalizeDialog, DeleteDialog, RevertDialog, FollowUpDialog } from "./RegistrantDecisionDialogs"
 import { RegistrantDetailHeader } from "./details/RegistrantDetailHeader"
 import { RegistrantProfileSection } from "./details/RegistrantProfileSection"
 import { RegistrantPaymentSection } from "./details/RegistrantPaymentSection"
@@ -32,6 +32,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
     deleteRegistrant,
     updateDeleteSettings,
     finalisasiKelompok,
+    toggleFollowUp,
     mutate
   } = useRegistrants()
 
@@ -49,6 +50,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
     deleteRegistrant,
     updateDeleteSettings,
     finalisasiKelompok,
+    toggleFollowUp,
     mutate
   })
 
@@ -115,6 +117,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
             onShowDelete={actions.setShowDeleteDialog}
             onSendWA={actions.handleSendWA}
             onRevert={() => actions.setShowRevertDialog(true)}
+            onToggleFollowUp={() => actions.setShowFollowUpDialog(true)}
             adminSelectedFile={actions.adminSelectedFile}
             onTriggerFileSelect={actions.handleTriggerFileSelect}
             onSaveAdminProof={actions.handleSaveAdminProof}
@@ -172,6 +175,14 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
         onOpenChange={actions.setShowRevertDialog}
         onSubmit={actions.handleRevert}
         loading={actions.loadingAction}
+      />
+
+      <FollowUpDialog
+        open={actions.showFollowUpDialog}
+        onOpenChange={actions.setShowFollowUpDialog}
+        onSubmit={actions.handleToggleFollowUp}
+        loading={actions.loadingAction}
+        isCurrentlyFollowUp={registrant.status === "Follow_Up"}
       />
 
     </div>

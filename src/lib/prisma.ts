@@ -18,11 +18,21 @@ const createClient = () => {
 
 let prismaClientInstance: PrismaClient
 
+const SCHEMA_VERSION = '2026-09-25-follow-up-v1'
+
 if (process.env.NODE_ENV === 'production') {
   prismaClientInstance = createClient()
 } else {
-  if (!globalForPrisma.prisma || !(globalForPrisma.prisma as any).pushSubscription || !(globalForPrisma.prisma as any).kelasPrerequisite || !(globalForPrisma.prisma as any).systemSetting || !(globalForPrisma.prisma as any).riwayatSiswaKelas) {
+  if (
+    !globalForPrisma.prisma ||
+    (globalForPrisma as any).__schemaVersion !== SCHEMA_VERSION ||
+    !(globalForPrisma.prisma as any).pushSubscription ||
+    !(globalForPrisma.prisma as any).kelasPrerequisite ||
+    !(globalForPrisma.prisma as any).systemSetting ||
+    !(globalForPrisma.prisma as any).riwayatSiswaKelas
+  ) {
     globalForPrisma.prisma = createClient()
+    ;(globalForPrisma as any).__schemaVersion = SCHEMA_VERSION
   }
   prismaClientInstance = globalForPrisma.prisma
 }

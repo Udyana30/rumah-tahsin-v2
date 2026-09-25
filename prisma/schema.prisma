@@ -333,6 +333,7 @@ enum StatusPembayaran {
 
 enum StatusPendaftar {
   Menunggu_Pembayaran @map("Menunggu Pembayaran")
+  Follow_Up           @map("Follow Up")
   Menunggu_Verifikasi @map("Menunggu Verifikasi")
   Disetujui
   Ditolak

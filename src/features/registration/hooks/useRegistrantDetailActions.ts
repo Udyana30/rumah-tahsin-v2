@@ -17,6 +17,7 @@ interface UseRegistrantDetailActionsParams {
   deleteRegistrant: (id: string) => Promise<any>
   updateDeleteSettings: (id: string, data: any) => Promise<any>
   finalisasiKelompok: (id: string, groupId: string) => Promise<any>
+  toggleFollowUp?: (id: string, isCancel: boolean) => Promise<any>
   mutate: () => Promise<any>
 }
 
@@ -30,6 +31,7 @@ export function useRegistrantDetailActions({
   deleteRegistrant,
   updateDeleteSettings,
   finalisasiKelompok,
+  toggleFollowUp,
   mutate
 }: UseRegistrantDetailActionsParams) {
   const router = useRouter()
@@ -45,6 +47,7 @@ export function useRegistrantDetailActions({
   const [showFinalizeDialog, setShowFinalizeDialog] = React.useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
   const [showRevertDialog, setShowRevertDialog] = React.useState(false)
+  const [showFollowUpDialog, setShowFollowUpDialog] = React.useState(false)
 
   // Dialog Form Input States
   const [rejectReason, setRejectReason] = React.useState("")
@@ -349,6 +352,36 @@ export function useRegistrantDetailActions({
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank")
   }
 
+  const handleToggleFollowUp = async () => {
+    if (!registrant) return
+    const isCurrentlyFollowUp = registrant.status === "Follow_Up"
+    setLoadingAction(true)
+    try {
+      if (toggleFollowUp) {
+        await toggleFollowUp(registrant.id, isCurrentlyFollowUp)
+      } else {
+        const res = await fetch(`/api/registrants/${registrant.id}/follow-up`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cancel: isCurrentlyFollowUp })
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.detail || "Gagal mengubah status pendaftar")
+        await mutate()
+      }
+      setShowFollowUpDialog(false)
+      toast.success(
+        isCurrentlyFollowUp
+          ? "Status dikembalikan ke Menunggu Pembayaran"
+          : "Status berhasil diubah ke Follow Up"
+      )
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || err.message || "Gagal mengubah status pendaftar")
+    } finally {
+      setLoadingAction(false)
+    }
+  }
+
   return {
     // States
     loadingAction,
@@ -359,6 +392,7 @@ export function useRegistrantDetailActions({
     showFinalizeDialog, setShowFinalizeDialog,
     showDeleteDialog, setShowDeleteDialog,
     showRevertDialog, setShowRevertDialog,
+    showFollowUpDialog, setShowFollowUpDialog,
     rejectReason, setRejectReason,
     revisiCatatan, setRevisiCatatan,
     selectedKelompokId, setSelectedKelompokId,
@@ -380,6 +414,7 @@ export function useRegistrantDetailActions({
     handleFinalize,
     handleDeleteModeChange,
     handleDelete,
-    handleSendWA
+    handleSendWA,
+    handleToggleFollowUp
   }
 }

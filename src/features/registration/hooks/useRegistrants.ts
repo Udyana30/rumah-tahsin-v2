@@ -130,6 +130,12 @@ export function useRegistrants(filters?: { status?: string; kelasId?: string; pe
     return res.data
   }
 
+  const toggleFollowUp = async (id: string, isCancel: boolean = false) => {
+    const res = await axios.post<{ ok: boolean }>(`/api/registrants/${id}/follow-up`, { cancel: isCancel })
+    await mutateRegistrants()
+    return res.data
+  }
+
   return {
     registrants,
     classes: activeClasses,
@@ -146,6 +152,7 @@ export function useRegistrants(filters?: { status?: string; kelasId?: string; pe
     updateDeleteSettings,
     finalisasiKelompok,
     finalisasiKelompokBulk,
+    toggleFollowUp,
     mutate: mutateRegistrants
   }
 }

@@ -24,13 +24,14 @@ export class RegistrationService {
     const whereClause: any = {}
 
     if (filters.status && filters.status !== "semua") {
-      let statusEnum: StatusPendaftar | undefined
-      if (filters.status === "Menunggu Pembayaran") statusEnum = StatusPendaftar.Menunggu_Pembayaran
-      else if (filters.status === "Menunggu Verifikasi") statusEnum = StatusPendaftar.Menunggu_Verifikasi
+      let statusEnum: any
+      if (filters.status === "Menunggu Pembayaran" || filters.status === "Menunggu_Pembayaran") statusEnum = StatusPendaftar.Menunggu_Pembayaran
+      else if (filters.status === "Follow Up" || filters.status === "Follow_Up") statusEnum = (StatusPendaftar as any).Follow_Up ?? "Follow_Up"
+      else if (filters.status === "Menunggu Verifikasi" || filters.status === "Menunggu_Verifikasi") statusEnum = StatusPendaftar.Menunggu_Verifikasi
       else if (filters.status === "Disetujui") statusEnum = StatusPendaftar.Disetujui
       else if (filters.status === "Ditolak") statusEnum = StatusPendaftar.Ditolak
-      else if (filters.status === "Revisi Diperlukan") statusEnum = StatusPendaftar.Revisi_Diperlukan
-      else if (filters.status === "Siswa Aktif") statusEnum = StatusPendaftar.Siswa_Aktif
+      else if (filters.status === "Revisi Diperlukan" || filters.status === "Revisi_Diperlukan") statusEnum = StatusPendaftar.Revisi_Diperlukan
+      else if (filters.status === "Siswa Aktif" || filters.status === "Siswa_Aktif") statusEnum = StatusPendaftar.Siswa_Aktif
 
       if (statusEnum) {
         whereClause.status = statusEnum
@@ -207,9 +208,10 @@ export class RegistrationService {
 
     let doc
     if (existing) {
+      const isFollowUp = (existing.status as any) === ((StatusPendaftar as any).Follow_Up ?? "Follow_Up")
       const updatedStatus = buktiPath
         ? StatusPendaftar.Menunggu_Verifikasi
-        : (existing.status === StatusPendaftar.Disetujui || existing.status === StatusPendaftar.Siswa_Aktif ? existing.status : StatusPendaftar.Menunggu_Pembayaran)
+        : (existing.status === StatusPendaftar.Disetujui || existing.status === StatusPendaftar.Siswa_Aktif || isFollowUp ? existing.status : StatusPendaftar.Menunggu_Pembayaran)
 
       doc = await prisma.pendaftarDinamis.update({
         where: { id: targetId },
@@ -318,7 +320,7 @@ export class RegistrationService {
   static async updatePendaftarStatus(
     id: string,
     data: {
-      status: "approve" | "reject" | "request-revisi" | "revert"
+      status: "approve" | "reject" | "request-revisi" | "revert" | "follow-up" | "cancel-follow-up"
       catatan?: string
       performedByName: string
     }
@@ -352,6 +354,10 @@ export class RegistrationService {
       updateData.alasanTolak = null
       updateData.revisiAt = null
       updateData.revisiCatatan = null
+    } else if (data.status === "follow-up") {
+      updateData.status = (StatusPendaftar as any).Follow_Up ?? "Follow_Up"
+    } else if (data.status === "cancel-follow-up") {
+      updateData.status = StatusPendaftar.Menunggu_Pembayaran
     }
 
     const updated = await prisma.pendaftarDinamis.update({

@@ -53,6 +53,7 @@ export interface PublicKelasCard {
 
 export type PendaftarStatus =
   | "Menunggu_Pembayaran"
+  | "Follow_Up"
   | "Menunggu_Verifikasi"
   | "Disetujui"
   | "Ditolak"

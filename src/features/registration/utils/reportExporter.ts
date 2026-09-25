@@ -14,6 +14,8 @@ const getStatusLabel = (s: string) => {
   switch (s) {
     case "Disetujui": return "Disetujui"
     case "Menunggu_Verifikasi": return "Menunggu Verifikasi"
+    case "Follow_Up":
+    case "Follow Up": return "Follow Up"
     case "Menunggu_Pembayaran": return "Menunggu Pembayaran"
     case "Revisi_Diperlukan": return "Butuh Revisi"
     case "Ditolak": return "Ditolak"
@@ -27,6 +29,9 @@ const getStatusBadgeColors = (status: string) => {
     case "Disetujui":
     case "Siswa_Aktif":
       return { bg: [220, 252, 231], text: [22, 101, 52] } // Emerald
+    case "Follow_Up":
+    case "Follow Up":
+      return { bg: [237, 233, 254], text: [109, 40, 217] } // Violet
     case "Menunggu_Pembayaran":
     case "Menunggu_Verifikasi":
       return { bg: [254, 243, 199], text: [146, 64, 14] } // Amber

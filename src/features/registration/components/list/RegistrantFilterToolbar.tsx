@@ -58,6 +58,7 @@ export function RegistrantFilterToolbar({
             <SelectContent className="bg-card border-border/15 text-xs">
               <SelectItem value="semua">Semua Status</SelectItem>
               <SelectItem value="Menunggu_Pembayaran">Menunggu Pembayaran</SelectItem>
+              <SelectItem value="Follow_Up">Follow Up</SelectItem>
               <SelectItem value="Menunggu_Verifikasi">Menunggu Verifikasi</SelectItem>
               <SelectItem value="Disetujui">Disetujui</SelectItem>
               <SelectItem value="Ditolak">Ditolak</SelectItem>

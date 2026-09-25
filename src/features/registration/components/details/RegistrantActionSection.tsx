@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { 
-  CheckCircle2, MessageSquare, Trash2, Phone, Settings, Undo2, X, AlertCircle, Upload, RefreshCw
+  CheckCircle2, MessageSquare, Trash2, Phone, Settings, Undo2, X, AlertCircle, Upload, RefreshCw, Clock
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,7 @@ interface RegistrantActionSectionProps {
   onShowDelete: (show: boolean) => void
   onSendWA: (type: "approve" | "reject" | "revisi" | "pending" | "siswa_kontak") => void
   onRevert: () => void
+  onToggleFollowUp?: () => void
   adminSelectedFile?: File | null
   onTriggerFileSelect?: () => void
   onSaveAdminProof?: () => void
@@ -32,6 +33,7 @@ export function RegistrantActionSection({
   onShowDelete,
   onSendWA,
   onRevert,
+  onToggleFollowUp,
   adminSelectedFile,
   onTriggerFileSelect,
   onSaveAdminProof
@@ -52,16 +54,43 @@ export function RegistrantActionSection({
       {/* Main Buttons Action Row */}
       <div className="flex flex-wrap items-center gap-2.5">
         
-        {/* FLOW 1: Menunggu Pembayaran (WA -> Upload/Simpan Bukti -> Delete) */}
-        {registrant.status === "Menunggu_Pembayaran" && (
-          <div className="flex flex-wrap gap-2.5 w-full">
+        {/* FLOW 1: Menunggu Pembayaran & Follow Up (WA -> Tombol Manual Follow Up -> Upload/Simpan Bukti -> Delete) */}
+        {(registrant.status === "Menunggu_Pembayaran" || registrant.status === "Follow_Up") && (
+          <div className="flex flex-wrap gap-2 w-full">
             {getPhone() && (
               <Button 
                 variant="outline" 
                 onClick={() => onSendWA("pending")}
-                className="rounded-xl text-xs h-10 text-green-600 border-green-200 dark:border-green-950 bg-card hover:bg-green-50 dark:hover:bg-green-950/20 font-bold shadow-sm flex-1 min-w-[120px]"
+                className="rounded-xl text-[11px] h-10 px-2.5 gap-1.5 text-green-600 border-green-200 dark:border-green-950 bg-card hover:bg-green-50 dark:hover:bg-green-950/20 font-bold shadow-sm flex-1 min-w-[110px] whitespace-nowrap"
               >
-                <Phone className="w-4 h-4 mr-1.5 shrink-0" /> Informasi ke WA
+                <Phone className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{registrant.status === "Follow_Up" ? "Follow Up WA" : "Konfirmasi WA"}</span>
+              </Button>
+            )}
+
+            {/* Tombol Manual Pengubah Status Follow Up (disebelah kanan tombol konfirmasi WA) */}
+            {onToggleFollowUp && (
+              <Button
+                variant="outline"
+                onClick={onToggleFollowUp}
+                disabled={loadingAction}
+                className={`rounded-xl text-[11px] h-10 px-2.5 gap-1.5 font-bold shadow-sm flex-1 min-w-[115px] whitespace-nowrap transition-all duration-200 active:translate-y-[1px] active:scale-[0.98] ${
+                  registrant.status === "Follow_Up"
+                    ? "border-amber-300 text-amber-700 bg-amber-500/10 hover:bg-amber-500/20 dark:border-amber-800 dark:text-amber-400"
+                    : "border-violet-300 text-violet-700 bg-violet-500/10 hover:bg-violet-500/20 dark:border-violet-800 dark:text-violet-400"
+                }`}
+              >
+                {registrant.status === "Follow_Up" ? (
+                  <>
+                    <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Batal Follow Up</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="w-3.5 h-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
+                    <span className="truncate">Tandai Follow Up</span>
+                  </>
+                )}
               </Button>
             )}
 
@@ -71,32 +100,34 @@ export function RegistrantActionSection({
                 variant="success"
                 onClick={onSaveAdminProof}
                 disabled={loadingAction}
-                className="rounded-xl text-xs h-10 font-bold shadow-sm flex-1 min-w-[130px] animate-in zoom-in-95 duration-200"
+                className="rounded-xl text-[11px] h-10 px-2.5 gap-1.5 font-bold shadow-sm flex-1 min-w-[110px] whitespace-nowrap animate-in zoom-in-95 duration-200"
               >
                 {loadingAction ? (
-                  <RefreshCw className="w-4 h-4 mr-1.5 animate-spin shrink-0" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 mr-1.5 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 )}
-                {loadingAction ? "Menyimpan..." : "Simpan Bukti"}
+                <span className="truncate">{loadingAction ? "Menyimpan..." : "Simpan Bukti"}</span>
               </Button>
             ) : (
               <Button
                 variant="outline"
                 onClick={onTriggerFileSelect}
                 disabled={loadingAction}
-                className="rounded-xl text-xs h-10 text-primary border-primary/40 bg-primary/5 hover:bg-primary hover:text-white font-bold shadow-sm flex-1 min-w-[130px] transition-all duration-200"
+                className="rounded-xl text-[11px] h-10 px-2.5 gap-1.5 text-primary border-primary/40 bg-primary/5 hover:bg-primary hover:text-white font-bold shadow-sm flex-1 min-w-[110px] whitespace-nowrap transition-all duration-200"
               >
-                <Upload className="w-4 h-4 mr-1.5 shrink-0" /> Upload Bukti
+                <Upload className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Upload Bukti</span>
               </Button>
             )}
 
             <Button 
               variant="ghost" 
               onClick={() => onShowDelete(true)}
-              className="btn-ghost-to-destructive rounded-xl text-xs h-10 font-bold flex-1 min-w-[120px]"
+              className="btn-ghost-to-destructive rounded-xl text-[11px] h-10 px-2.5 gap-1.5 font-bold flex-1 min-w-[125px] whitespace-nowrap"
             >
-              <Trash2 className="w-4 h-4 mr-1.5 shrink-0" /> Hapus Pendaftaran
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Hapus Pendaftaran</span>
             </Button>
           </div>
         )}
@@ -147,31 +178,34 @@ export function RegistrantActionSection({
 
         {/* FLOW 4: Ditolak */}
         {registrant.status === "Ditolak" && (
-          <div className="flex flex-wrap gap-2.5 w-full">
+          <div className="flex flex-wrap gap-2 w-full">
             {getPhone() && (
               <Button 
                 variant="outline" 
                 onClick={() => onSendWA("reject")}
-                className="rounded-xl text-xs h-10 text-rose-600 border-rose-200 dark:border-rose-950 bg-card hover:bg-rose-50 dark:hover:bg-rose-950/20 font-bold shadow-sm flex-1 min-w-[140px]"
+                className="rounded-xl text-[11px] h-10 px-3 gap-1.5 text-rose-600 border-rose-200 dark:border-rose-950 bg-card hover:bg-rose-50 dark:hover:bg-rose-950/20 font-bold shadow-sm flex-1 min-w-[120px] whitespace-nowrap"
               >
-                <Phone className="w-4 h-4 mr-1.5 shrink-0" /> Konfirmasi WA
+                <Phone className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Konfirmasi WA</span>
               </Button>
             )}
 
             <Button 
               variant="outline" 
               onClick={onRevert}
-              className="rounded-xl text-xs h-10 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 bg-card hover:bg-slate-50 dark:hover:bg-slate-800/40 font-bold shadow-sm flex-1 min-w-[120px]"
+              className="rounded-xl text-[11px] h-10 px-3 gap-1.5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 bg-card hover:bg-slate-50 dark:hover:bg-slate-800/40 font-bold shadow-sm flex-1 min-w-[110px] whitespace-nowrap"
             >
-              <Undo2 className="w-4 h-4 mr-1.5 shrink-0" /> Kembalikan
+              <Undo2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Kembalikan</span>
             </Button>
 
             <Button 
               variant="ghost" 
               onClick={() => onShowDelete(true)}
-              className="btn-ghost-to-destructive rounded-xl text-xs h-10 font-bold flex-1 min-w-[120px]"
+              className="btn-ghost-to-destructive rounded-xl text-[11px] h-10 px-3 gap-1.5 font-bold flex-1 min-w-[125px] whitespace-nowrap"
             >
-              <Trash2 className="w-4 h-4 mr-1.5 shrink-0" /> Hapus Pendaftaran
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Hapus Pendaftaran</span>
             </Button>
           </div>
         )}
