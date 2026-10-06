@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { ESSENTIAL_STARTER_SCHEMA } from "../class.constants"
 
 export class ClassService {
   static async listKelas() {
@@ -169,7 +170,7 @@ export class ClassService {
         bannerUrl: data.bannerUrl || null,
         instruksi: data.instruksi || null,
         rekeningInfo: data.rekeningInfo || null,
-        formSchema: data.formSchema ?? [],
+        formSchema: data.formSchema !== undefined ? data.formSchema : ESSENTIAL_STARTER_SCHEMA,
         gambarUrls: data.gambarUrls ?? [],
         aktif: isAktif,
         periodeId: data.periodeId || null,

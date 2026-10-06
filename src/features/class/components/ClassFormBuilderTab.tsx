@@ -1,7 +1,7 @@
 import * as React from "react"
 import { 
   Type, AlignLeft, Hash, ChevronDown, CircleDot, CheckSquare, 
-  Upload, Plus, Trash2, ArrowUp, ArrowDown, Undo, Redo
+  Upload, Plus, Trash2, ArrowUp, ArrowDown, Undo, Redo, Sparkles, ClipboardList
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input, NumberInput } from "@/components/ui/input"
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { FileUpload } from "@/components/ui/file-upload"
 import { FormFieldSchema } from "../types"
+import { ESSENTIAL_STARTER_SCHEMA } from "../class.constants"
 
 export const FIELD_TYPE_COLORS: Record<string, { bg: string, text: string, border: string }> = {
   text: { bg: "bg-blue-50 dark:bg-blue-950/20", text: "text-blue-600 dark:text-blue-400", border: "border-blue-200 dark:border-blue-900/50" },
@@ -140,14 +141,6 @@ export function ClassFormBuilderTab({ formSchema, onChange }: ClassFormBuilderTa
     }
   }, [handleUndo, handleRedo])
 
-  // Default text field initialization when user explicitly clears or visits empty schema
-  const hasInitializedRef = React.useRef(false)
-  React.useEffect(() => {
-    if (formSchema.length === 0 && !hasInitializedRef.current) {
-      hasInitializedRef.current = true
-    }
-  }, [formSchema])
-
   const handleAddField = (type: FormFieldSchema["type"]) => {
     const field = makeNewField(type, formSchema)
     const nextSchema = [...formSchema, field]
@@ -180,7 +173,7 @@ export function ClassFormBuilderTab({ formSchema, onChange }: ClassFormBuilderTa
 
   return (
     <div 
-      className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 p-6 rounded-2xl space-y-6 relative pb-24" 
+      className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 px-6 pt-6 rounded-2xl space-y-6 relative" 
       data-testid="class-form-builder-tab"
     >
       
@@ -237,65 +230,95 @@ export function ClassFormBuilderTab({ formSchema, onChange }: ClassFormBuilderTa
         ))}
 
         {formSchema.length === 0 && (
-          <div className="border border-dashed border-border/15 rounded-2xl bg-card/10 py-16 text-center text-xs font-semibold text-muted-foreground animate-pulse">
-            Menyiapkan formulir...
+          <div className="border border-dashed border-black/10 dark:border-white/10 rounded-2xl bg-card/40 dark:bg-card/20 p-8 text-center flex flex-col items-center justify-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-[inset_2px_2px_4px_rgba(0,0,0,0.06),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] dark:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.3),inset_-2px_-2px_4px_rgba(255,255,255,0.05)]">
+              <ClipboardList className="w-6 h-6" />
+            </div>
+            <div className="max-w-md space-y-1">
+              <h4 className="text-sm font-bold text-foreground">Formulir Belum Memiliki Kolom</h4>
+              <p className="text-xs text-muted-foreground">
+                Pendaftar membutuhkan setidaknya kolom identitas untuk mendaftar. Pasang kolom standar atau buat kolom kustom sesuai kebutuhan kelas.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Button
+                type="button"
+                onClick={() => updateSchemaWithHistory(ESSENTIAL_STARTER_SCHEMA)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold px-4 py-2 rounded-xl shadow-[4px_4px_8px_#cfd4df,-4px_-4px_8px_#ffffff] dark:shadow-[4px_4px_8px_#0a0d13,-4px_-4px_8px_#1e2433] active:scale-[0.98] transition-all flex items-center gap-2"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Pasang Kolom Standar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleAddField("text")}
+                className="text-xs font-semibold px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-background/60 hover:bg-background shadow-[2px_2px_5px_#cfd4df,-2px_-2px_5px_#ffffff] dark:shadow-[2px_2px_5px_#0a0d13,-2px_-2px_5px_#1e2433] active:scale-[0.98] transition-all flex items-center gap-2"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Tambah Kolom Kustom
+              </Button>
+            </div>
           </div>
         )}
       </div>
 
-      {/* Floating Action Button (FAB) Speed Dial */}
-      <div className="absolute bottom-6 right-6 z-40">
-        {/* Backdrop overlay to close FAB when clicking outside */}
-        {isFabOpen && (
-          <div 
-            className="fixed inset-0 z-30 cursor-default bg-black/5 dark:bg-black/10 backdrop-blur-[1px]" 
-            onClick={() => setIsFabOpen(false)} 
-          />
-        )}
-        
-        <div className="relative z-40 flex flex-col items-end">
-          {/* Opsi Tipe Field (Muncul ke Atas) */}
+      {/* Floating Action Button (FAB) Speed Dial - Selalu mengambang di pojok kanan bawah viewport */}
+      {formSchema.length > 0 && (
+        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in zoom-in-95 duration-200">
+          {/* Backdrop overlay to close FAB when clicking outside */}
           {isFabOpen && (
-            <div className="mb-3 flex flex-col gap-2 z-50 items-end animate-in fade-in slide-in-from-bottom-5 duration-200">
-              {FIELD_TYPES.map((f) => {
-                const tColors = FIELD_TYPE_COLORS[f.type] || FIELD_TYPE_COLORS.text
-                return (
-                  <button
-                    key={f.type}
-                    type="button"
-                    data-testid={`add-field-${f.type}`}
-                    onClick={() => {
-                      handleAddField(f.type)
-                      setIsFabOpen(false)
-                    }}
-                    className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl border shadow-[2px_4px_10px_rgba(0,0,0,0.05)] hover:scale-[1.03] active:scale-95 transition-all text-xs font-bold cursor-pointer whitespace-nowrap ${tColors.bg} ${tColors.text} ${tColors.border}`}
-                  >
-                    <span className="text-[9px] font-black uppercase tracking-wider">
-                      {f.label}
-                    </span>
-                    <div className="w-6 h-6 rounded-lg bg-current/10 flex items-center justify-center shrink-0">
-                      <f.icon className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+            <div 
+              className="fixed inset-0 z-40 cursor-default bg-black/20 dark:bg-black/40 backdrop-blur-[1px]" 
+              onClick={() => setIsFabOpen(false)} 
+            />
           )}
           
-          {/* Main Toggle Button */}
-          <button
-            type="button"
-            onClick={() => setIsFabOpen(!isFabOpen)}
-            className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer shadow-[4px_4px_10px_rgba(0,0,0,0.15),-4px_-4px_10px_rgba(255,255,255,0.7)] dark:shadow-[4px_4px_10px_rgba(0,0,0,0.4),-4px_-4px_10px_rgba(255,255,255,0.05)] border border-black/5 dark:border-white/5 focus:outline-none z-50 ${
-              isFabOpen
-                ? "bg-gradient-to-r from-red-500 to-rose-600 text-white rotate-45"
-                : "bg-gradient-to-r from-primary to-pink-600 text-white hover:scale-105 active:scale-95"
-            }`}
-          >
-            <Plus className="w-6 h-6" />
-          </button>
+          <div className="relative z-50 flex flex-col items-end">
+            {/* Opsi Tipe Field (Muncul ke Atas) */}
+            {isFabOpen && (
+              <div className="mb-3 flex flex-col gap-2 z-50 items-end animate-in fade-in slide-in-from-bottom-5 duration-200">
+                {FIELD_TYPES.map((f) => {
+                  const tColors = FIELD_TYPE_COLORS[f.type] || FIELD_TYPE_COLORS.text
+                  return (
+                    <button
+                      key={f.type}
+                      type="button"
+                      data-testid={`add-field-${f.type}`}
+                      onClick={() => {
+                        handleAddField(f.type)
+                        setIsFabOpen(false)
+                      }}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border shadow-[4px_6px_16px_rgba(0,0,0,0.15)] hover:scale-[1.03] active:scale-95 transition-all text-xs font-bold cursor-pointer whitespace-nowrap ${tColors.bg} ${tColors.text} ${tColors.border}`}
+                    >
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        {f.label}
+                      </span>
+                      <div className="w-6 h-6 rounded-lg bg-current/10 flex items-center justify-center shrink-0">
+                        <f.icon className="w-3.5 h-3.5" />
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            
+            {/* Main Toggle Button */}
+            <button
+              type="button"
+              onClick={() => setIsFabOpen(!isFabOpen)}
+              aria-label="Tambah Kolom Formulir"
+              className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer shadow-[6px_6px_16px_rgba(0,0,0,0.25),-4px_-4px_12px_rgba(255,255,255,0.7)] dark:shadow-[6px_6px_20px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.05)] border border-black/5 dark:border-white/10 focus:outline-none z-50 ${
+                isFabOpen
+                  ? "bg-gradient-to-r from-red-500 to-rose-600 text-white rotate-45 scale-105"
+                  : "bg-gradient-to-r from-primary to-pink-600 text-white hover:scale-110 active:scale-95"
+              }`}
+            >
+              <Plus className="w-7 h-7" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
     </div>
   )
@@ -322,19 +345,33 @@ function FieldEditorItem({
   isFocused,
   onFocused
 }: FieldEditorItemProps) {
+  const containerRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const [highlighted, setHighlighted] = React.useState(false)
   const activeType = FIELD_TYPES.find((t) => t.type === field.type)
 
   React.useEffect(() => {
-    if (isFocused && inputRef.current) {
-      inputRef.current.focus()
+    if (isFocused) {
+      setHighlighted(true)
+      if (containerRef.current) {
+        containerRef.current.scrollIntoView({ behavior: "smooth", block: "center" })
+      }
+      if (inputRef.current) {
+        inputRef.current.focus()
+        inputRef.current.select()
+      }
       onFocused()
+      const timer = setTimeout(() => setHighlighted(false), 1200)
+      return () => clearTimeout(timer)
     }
   }, [isFocused, onFocused])
 
   return (
     <div 
-      className="bg-[#e4e8f1]/60 dark:bg-[#121620]/60 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.06),_1px_1px_3px_rgba(255,255,255,0.6)] dark:shadow-[inset_1.5px_1.5px_3px_rgba(0,0,0,0.4),_1px_1px_2px_rgba(255,255,255,0.02)] border border-black/5 dark:border-white/5 p-6 rounded-2xl flex gap-4 transition-all duration-250"
+      ref={containerRef}
+      className={`bg-[#e4e8f1]/60 dark:bg-[#121620]/60 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.06),_1px_1px_3px_rgba(255,255,255,0.6)] dark:shadow-[inset_1.5px_1.5px_3px_rgba(0,0,0,0.4),_1px_1px_2px_rgba(255,255,255,0.02)] border border-black/5 dark:border-white/5 p-6 rounded-2xl flex gap-4 transition-all duration-300 ${
+        highlighted ? "ring-2 ring-primary/60 shadow-lg scale-[1.005]" : ""
+      }`}
       data-testid={`field-${field.id}`}
     >
       {/* Up/Down order reordering buttons */}

@@ -6,6 +6,11 @@ export const WEEKDAYS = [
   INDO_DAYS_LONG[0]
 ]
 
+export const ESSENTIAL_STARTER_SCHEMA: FormFieldSchema[] = [
+  { id: "nama", type: "text", label: "Nama Lengkap", placeholder: "Nama lengkap calon santri", required: true, options: [] },
+  { id: "whatsapp", type: "text", label: "Nomor WhatsApp", placeholder: "08xx-xxxx-xxxx", required: true, options: [] }
+]
+
 export const DEFAULT_FORM_SCHEMA: FormFieldSchema[] = [
   { id: "nama", type: "text", label: "Nama Lengkap", placeholder: "Contoh: Ahmad Fauzi", required: true, options: [] },
   { id: "whatsapp", type: "text", label: "Nomor WhatsApp", placeholder: "08xx-xxxx-xxxx", required: true, options: [] },

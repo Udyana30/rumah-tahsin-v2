@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { MultiSelect, MultiSelectOption } from "@/components/ui/multi-select"
 import { useClassList } from "../hooks/useClassList"
-import { WEEKDAYS } from "../class.constants"
+import { WEEKDAYS, ESSENTIAL_STARTER_SCHEMA } from "../class.constants"
 import { slugify } from "../class.utils"
 
 interface ClassDialogCreateProps {
@@ -63,7 +63,7 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
         biaya,
         kapasitas,
         jadwal,
-        formSchema: [],
+        formSchema: ESSENTIAL_STARTER_SCHEMA,
         aktif: prerequisiteIds.length === 0, // Auto nonaktif jika kelas tingkat lanjut/inherit
         prerequisiteIds
       })

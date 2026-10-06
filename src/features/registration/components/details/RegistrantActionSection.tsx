@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DatePicker } from "@/components/ui/date-picker"
+import { extractRegistrantPhone } from "../../utils/status-utils"
 
 interface RegistrantActionSectionProps {
   registrant: any
@@ -38,10 +39,7 @@ export function RegistrantActionSection({
   onTriggerFileSelect,
   onSaveAdminProof
 }: RegistrantActionSectionProps) {
-  const getPhone = () => {
-    const fd = registrant.formData || {}
-    return fd.whatsapp || fd.no_whatsapp || fd.hp || fd.telepon || fd.telp || ""
-  }
+  const getPhone = () => extractRegistrantPhone(registrant)
 
   return (
     <div className="bg-[#f0f2f8] dark:bg-[#161b25] border border-border/10 rounded-2xl shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] p-6 flex flex-col gap-3 shrink-0 mt-auto">

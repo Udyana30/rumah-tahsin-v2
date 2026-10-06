@@ -15,7 +15,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FormFieldSchema, Kelas } from "./types"
-import { DEFAULT_FORM_SCHEMA, CONFIRM_MESSAGES } from "./class.constants"
+import { ESSENTIAL_STARTER_SCHEMA, DEFAULT_FORM_SCHEMA, CONFIRM_MESSAGES } from "./class.constants"
 import { checkHasUnsavedChanges, slugify } from "./class.utils"
 import { Badge } from "@/components/ui/badge"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
@@ -163,7 +163,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
             prerequisiteIds: kelas.prerequisiteIds || []
           })
 
-          let initialSchema = DEFAULT_FORM_SCHEMA
+          let initialSchema = ESSENTIAL_STARTER_SCHEMA
           if (kelas.formSchema) {
             if (Array.isArray(kelas.formSchema)) {
               initialSchema = kelas.formSchema
@@ -171,7 +171,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
               try {
                 initialSchema = JSON.parse(kelas.formSchema as string)
               } catch {
-                initialSchema = DEFAULT_FORM_SCHEMA
+                initialSchema = ESSENTIAL_STARTER_SCHEMA
               }
             }
           }
