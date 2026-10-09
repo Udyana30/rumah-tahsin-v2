@@ -9,7 +9,13 @@
     "lint": "eslint",
     "reset:operasional": "tsx .data-seed/seed/clear-operasional-data.ts",
     "seed:data": "npx tsx .data-seed/seed/lanjutan/seed-lanjutan-2024.ts && npx tsx .data-seed/seed/lanjutan/seed-lanjutan-2025.ts && npx tsx .data-seed/seed/lanjutan/seed-lanjutan-2026.ts && npx tsx .data-seed/seed/tahfidz/seed-tahfidz-2024.ts && npx tsx .data-seed/seed/tahfidz/seed-tahfidz-2025.ts && npx tsx .data-seed/seed/tahfidz/seed-tahfidz-2026.ts && npx tsx .data-seed/seed/tahsin-dasar/seed-dasar-2024.ts && npx tsx .data-seed/seed/tahsin-dasar/seed-dasar-2025.ts && npx tsx .data-seed/seed/tahsin-dasar/seed-dasar-2026.ts",
-    "seed:spp-siswa": "npx tsx .data-seed/seed/seed-spp-siswa.ts"
+    "seed:spp-siswa": "npx tsx .data-seed/seed/seed-spp-siswa.ts",
+    "seed:new:dasar": "npx tsx .data-seed/new/code/seed-dasar-oktober2026.ts",
+    "seed:new:lanjutan": "npx tsx .data-seed/new/code/seed-lanjutan-oktober2026.ts",
+    "seed:new:tahfidz": "npx tsx .data-seed/new/code/seed-tahfidz-oktober2026.ts",
+    "seed:new:all": "npx tsx .data-seed/new/code/seed-kelas-oktober2026.ts",
+    "seed:kelas:oktober2026": "npx tsx .data-seed/new/code/seed-kelas-oktober2026.ts",
+    "seed:new:clear": "npx tsx .data-seed/new/code/clear-seed-oktober2026.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

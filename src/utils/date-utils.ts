@@ -153,13 +153,16 @@ export function formatSchedule(jadwalVal: any): string {
 }
 
 /**
- * Formats a list of days into a human-readable day combination.
- * E.g., "Senin dan Rabu", "Senin, Selasa, dan Rabu"
+ * Formats a list of days into a compact, human-readable day combination.
+ * Rules:
+ * 1. Range of 3+ consecutive days: e.g. "Senin-Rabu"
+ * 2. Exactly 2 days: e.g. "Senin dan Selasa", "Senin dan Kamis"
+ * 3. Mixed combinations: e.g. "Senin, Rabu-Jumat"
  */
 export function formatJadwalDays(jadwalVal: any): string {
   if (!jadwalVal) return "Belum ditentukan"
   
-  let list: string[] = []
+  let list: any[] = []
   if (Array.isArray(jadwalVal)) {
     list = jadwalVal
   } else {
@@ -172,34 +175,76 @@ export function formatJadwalDays(jadwalVal: any): string {
   }
 
   if (list.length === 0) return "Belum ditentukan"
-  if (list.length === 7) return "Satu Minggu"
 
-  const dayOrder = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Ahad"]
-  
-  // Sort days based on standard order
-  const sortedDays = [...list].sort((a, b) => dayOrder.indexOf(a) - dayOrder.indexOf(b))
-  
-  if (sortedDays.length === 1) return sortedDays[0]
-  
-  if (sortedDays.length === 2) {
-    return `${sortedDays[0]} dan ${sortedDays[1]}`
+  const DAY_NAMES = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+
+  const parseDayIndex = (item: any): number => {
+    const raw = typeof item === "object" && item !== null && "hari" in item ? item.hari : item
+    const s = String(raw || "").trim().toLowerCase()
+    if (s.startsWith("sen")) return 0
+    if (s.startsWith("sel")) return 1
+    if (s.startsWith("rab")) return 2
+    if (s.startsWith("kam")) return 3
+    if (s.startsWith("jum")) return 4
+    if (s.startsWith("sab")) return 5
+    if (s.startsWith("min") || s.startsWith("ahad")) return 6
+    return -1
   }
-  
-  const indices = sortedDays.map(d => dayOrder.indexOf(d))
-  let isSequential = true
-  for (let i = 1; i < indices.length; i++) {
-    if (indices[i] !== indices[i-1] + 1) {
-      isSequential = false
-      break
+
+  const validIndices = Array.from(
+    new Set(
+      list
+        .map(parseDayIndex)
+        .filter((idx): idx is number => idx >= 0)
+    )
+  ).sort((a, b) => a - b)
+
+  if (validIndices.length === 0) {
+    return list.map(String).join(", ")
+  }
+
+  // 1 hari
+  if (validIndices.length === 1) {
+    return DAY_NAMES[validIndices[0]]
+  }
+
+  // 2 hari total
+  if (validIndices.length === 2) {
+    return `${DAY_NAMES[validIndices[0]]} dan ${DAY_NAMES[validIndices[1]]}`
+  }
+
+  // Semua 7 hari
+  if (validIndices.length === 7) {
+    return "Senin-Minggu"
+  }
+
+  // Kelompokkan hari-hari yang berurutan
+  const chunks: number[][] = []
+  let currentChunk: number[] = [validIndices[0]]
+
+  for (let i = 1; i < validIndices.length; i++) {
+    const prev = validIndices[i - 1]
+    const curr = validIndices[i]
+    if (curr === prev + 1) {
+      currentChunk.push(curr)
+    } else {
+      chunks.push(currentChunk)
+      currentChunk = [curr]
     }
   }
-  
-  if (isSequential) {
-    return `${sortedDays[0]} - ${sortedDays[sortedDays.length - 1]}`
-  } else {
-    const lastDay = sortedDays[sortedDays.length - 1]
-    const otherDays = sortedDays.slice(0, -1).join(", ")
-    return `${otherDays}, dan ${lastDay}`
-  }
+  chunks.push(currentChunk)
+
+  // Format setiap kelompok: >= 3 hari gunakan rentang "A-C", 2 hari "A, B", 1 hari "A"
+  const formattedChunks = chunks.map((chunk) => {
+    if (chunk.length >= 3) {
+      return `${DAY_NAMES[chunk[0]]}-${DAY_NAMES[chunk[chunk.length - 1]]}`
+    }
+    if (chunk.length === 2) {
+      return `${DAY_NAMES[chunk[0]]}, ${DAY_NAMES[chunk[1]]}`
+    }
+    return DAY_NAMES[chunk[0]]
+  })
+
+  return formattedChunks.join(", ")
 }
 
