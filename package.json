@@ -15,6 +15,7 @@
     "seed:new:tahfidz": "npx tsx .data-seed/new/code/seed-tahfidz-oktober2026.ts",
     "seed:new:all": "npx tsx .data-seed/new/code/seed-kelas-oktober2026.ts",
     "seed:kelas:oktober2026": "npx tsx .data-seed/new/code/seed-kelas-oktober2026.ts",
+    "seed:new:spp": "npx tsx .data-seed/new/code/seed-spp-oktober2026.ts",
     "seed:new:clear": "npx tsx .data-seed/new/code/clear-seed-oktober2026.ts"
   },
   "dependencies": {

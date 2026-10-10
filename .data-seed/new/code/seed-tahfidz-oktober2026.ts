@@ -230,7 +230,7 @@ export async function seedTahfidzOktober2026() {
     wa: 2,
     nama: 3,
     kelompok: 4,
-    monthStart: 5
+    monthStart: -1
   }
 
   for (let i = 0; i < lines.length; i++) {
@@ -243,7 +243,14 @@ export async function seedTahfidzOktober2026() {
     // Baris Header Kolom
     if (c0.includes("REKAP") || c0.includes("TOTAL") || c0.includes("JUMLAH") || c1 === "NIS" || (c0 === "NO" && c1 === "NIS") || cols.some(c => c.toUpperCase() === "NIS")) {
       if (c1 === "NIS" || (c0 === "NO" && c1 === "NIS") || cols.some(c => c.toUpperCase() === "NIS")) {
-        // Deteksi indeks kolom secara dinamis
+        // Reset and deteksi indeks kolom secara dinamis
+        colIndices = {
+          nis: 1,
+          wa: -1,
+          nama: 3,
+          kelompok: 4,
+          monthStart: -1
+        }
         cols.forEach((col, idx) => {
           const u = col.trim().toUpperCase()
           if (u === "NIS") colIndices.nis = idx
@@ -251,7 +258,7 @@ export async function seedTahfidzOktober2026() {
           else if (u === "NAMA" || u.includes("NAMA SANTRI")) colIndices.nama = idx
           else if (u === "KELOMPOK" || u.includes("HALAQAH")) colIndices.kelompok = idx
           else if (MONTH_MAP[u]) {
-            if (colIndices.monthStart === 5 || idx < colIndices.monthStart) {
+            if (colIndices.monthStart === -1 || idx < colIndices.monthStart) {
               colIndices.monthStart = idx
             }
           }
@@ -261,21 +268,23 @@ export async function seedTahfidzOktober2026() {
         let curYear = batchYear
         let prevMonthNum = 0
 
-        for (let cIdx = colIndices.monthStart; cIdx < cols.length; cIdx += 2) {
-          const rawMName = cols[cIdx]?.trim().toUpperCase()
-          if (!rawMName || !MONTH_MAP[rawMName]) continue
-          const monthNum = MONTH_MAP[rawMName]
-          if (prevMonthNum > 0 && monthNum < prevMonthNum) {
-            curYear++
-          }
-          prevMonthNum = monthNum
+        if (colIndices.monthStart !== -1) {
+          for (let cIdx = colIndices.monthStart; cIdx < cols.length; cIdx += 2) {
+            const rawMName = cols[cIdx]?.trim().toUpperCase()
+            if (!rawMName || !MONTH_MAP[rawMName]) continue
+            const monthNum = MONTH_MAP[rawMName]
+            if (prevMonthNum > 0 && monthNum < prevMonthNum) {
+              curYear++
+            }
+            prevMonthNum = monthNum
 
-          monthCols.push({
-            colIdx: cIdx,
-            monthName: MONTH_NAMES_ID[monthNum],
-            monthNum,
-            year: curYear
-          })
+            monthCols.push({
+              colIdx: cIdx,
+              monthName: MONTH_NAMES_ID[monthNum],
+              monthNum,
+              year: curYear
+            })
+          }
         }
         if (monthCols.length > 0) currentMonthCols = monthCols
       }
@@ -394,8 +403,10 @@ export async function seedTahfidzOktober2026() {
       if (!dateStr || dateStr.toUpperCase().includes("BELUM") || dateStr.toUpperCase().includes("CUTI") || dateStr === "-") {
         continue
       }
-      const nominal = parseInt(amountStr.replace(/[^0-9]/g, ""), 10)
-      if (isNaN(nominal) || nominal <= 0) continue
+      let nominal = parseInt(amountStr.replace(/[^0-9]/g, ""), 10)
+      if (isNaN(nominal) || nominal <= 0) {
+        nominal = targetKelas.biaya || 150000
+      }
 
       const txDate = parseTransactionDate(dateStr, mCol.monthNum, mCol.year)
       const paymentId = `TRX-TAHFIDZ-2026-${student.nis}-${mCol.year}-${String(mCol.monthNum).padStart(2, "0")}`
