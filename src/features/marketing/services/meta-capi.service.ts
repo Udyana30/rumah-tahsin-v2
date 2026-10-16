@@ -17,6 +17,25 @@ function hashPhone(phone: string): string {
   return crypto.createHash("sha256").update(digits).digest("hex")
 }
 
+function resolveEventSourceUrl(rawUrl?: string): string {
+  const defaultDomain = "https://rumahtahsinalfatih.com"
+  const envUrl = process.env.NEXTAUTH_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL
+  const baseDomain = (envUrl && !envUrl.includes("localhost") ? envUrl : defaultDomain).replace(/\/$/, "")
+
+  if (!rawUrl) {
+    return baseDomain
+  }
+
+  let resolved = rawUrl.trim()
+  if (resolved.startsWith("/")) {
+    resolved = `${baseDomain}${resolved}`
+  } else if (resolved.includes("localhost")) {
+    resolved = resolved.replace(/^https?:\/\/localhost(:\d+)?/i, baseDomain)
+  }
+
+  return resolved
+}
+
 export interface MetaCapiEventInput {
   eventName: "Lead" | "Purchase" | "CompleteRegistration" | "PageView" | "AddPaymentInfo"
   eventId?: string
@@ -132,11 +151,8 @@ export class MetaCapiService {
         event_time: Math.floor(Date.now() / 1000),
         action_source: "website",
         event_id: input.eventId || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        event_source_url: resolveEventSourceUrl(input.eventSourceUrl),
         user_data,
-      }
-
-      if (input.eventSourceUrl) {
-        eventPayload.event_source_url = input.eventSourceUrl
       }
 
       if (input.customData) {

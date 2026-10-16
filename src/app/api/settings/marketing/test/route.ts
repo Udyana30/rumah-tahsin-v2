@@ -15,13 +15,36 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const origin = req.headers.get("origin")
+    const referer = req.headers.get("referer")
+    const forwardedHost = req.headers.get("x-forwarded-host") || req.headers.get("host")
+    const forwardedProto = req.headers.get("x-forwarded-proto") || "https"
+
+    let siteUrl = "https://rumahtahsinalfatih.com"
+    if (origin && !origin.includes("localhost")) {
+      siteUrl = origin
+    } else if (referer && !referer.includes("localhost")) {
+      try {
+        siteUrl = new URL(referer).origin
+      } catch {}
+    } else if (forwardedHost && !forwardedHost.includes("localhost")) {
+      siteUrl = `${forwardedProto}://${forwardedHost}`
+    } else if (process.env.NEXTAUTH_URL && !process.env.NEXTAUTH_URL.includes("localhost")) {
+      siteUrl = process.env.NEXTAUTH_URL.replace(/\/$/, "")
+    }
+
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      undefined
+
     const success = await MetaCapiService.sendEvent(
       {
         eventName: "PageView",
         eventId: `test-${Date.now()}`,
-        eventSourceUrl: req.url,
+        eventSourceUrl: `${siteUrl}/dashboard/settings`,
         userData: {
-          clientIp: "127.0.0.1",
+          clientIp: clientIp && !clientIp.startsWith("127.") && clientIp !== "::1" ? clientIp : undefined,
           userAgent: req.headers.get("user-agent") || "SIM-Rumah-Tahsin-Tester",
         },
         customData: {
