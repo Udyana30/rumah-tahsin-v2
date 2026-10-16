@@ -15,18 +15,22 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const success = await MetaCapiService.sendEvent({
-      eventName: "PageView",
-      eventId: `test-${Date.now()}`,
-      eventSourceUrl: req.url,
-      userData: {
-        clientIp: "127.0.0.1",
-        userAgent: req.headers.get("user-agent") || "SIM-Rumah-Tahsin-Tester",
+    const success = await MetaCapiService.sendEvent(
+      {
+        eventName: "PageView",
+        eventId: `test-${Date.now()}`,
+        eventSourceUrl: req.url,
+        userData: {
+          clientIp: "127.0.0.1",
+          userAgent: req.headers.get("user-agent") || "SIM-Rumah-Tahsin-Tester",
+        },
+        customData: {
+          contentName: "Uji Koneksi Meta CAPI",
+          testMode: true,
+        },
       },
-      customData: {
-        testMode: true,
-      },
-    })
+      { pixelId, capiToken, testEventCode }
+    )
 
     if (success) {
       return NextResponse.json({ ok: true, message: "Event uji coba berhasil dikirim ke Meta CAPI" })

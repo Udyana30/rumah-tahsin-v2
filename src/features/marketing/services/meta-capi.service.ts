@@ -18,7 +18,7 @@ function hashPhone(phone: string): string {
 }
 
 export interface MetaCapiEventInput {
-  eventName: "Lead" | "Purchase" | "CompleteRegistration" | "PageView"
+  eventName: "Lead" | "Purchase" | "CompleteRegistration" | "PageView" | "AddPaymentInfo"
   eventId?: string
   eventSourceUrl?: string
   userData?: {
@@ -31,10 +31,18 @@ export interface MetaCapiEventInput {
   }
   customData?: {
     contentName?: string
+    contentType?: string
     currency?: string
     value?: number
+    orderId?: string
     [key: string]: any
   }
+}
+
+export interface MetaCapiConfigOverride {
+  pixelId?: string
+  capiToken?: string
+  testEventCode?: string
 }
 
 export class MetaCapiService {
@@ -73,11 +81,23 @@ export class MetaCapiService {
   }
 
   /**
-   * Mengirim event konversi ke Meta Conversion API secara aman dan non-blocking
+   * Mengirim event konversi ke Meta Conversion API secara aman dan non-blocking.
+   * Mendukung overrideConfig untuk kebutuhan uji koneksi (test event) sebelum disimpan ke DB.
    */
-  static async sendEvent(input: MetaCapiEventInput): Promise<boolean> {
+  static async sendEvent(
+    input: MetaCapiEventInput,
+    overrideConfig?: MetaCapiConfigOverride
+  ): Promise<boolean> {
     try {
-      const { pixelId, capiToken, testEventCode, enabled } = await this.getSettings()
+      const dbSettings = await this.getSettings()
+
+      const pixelId = overrideConfig?.pixelId || dbSettings.pixelId
+      const capiToken = overrideConfig?.capiToken || dbSettings.capiToken
+      const testEventCode =
+        overrideConfig?.testEventCode !== undefined
+          ? overrideConfig.testEventCode
+          : dbSettings.testEventCode
+      const enabled = overrideConfig ? true : dbSettings.enabled
 
       // Jika belum disetting atau disabled, skip secara aman
       if (!enabled || !pixelId || !capiToken) {
@@ -102,7 +122,9 @@ export class MetaCapiService {
         user_data.client_user_agent = input.userData.userAgent
       }
       if (input.userData?.fbclid) {
-        user_data.fbc = `fb.1.${Math.floor(Date.now() / 1000)}.${input.userData.fbclid}`
+        user_data.fbc = input.userData.fbclid.startsWith("fb.1.")
+          ? input.userData.fbclid
+          : `fb.1.${Math.floor(Date.now() / 1000)}.${input.userData.fbclid}`
       }
 
       const eventPayload: Record<string, any> = {
@@ -118,11 +140,14 @@ export class MetaCapiService {
       }
 
       if (input.customData) {
+        const { contentName, contentType, orderId, ...restCustom } = input.customData
         eventPayload.custom_data = {
-          content_name: input.customData.contentName,
+          content_name: contentName || restCustom.content_name,
+          content_type: contentType || restCustom.content_type || "product",
           currency: input.customData.currency || "IDR",
-          value: input.customData.value,
-          ...input.customData,
+          value: typeof input.customData.value === "number" ? input.customData.value : Number(input.customData.value) || 0,
+          order_id: orderId || restCustom.order_id,
+          ...restCustom,
         }
       }
 
@@ -130,8 +155,8 @@ export class MetaCapiService {
         data: [eventPayload],
       }
 
-      if (testEventCode) {
-        body.test_event_code = testEventCode
+      if (testEventCode && testEventCode.trim() !== "") {
+        body.test_event_code = testEventCode.trim()
       }
 
       const url = `https://graph.facebook.com/v19.0/${pixelId}/events?access_token=${capiToken}`
@@ -142,7 +167,13 @@ export class MetaCapiService {
         body: JSON.stringify(body),
       })
 
-      return res.ok
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null)
+        console.error("[MetaCapiService] Meta API rejected event:", JSON.stringify(errJson))
+        return false
+      }
+
+      return true
     } catch (error) {
       console.error("[MetaCapiService] Error dispatching event:", error)
       return false
