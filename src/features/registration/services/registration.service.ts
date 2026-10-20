@@ -270,8 +270,27 @@ export class RegistrationService {
       },
     }).catch((err) => console.error("[RegistrationService] Meta CAPI Lead error:", err))
 
-    // Only trigger push notification if payment proof (buktiPath) is attached/submitted
+    // Only trigger push notification and purchase event if payment proof (buktiPath) is attached/submitted
     if (buktiPath) {
+      MetaCapiService.sendEvent({
+        eventName: "Purchase",
+        eventId: `purchase-${doc.id}`,
+        eventSourceUrl: `/daftar/${kelas.slug}`,
+        userData: {
+          name: pendaftarNama,
+          phone: pendaftarPhone,
+          email: pendaftarEmail,
+          fbclid: utmParams?.fbclid,
+        },
+        customData: {
+          contentName: kelas.nama,
+          contentType: "product",
+          currency: "IDR",
+          value: kelas.biaya,
+          orderId: doc.nomorPendaftaran || doc.id,
+        },
+      }).catch((err) => console.error("[RegistrationService] Meta CAPI Purchase error:", err))
+
       NotificationService.notifyRegistrationReceived({
         pendaftarNama: pendaftarNama || `Pendaftar ${generatedId}`,
         pendaftarId: doc.id,
@@ -292,7 +311,8 @@ export class RegistrationService {
     }
 
     const pendaftar = await prisma.pendaftarDinamis.findFirst({
-      where: { id, kelas: { slug } }
+      where: { id, kelas: { slug } },
+      include: { kelas: true }
     })
     if (!pendaftar) {
       throw new Error("Pendaftaran tidak ditemukan")
@@ -309,10 +329,34 @@ export class RegistrationService {
     })
 
     const pendaftarNama = (pendaftar.formData as any)?.nama || (pendaftar.formData as any)?.namaLengkap || `Pendaftar ${pendaftar.id}`
+    const pendaftarPhone = (pendaftar.formData as any)?.whatsapp || (pendaftar.formData as any)?.phone || ""
+    const pendaftarEmail = (pendaftar.formData as any)?.email || ""
+    const nominalBiaya = pendaftar.biaya || pendaftar.kelas?.biaya || 0
+
+    // Asynchronously dispatch Meta CAPI Purchase Event upon payment proof submission (Real-time, Non-blocking)
+    MetaCapiService.sendEvent({
+      eventName: "Purchase",
+      eventId: `purchase-${pendaftar.id}`,
+      eventSourceUrl: `/daftar/${slug}`,
+      userData: {
+        name: pendaftarNama,
+        phone: pendaftarPhone,
+        email: pendaftarEmail,
+        fbclid: pendaftar.fbclid || undefined,
+      },
+      customData: {
+        contentName: pendaftar.kelas?.nama || "Pendaftaran Kelas",
+        contentType: "product",
+        currency: "IDR",
+        value: nominalBiaya,
+        orderId: pendaftar.nomorPendaftaran || pendaftar.id,
+      },
+    }).catch((err) => console.error("[RegistrationService] Meta CAPI Purchase error:", err))
 
     NotificationService.notifyRegistrationReceived({
       pendaftarNama,
       pendaftarId: pendaftar.id,
+      kelasNama: pendaftar.kelas?.nama || slug,
     }).catch((err) => console.error("[RegistrationService] Push notification trigger error:", err))
 
     return {
@@ -369,33 +413,6 @@ export class RegistrationService {
       where: { id },
       data: updateData
     })
-
-    // Asynchronously dispatch Meta CAPI Purchase Event if status transitions to approved (Non-blocking)
-    if (data.status === "approve" && existing.status !== StatusPendaftar.Disetujui) {
-      const pendaftarNama = (existing.formData as any)?.nama || (existing.formData as any)?.namaLengkap || ""
-      const pendaftarPhone = (existing.formData as any)?.whatsapp || (existing.formData as any)?.phone || ""
-      const pendaftarEmail = (existing.formData as any)?.email || ""
-      const nominalBiaya = existing.biaya || existing.kelas?.biaya || 0
-
-      MetaCapiService.sendEvent({
-        eventName: "Purchase",
-        eventId: `purchase-${existing.id}`,
-        eventSourceUrl: `/daftar/${existing.kelas?.slug || ""}`,
-        userData: {
-          name: pendaftarNama,
-          phone: pendaftarPhone,
-          email: pendaftarEmail,
-          fbclid: existing.fbclid || undefined,
-        },
-        customData: {
-          contentName: existing.kelas?.nama || "Pendaftaran Kelas",
-          contentType: "product",
-          currency: "IDR",
-          value: nominalBiaya,
-          orderId: existing.nomorPendaftaran || existing.id,
-        },
-      }).catch((err) => console.error("[RegistrationService] Meta CAPI Purchase error:", err))
-    }
 
     return { ok: true, status: updated.status }
   }

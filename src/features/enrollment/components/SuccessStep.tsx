@@ -19,6 +19,51 @@ export function SuccessStep({
   pendaftarId,
   isAccepted = false,
 }: SuccessStepProps) {
+  // Fire client-side Meta Pixel Purchase event on Step 3 (Confirmation/Thank You page)
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !pendaftarId) return
+
+    // Prevent duplicate firing on page refresh within the same session
+    const storageKey = `meta_purchase_fired_${pendaftarId}`
+    if (sessionStorage.getItem(storageKey)) return
+
+    const firePurchase = () => {
+      if (typeof (window as any).fbq === "function") {
+        (window as any).fbq(
+          "track",
+          "Purchase",
+          {
+            content_name: kelas?.nama || "Pendaftaran Kelas",
+            content_type: "product",
+            value: kelas?.biaya || 0,
+            currency: "IDR",
+          },
+          {
+            eventID: `purchase-${pendaftarId}`,
+          }
+        )
+        try {
+          sessionStorage.setItem(storageKey, "1")
+        } catch {}
+        return true
+      }
+      return false
+    }
+
+    if (!firePurchase()) {
+      const interval = setInterval(() => {
+        if (firePurchase()) {
+          clearInterval(interval)
+        }
+      }, 300)
+      const timeout = setTimeout(() => clearInterval(interval), 3000)
+      return () => {
+        clearInterval(interval)
+        clearTimeout(timeout)
+      }
+    }
+  }, [pendaftarId, kelas])
+
   return (
     <div
       className="bg-card border border-border/50 rounded-2xl shadow-sm p-8 sm:p-10 text-center space-y-6"
