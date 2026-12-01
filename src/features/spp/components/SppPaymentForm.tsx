@@ -1,7 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { Copy, Loader2, CreditCard, Send, CheckCircle2, Check, User, QrCode, Download } from "lucide-react"
+import {
+  Copy, Loader2, CreditCard, Send, CheckCircle2, Check, User, QrCode, Download,
+  Clock, CalendarDays, GraduationCap, ArrowRight, History, AlertCircle
+} from "lucide-react"
 import { PublicBankAccount, PublicStudentSearchResult } from "../types/spp.types"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -15,12 +18,23 @@ import { ChipIcon } from "@/features/settings/components/bank-account/ChipIcon"
 const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 4 }, (_, i) => String(currentYear + i))
 
+export type MonthStatusType = "pre_reg" | "lunas" | "verif" | "cuti" | "lulus" | "keluar" | "unpaid"
+
+export interface MonthStatusDetailItem {
+  index: number
+  shortName: string
+  fullName: string
+  type: MonthStatusType
+}
+
 interface SppPaymentFormProps {
   student: PublicStudentSearchResult
   rekeningList: PublicBankAccount[]
   paymentYear: string
   onPaymentYearChange: (yr: string) => void
   unpaidMonthsList: { index: number; shortName: string; fullName: string }[]
+  monthStatusDetails?: MonthStatusDetailItem[]
+  onViewHistory?: () => void
   selectedMonths: string[]
   onToggleMonth: (shortName: string) => void
   buktiFile: File | null
@@ -242,12 +256,218 @@ function QrisCardVisual({ rek }: { rek: PublicBankAccount }) {
   )
 }
 
+// ─── All Months Settled Banner (Compact, Informative & Responsive) ──────────
+
+function AllMonthsSettledState({
+  paymentYear,
+  monthStatusDetails,
+  onPaymentYearChange,
+  onViewHistory
+}: {
+  paymentYear: string
+  monthStatusDetails?: MonthStatusDetailItem[]
+  onPaymentYearChange: (yr: string) => void
+  onViewHistory?: () => void
+}) {
+  const details = monthStatusDetails || []
+  const activeMonths = details.filter((m) => m.type !== "pre_reg")
+  const lunasCount = activeMonths.filter((m) => m.type === "lunas").length
+  const verifCount = activeMonths.filter((m) => m.type === "verif").length
+  const cutiCount = activeMonths.filter((m) => m.type === "cuti").length
+  const lulusCount = activeMonths.filter((m) => m.type === "lulus").length
+  const keluarCount = activeMonths.filter((m) => m.type === "keluar").length
+
+  const nextYear = String(parseInt(paymentYear, 10) + 1)
+  const hasNextYear = YEARS.includes(nextYear)
+
+  let tone: "emerald" | "amber" | "purple" | "rose" | "slate" = "emerald"
+  let title = `SPP Tahun ${paymentYear} Sudah Lunas`
+  let description = lunasCount > 0
+    ? `Seluruh bulan aktif (${lunasCount} bulan) telah tervalidasi lunas.`
+    : `Tidak ada tagihan SPP yang belum dibayar pada tahun ${paymentYear}.`
+  let IconComp = CheckCircle2
+
+  if (activeMonths.length === 0 && details.length > 0) {
+    tone = "slate"
+    title = `Belum Terdaftar di Tahun ${paymentYear}`
+    description = "Tagihan SPP dimulai sejak bulan pendaftaran siswa."
+    IconComp = CalendarDays
+  } else if (lulusCount > 0 && lunasCount === 0 && verifCount === 0) {
+    tone = "purple"
+    title = `Status Studi Lulus (${paymentYear})`
+    description = "Tidak ada kewajiban tagihan SPP aktif untuk tahun ini."
+    IconComp = GraduationCap
+  } else if (keluarCount > 0 && lunasCount === 0 && verifCount === 0) {
+    tone = "rose"
+    title = `Status Siswa Keluar (${paymentYear})`
+    description = "Tidak ada kewajiban tagihan SPP aktif untuk tahun ini."
+    IconComp = AlertCircle
+  } else if (verifCount > 0 && lunasCount === 0) {
+    tone = "amber"
+    title = `Menunggu Verifikasi Admin`
+    description = `${verifCount} bulan aktif tahun ${paymentYear} sedang diproses verifikasi.`
+    IconComp = Clock
+  } else if (verifCount > 0) {
+    tone = "emerald"
+    title = `Tidak Ada Tunggakan SPP ${paymentYear}`
+    description = `${lunasCount} bulan lunas dan ${verifCount} bulan menunggu verifikasi.`
+    IconComp = CheckCircle2
+  } else if (cutiCount > 0 && lunasCount === 0) {
+    tone = "amber"
+    title = `Dalam Masa Cuti Studi (${paymentYear})`
+    description = `Bebas kewajiban SPP selama periode cuti (${cutiCount} bulan).`
+    IconComp = CalendarDays
+  }
+
+  const toneStyles = {
+    emerald: {
+      box: "bg-emerald-500/8 dark:bg-emerald-500/10 border-emerald-500/20",
+      iconWrap: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
+      title: "text-emerald-700 dark:text-emerald-300",
+    },
+    amber: {
+      box: "bg-amber-500/8 dark:bg-amber-500/10 border-amber-500/20",
+      iconWrap: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25",
+      title: "text-amber-700 dark:text-amber-300",
+    },
+    purple: {
+      box: "bg-purple-500/8 dark:bg-purple-500/10 border-purple-500/20",
+      iconWrap: "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/25",
+      title: "text-purple-700 dark:text-purple-300",
+    },
+    rose: {
+      box: "bg-rose-500/8 dark:bg-rose-500/10 border-rose-500/20",
+      iconWrap: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25",
+      title: "text-rose-700 dark:text-rose-300",
+    },
+    slate: {
+      box: "bg-muted/40 border-border/50",
+      iconWrap: "bg-muted text-muted-foreground border-border/60",
+      title: "text-foreground",
+    },
+  }[tone]
+
+  const getPillStyle = (type: MonthStatusType) => {
+    switch (type) {
+      case "lunas":
+        return {
+          cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+          badge: "Lunas"
+        }
+      case "verif":
+        return {
+          cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+          badge: "Verif"
+        }
+      case "cuti":
+        return {
+          cls: "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
+          badge: "Cuti"
+        }
+      case "lulus":
+        return {
+          cls: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30",
+          badge: "Lulus"
+        }
+      case "keluar":
+        return {
+          cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
+          badge: "Keluar"
+        }
+      default:
+        return {
+          cls: "bg-muted/50 text-muted-foreground border-border/40",
+          badge: "—"
+        }
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Compact Status Card */}
+      <div
+        className={cn(
+          "rounded-xl border p-3.5 sm:p-4 flex items-start gap-3 transition-colors",
+          toneStyles.box
+        )}
+      >
+        <div
+          className={cn(
+            "w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 shadow-xs mt-0.5",
+            toneStyles.iconWrap
+          )}
+        >
+          <IconComp className="w-4 h-4" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className={cn("text-xs sm:text-[13px] font-black leading-snug", toneStyles.title)}>
+            {title}
+          </p>
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            {description}
+          </p>
+        </div>
+      </div>
+
+      {/* Compact Active Months Pills */}
+      {activeMonths.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {activeMonths.map((m) => {
+            const pill = getPillStyle(m.type)
+            return (
+              <span
+                key={m.shortName}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[10px] font-bold select-none",
+                  pill.cls
+                )}
+              >
+                <span>{activeMonths.length <= 4 ? m.fullName : m.shortName}</span>
+                <span className="opacity-60">·</span>
+                <span className="font-black uppercase tracking-wider text-[9px]">{pill.badge}</span>
+              </span>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Quick Action Bar */}
+      {(hasNextYear || onViewHistory) && (
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {hasNextYear && (
+            <button
+              type="button"
+              onClick={() => onPaymentYearChange(nextYear)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-[11px] font-extrabold transition-all duration-150 active:translate-y-[1px] active:scale-[0.98] cursor-pointer flex-1 sm:flex-initial"
+            >
+              <span>Bayar Tahun {nextYear}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          )}
+          {onViewHistory && (
+            <button
+              type="button"
+              onClick={onViewHistory}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-background hover:bg-muted/60 text-foreground/80 hover:text-foreground border border-border/60 text-[11px] font-bold transition-all duration-150 active:translate-y-[1px] active:scale-[0.98] cursor-pointer flex-1 sm:flex-initial"
+            >
+              <History className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+              <span>Lihat Riwayat</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function SppPaymentForm({
   student,
   rekeningList,
   paymentYear,
   onPaymentYearChange,
   unpaidMonthsList,
+  monthStatusDetails,
+  onViewHistory,
   selectedMonths,
   onToggleMonth,
   buktiFile,
@@ -290,10 +510,12 @@ export function SppPaymentForm({
           </div>
 
           {unpaidMonthsList.length === 0 ? (
-            <div className="py-6 text-center text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              <span>Semua bulan SPP tahun {paymentYear} telah lunas, dalam verifikasi, atau dalam masa cuti!</span>
-            </div>
+            <AllMonthsSettledState
+              paymentYear={paymentYear}
+              monthStatusDetails={monthStatusDetails}
+              onPaymentYearChange={onPaymentYearChange}
+              onViewHistory={onViewHistory}
+            />
           ) : (
             <div className="space-y-3">
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">

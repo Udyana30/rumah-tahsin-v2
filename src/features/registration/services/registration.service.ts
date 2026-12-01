@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
-import { StatusPendaftar, StatusSiswa, Gender, DeleteMode } from "@prisma/client"
+import { StatusPendaftar, StatusSiswa, StatusPembayaran, Gender, DeleteMode } from "@prisma/client"
 import crypto from "crypto"
-import { formatDateIndo } from "@/utils/date-utils"
+import { formatDateIndo, INDO_MONTHS_LONG } from "@/utils/date-utils"
 import { NotificationService } from "@/services/notification.service"
 import { MetaCapiService } from "@/features/marketing/services/meta-capi.service"
 import { UploadService } from "@/services/upload.service"
@@ -606,16 +606,30 @@ export class RegistrationService {
     }
 
     const genderEnum = jenisKelamin === "Perempuan" ? Gender.Perempuan : Gender.Laki_laki
-    const dateNowStr = formatDateIndo(new Date(), "short")
+    const now = new Date()
+    const todayDateOnly = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+    const bulanMulaiSpp = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1))
 
-    // Database Transaction
-    await prisma.$transaction([
-      prisma.siswa.create({
+    // Siapkan data transaksi pembayaran SPP bulan pertama dari data pendaftaran
+    const initialMonthName = INDO_MONTHS_LONG[now.getMonth()]
+    const initialYear = now.getFullYear()
+    const nominalSpp = pendaftar.biaya > 0 ? pendaftar.biaya : (kelas.biaya ?? 150000)
+    const dateCode = now.toISOString().slice(0, 10).replace(/-/g, "")
+    const regSuffix = pendaftar.id.replace(/-/g, "").slice(0, 8).toUpperCase()
+    const paymentId = `TRX-REG-${dateCode}-${regSuffix}`
+    const paymentDate = pendaftar.submittedAt || pendaftar.approvedAt || now
+    const validatorName = pendaftar.approvedBy || "Admin"
+    const nomorReg = formatNomorPendaftaran(pendaftar.nomorPendaftaran, pendaftar.id, pendaftar.createdAt)
+
+    // Database Transaction (Atomic: Siswa + Relasi + Pembayaran & Detail SPP + AuditLog)
+    await prisma.$transaction(async (tx) => {
+      await tx.siswa.create({
         data: {
           nis,
           nama,
           status: StatusSiswa.Aktif,
-          tanggalDaftar: new Date(), // stored as @db.Date
+          tanggalDaftar: todayDateOnly, // stored as @db.Date
+          bulanMulaiSpp,
           whatsapp,
           jenisKelamin: genderEnum,
           ttl,
@@ -627,35 +641,75 @@ export class RegistrationService {
           formData: pendaftar.formData ?? {},
           periodeId: pendaftar.periodeId
         }
-      }),
-      prisma.siswaKelas.create({
+      })
+
+      await tx.siswaKelas.create({
         data: {
           siswaNis: nis,
           kelasId: kelas.id
         }
-      }),
-      prisma.siswaKelompok.create({
+      })
+
+      await tx.siswaKelompok.create({
         data: {
           siswaNis: nis,
           kelompokId
         }
-      }),
-      prisma.pendaftarDinamis.update({
+      })
+
+      await tx.pendaftarDinamis.update({
         where: { id },
         data: {
           status: StatusPendaftar.Siswa_Aktif,
           akunGenerated: true,
           siswaNis: nis,
-          akunAt: new Date()
+          akunAt: now
         }
-      }),
-      prisma.kelompok.update({
+      })
+
+      await tx.kelompok.update({
         where: { id: kelompokId },
         data: {
           lastSeq: seq + 1
         }
       })
-    ])
+
+      await tx.pembayaran.create({
+        data: {
+          id: paymentId,
+          nis,
+          total: nominalSpp,
+          keterangan: `Pembayaran Pendaftaran & SPP ${initialMonthName} ${initialYear}`,
+          tanggal: paymentDate,
+          buktiPath: pendaftar.buktiPath || null,
+          pengirim: nama,
+          catatan: `Otomatis tercatat dari penempatan pendaftaran ${nomorReg} (${kelas.nama} - ${kelompok.nama})`,
+          status: StatusPembayaran.Tervalidasi,
+          validatedBy: validatorName,
+          validatedAt: pendaftar.approvedAt || now,
+          detailPembayaran: {
+            create: {
+              item: `SPP ${initialMonthName}`,
+              bulan: initialMonthName,
+              tahun: initialYear,
+              nominal: nominalSpp,
+              kelasId: kelas.id
+            }
+          }
+        }
+      })
+
+      await tx.auditLog.create({
+        data: {
+          action: "validate_pembayaran",
+          pembayaranId: paymentId,
+          nis,
+          performedByName: validatorName,
+          performedByEmail: validatorName.includes("@") ? validatorName : "admin@tahsin.com",
+          catatan: `Validasi otomatis dari penempatan pendaftaran ${nomorReg}`
+        }
+      })
+    })
 
     return { ok: true, nis, nama }
   }

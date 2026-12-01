@@ -1,3 +1,5 @@
+import { parseFlexibleDate } from "./date-utils"
+
 export interface StudentClassStatus {
   isActive: boolean
   isGraduatedFromClass: boolean
@@ -42,8 +44,8 @@ export function getStudentClassStatusInMonth(
 
   // 1. Check registration date
   if (student.tanggalDaftar) {
-    const regDate = new Date(student.tanggalDaftar)
-    if (!isNaN(regDate.getTime())) {
+    const regDate = parseFlexibleDate(student.tanggalDaftar)
+    if (regDate) {
       const regYear = regDate.getFullYear()
       const regMonth = regDate.getMonth()
       if (regYear > targetYear || (regYear === targetYear && monthIndex < regMonth)) {

@@ -49,6 +49,42 @@ export function parseMonthStr(mStr: string, fallbackYear?: number): { year: numb
   return { year, month }
 }
 
+/**
+ * Parses either ISO date strings, Date objects, or Indonesian short/long date strings
+ * (e.g. "1 Des 2026", "15 Oktober 2026") into a valid Date object.
+ */
+export function parseFlexibleDate(dateInput: Date | string | null | undefined): Date | null {
+  if (!dateInput) return null
+  if (dateInput instanceof Date) {
+    return isNaN(dateInput.getTime()) ? null : dateInput
+  }
+
+  const trimmed = String(dateInput).trim()
+  if (!trimmed) return null
+
+  const isoDateOnly = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/)
+  if (isoDateOnly) {
+    const year = parseInt(isoDateOnly[1], 10)
+    const month = parseInt(isoDateOnly[2], 10)
+    const day = parseInt(isoDateOnly[3], 10)
+    return new Date(year, month - 1, day)
+  }
+
+  const indoMatch = trimmed.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/)
+  if (indoMatch) {
+    const day = parseInt(indoMatch[1], 10)
+    const monthKey = indoMatch[2].toLowerCase().substring(0, 3)
+    const monthNum = INDO_MONTHS_MAP[monthKey]
+    const year = parseInt(indoMatch[3], 10)
+    if (monthNum && !isNaN(day) && !isNaN(year)) {
+      return new Date(year, monthNum - 1, day)
+    }
+  }
+
+  const parsed = new Date(trimmed)
+  return isNaN(parsed.getTime()) ? null : parsed
+}
+
 export function formatDateIndo(
   dateInput: Date | string | null,
   format: "short" | "long" = "long"

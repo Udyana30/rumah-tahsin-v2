@@ -255,6 +255,8 @@ export function SppPublicFeature() {
                       paymentYear={paymentYear}
                       onPaymentYearChange={setPaymentYear}
                       unpaidMonthsList={unpaidMonthsList}
+                      monthStatusDetails={monthStatusDetails}
+                      onViewHistory={() => setActiveTab("history")}
                       selectedMonths={selectedMonths}
                       onToggleMonth={toggleMonthSelection}
                       buktiFile={buktiFile}

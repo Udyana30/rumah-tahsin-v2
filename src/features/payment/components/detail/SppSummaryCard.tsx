@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Payment } from "../../types"
-import { INDO_MONTHS_SHORT, INDO_MONTHS_LONG } from "@/utils/date-utils"
+import { INDO_MONTHS_SHORT, INDO_MONTHS_LONG, parseFlexibleDate } from "@/utils/date-utils"
 import { UserRoundX, Info, GraduationCap } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
@@ -45,10 +45,8 @@ function getPreRegMonthCount(
 }
 
 function formatRegisterMonthYear(tanggalDaftar: string | null, bulanMulaiSpp?: string | null): string {
-  const targetStr = tanggalDaftar || bulanMulaiSpp
-  if (!targetStr) return "—"
-  const d = new Date(targetStr)
-  if (isNaN(d.getTime())) return "—"
+  const d = parseFlexibleDate(tanggalDaftar) || parseFlexibleDate(bulanMulaiSpp)
+  if (!d) return "—"
   const monthName = INDO_MONTHS_LONG[d.getMonth()]
   return `${monthName} ${d.getFullYear()}`
 }
@@ -80,10 +78,8 @@ export function SppSummaryCard({
     const hasAnyPayment = monthStatus.some((s) => s > 0)
     if (hasAnyPayment) return false
 
-    const targetStr = tanggalDaftar || bulanMulaiSpp
-    if (!targetStr) return false
-    const regDate = new Date(targetStr)
-    if (isNaN(regDate.getTime())) return false
+    const regDate = parseFlexibleDate(tanggalDaftar) || parseFlexibleDate(bulanMulaiSpp)
+    if (!regDate) return false
     return selectedYear < regDate.getFullYear()
   }, [selectedYear, tanggalDaftar, bulanMulaiSpp, monthStatus])
 

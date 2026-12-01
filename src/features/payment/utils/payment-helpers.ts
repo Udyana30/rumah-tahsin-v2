@@ -1,5 +1,5 @@
 import { Payment } from "../types"
-import { parseMonthStr } from "@/utils/date-utils"
+import { parseMonthStr, parseFlexibleDate } from "@/utils/date-utils"
 
 /**
  * Checks if a month index (0..11) in selectedYear is before the student's registration/enrolment.
@@ -20,20 +20,11 @@ export function isBeforeRegistration(
   // Preference order for start date:
   // 1. If tanggalDaftar exists, use it.
   // 2. If bulanMulaiSpp exists and is earlier than tanggalDaftar (or if no tanggalDaftar), use it.
-  let startDate: Date | null = null
+  let startDate: Date | null = parseFlexibleDate(tanggalDaftar)
 
-  if (tanggalDaftar) {
-    const d = new Date(tanggalDaftar)
-    if (!isNaN(d.getTime())) startDate = d
-  }
-
-  if (bulanMulaiSpp) {
-    const d = new Date(bulanMulaiSpp)
-    if (!isNaN(d.getTime())) {
-      if (!startDate || d < startDate) {
-        startDate = d
-      }
-    }
+  const sppStart = parseFlexibleDate(bulanMulaiSpp)
+  if (sppStart && (!startDate || sppStart < startDate)) {
+    startDate = sppStart
   }
 
   if (!startDate) return false
@@ -52,10 +43,8 @@ export function isRegistrationMonth(
   tanggalDaftar: string | null,
   bulanMulaiSpp?: string | null
 ): boolean {
-  const targetStr = tanggalDaftar || bulanMulaiSpp
-  if (!targetStr) return false
-  const startDate = new Date(targetStr)
-  if (isNaN(startDate.getTime())) return false
+  const startDate = parseFlexibleDate(tanggalDaftar) || parseFlexibleDate(bulanMulaiSpp)
+  if (!startDate) return false
   return startDate.getFullYear() === selectedYear && startDate.getMonth() === monthIndex
 }
 
