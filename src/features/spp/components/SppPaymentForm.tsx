@@ -12,6 +12,7 @@ import { FileUpload } from "@/components/ui/file-upload"
 import { ImageCard } from "@/components/ui/image-card"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { resolveImageUrl } from "@/lib/image-utils"
 import { CARD_COLORS } from "@/features/settings/types/bank-account"
 import { ChipIcon } from "@/features/settings/components/bank-account/ChipIcon"
 
@@ -41,6 +42,7 @@ interface SppPaymentFormProps {
   buktiPath: string
   onUploadBukti: (file: File) => void
   isUploading: boolean
+  uploadProgress?: number
   pengirim: string
   onPengirimChange: (val: string) => void
   catatan: string
@@ -51,10 +53,8 @@ interface SppPaymentFormProps {
 
 function getImageUrl(url?: string | null) {
   if (!url) return null
-  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("/")) {
-    return url
-  }
-  return `/${url}`
+  const resolved = resolveImageUrl(url, { rawOriginal: true })
+  return resolved || null
 }
 
 // ─── Bank Card Visual ────────────────────────────────────────────────────────
@@ -474,6 +474,7 @@ export function SppPaymentForm({
   buktiPath,
   onUploadBukti,
   isUploading,
+  uploadProgress = 0,
   pengirim,
   onPengirimChange,
   catatan,
@@ -613,7 +614,7 @@ export function SppPaymentForm({
           dropzoneClassName="flex-1 min-h-[220px]"
           accept="image/png, image/jpeg, image/jpg, image/webp"
           autoCompress={true}
-          maxSizeKB={250}
+          maxSizeKB={300}
           maxSizeMB={5}
           multiple={false}
           loading={isUploading}
@@ -621,7 +622,7 @@ export function SppPaymentForm({
           placeholder={
             <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
           }
-          description="Format yang didukung: JPG, JPEG, PNG, WebP (Maksimal 500KB)"
+          description="Format yang didukung: JPG, JPEG, PNG, WebP • Maksimal 5MB (otomatis dikompresi)"
           onFilesSelected={(files) => {
             if (files[0]) {
               onUploadBukti(files[0])
@@ -697,7 +698,16 @@ export function SppPaymentForm({
           className="w-full btn-3d-primary rounded-xl font-black text-xs py-2.5 shadow-md mt-4 flex items-center justify-center gap-2 cursor-pointer"
         >
           {isSubmitting ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>
+                {isUploading && uploadProgress > 0 && uploadProgress < 100
+                  ? `Mengunggah ${uploadProgress}%...`
+                  : isUploading
+                    ? "Mengunggah Bukti..."
+                    : "Mengirimkan..."}
+              </span>
+            </>
           ) : (
             <>
               <Send className="w-4 h-4" />

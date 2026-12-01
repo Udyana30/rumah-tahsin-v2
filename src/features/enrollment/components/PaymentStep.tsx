@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { FileUpload } from "@/components/ui/file-upload"
 import { ImageCard } from "@/components/ui/image-card"
 import { cn } from "@/lib/utils"
+import { compressImageFile } from "@/lib/image-compressor"
 import type { PublicKelas } from "../types"
 import { uploadProofFile } from "../services/enrollment.api"
 
@@ -56,7 +57,9 @@ export function PaymentStep({
 }: PaymentStepProps) {
   const [buktiFile, setBuktiFile] = React.useState<File | null>(null)
   const [localPreviewUrl, setLocalPreviewUrl] = React.useState<string | null>(null)
+  const [compressing, setCompressing] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
+  const [uploadProgress, setUploadProgress] = React.useState(0)
   const [hasClearedPrevious, setHasClearedPrevious] = React.useState(false)
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
 
@@ -70,8 +73,8 @@ export function PaymentStep({
     }
   }, [localPreviewUrl])
 
-  // Generate local preview URL when file is selected
-  const handleFileSelected = (file: File) => {
+  // Compress (if needed) and generate local preview URL when file is selected from dropzone or 'Ganti Berkas'
+  const handleFileSelected = async (file: File) => {
     if (!file.type.startsWith("image/")) {
       toast.error("Bukti transfer wajib berupa berkas gambar (JPG, JPEG, PNG, WebP)")
       return
@@ -80,26 +83,45 @@ export function PaymentStep({
       toast.error("Ukuran berkas terlalu besar (Maksimal 5MB)")
       return
     }
-    setBuktiFile(file)
-    const url = URL.createObjectURL(file)
-    setLocalPreviewUrl(url)
+
+    const TARGET_MAX_BYTES = 300 * 1024
+    let processedFile = file
+
+    if (file.size > TARGET_MAX_BYTES) {
+      setCompressing(true)
+      try {
+        processedFile = await compressImageFile(file, TARGET_MAX_BYTES)
+      } finally {
+        setCompressing(false)
+      }
+    }
+
+    setBuktiFile(processedFile)
+    const url = URL.createObjectURL(processedFile)
+    setLocalPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return url
+    })
     toast.success("Bukti transfer dipilih. Klik 'Kirim Pembayaran' untuk menyelesaikan.")
   }
 
   const handleGantiBerkas = () => {
-    if (isAccepted) return
+    if (isAccepted || uploading || compressing) return
     if (localPreviewUrl) {
       URL.revokeObjectURL(localPreviewUrl)
     }
     setBuktiFile(null)
     setLocalPreviewUrl(null)
     setHasClearedPrevious(true)
-    fileInputRef.current?.click()
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+      fileInputRef.current.click()
+    }
   }
 
-  // Submit action: uploads local file if present, then submits path to backend
+  // Submit action: uploads compressed local file directly to Cloudinary, then submits path to backend
   const handleSendPayment = async () => {
-    if (isAccepted) return
+    if (isAccepted || compressing) return
     if (!pendaftarId) {
       toast.error("Data pendaftaran tidak ditemukan. Silakan isi kembali formulir.")
       if (onResetData) {
@@ -115,8 +137,16 @@ export function PaymentStep({
     }
 
     setUploading(true)
+    setUploadProgress(0)
     try {
-      const data = await uploadProofFile(buktiFile, kelas.nama, kelas.periode_nama, pendaftarId, nomorPendaftaran)
+      const data = await uploadProofFile(
+        buktiFile,
+        kelas.nama,
+        kelas.periode_nama,
+        pendaftarId,
+        nomorPendaftaran,
+        (pct) => setUploadProgress(pct)
+      )
       toast.success("Bukti transfer berhasil diunggah")
       await onSubmitBukti(data.path)
     } catch (err: unknown) {
@@ -137,10 +167,11 @@ export function PaymentStep({
       }
     } finally {
       setUploading(false)
+      setUploadProgress(0)
     }
   }
 
-  const isSubmitDisabled = submitting || uploading || !buktiFile || isAccepted
+  const isSubmitDisabled = submitting || uploading || compressing || !buktiFile || isAccepted
   const isRejected = pendaftarStatus === "Ditolak" || (!isAccepted && Boolean(alasanTolak))
   const isPendingVerification = pendaftarStatus === "Menunggu_Verifikasi"
 
@@ -223,15 +254,16 @@ export function PaymentStep({
           <FileUpload
             accept="image/png, image/jpeg, image/jpg, image/webp"
             autoCompress={true}
+            maxSizeKB={300}
             maxSizeMB={5}
             multiple={false}
-            loading={uploading}
+            loading={uploading || compressing}
             showProgress={false}
             fieldLabel="Bukti Transfer"
             placeholder={
               <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
             }
-            description="Format yang didukung: Khusus gambar (JPG, JPEG, PNG, WebP) • Maksimal 5MB"
+            description="Format yang didukung: Khusus gambar (JPG, JPEG, PNG, WebP) • Maksimal 5MB (otomatis dikompresi)"
             onFilesSelected={(files) => {
               if (files[0]) handleFileSelected(files[0])
             }}
@@ -322,10 +354,19 @@ export function PaymentStep({
                   : "opacity-50 cursor-not-allowed bg-muted text-muted-foreground"
               )}
             >
-              {uploading || submitting ? (
+              {compressing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Mengirimkan...</span>
+                  <span>Mengompresi Gambar...</span>
+                </>
+              ) : uploading || submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>
+                    {uploading && uploadProgress > 0 && uploadProgress < 100
+                      ? `Mengunggah ${uploadProgress}%...`
+                      : "Mengirimkan..."}
+                  </span>
                 </>
               ) : (
                 <>

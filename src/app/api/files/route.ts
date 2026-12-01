@@ -1,39 +1,80 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/app/api/auth/[...nextauth]/route"
-import { UploadService } from "@/services/upload.service"
+import { MAX_UPLOAD_SIZE_BYTES, UploadService } from "@/services/upload.service"
 
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    const isStaff = session?.user && (session.user.role === "admin" || session.user.role === "bendahara")
+    const isStaff = Boolean(
+      session?.user &&
+        (session.user.role === "admin" ||
+          session.user.role === "bendahara" ||
+          session.user.role === "master_admin")
+    )
 
     const { searchParams } = new URL(req.url)
     const formData = await req.formData()
     const file = formData.get("file") as File | null
-    
+
     const type = (formData.get("type") as string | null) || searchParams.get("type") || "portal"
-    const kelasSlug = (formData.get("kelasSlug") as string | null) || searchParams.get("kelasSlug") || searchParams.get("kelas_slug") || undefined
-    const kelasName = (formData.get("kelas") as string | null) || (formData.get("kelasName") as string | null) || searchParams.get("kelas") || undefined
-    const periodeName = (formData.get("periode") as string | null) || (formData.get("periodeName") as string | null) || searchParams.get("periode") || undefined
-    const registrantId = (formData.get("registrantId") as string | null) || searchParams.get("registrantId") || searchParams.get("registrant_id") || undefined
-    const siswaId = (formData.get("siswaId") as string | null) || searchParams.get("siswaId") || searchParams.get("siswa_id") || undefined
-    const identifier = (formData.get("identifier") as string | null) || searchParams.get("identifier") || undefined
+    const kelasSlug =
+      (formData.get("kelasSlug") as string | null) ||
+      searchParams.get("kelasSlug") ||
+      searchParams.get("kelas_slug") ||
+      undefined
+    const kelasName =
+      (formData.get("kelas") as string | null) ||
+      (formData.get("kelasName") as string | null) ||
+      searchParams.get("kelas") ||
+      undefined
+    const periodeName =
+      (formData.get("periode") as string | null) ||
+      (formData.get("periodeName") as string | null) ||
+      searchParams.get("periode") ||
+      undefined
+    const registrantId =
+      (formData.get("registrantId") as string | null) ||
+      searchParams.get("registrantId") ||
+      searchParams.get("registrant_id") ||
+      undefined
+    const siswaId =
+      (formData.get("siswaId") as string | null) ||
+      searchParams.get("siswaId") ||
+      searchParams.get("siswa_id") ||
+      undefined
+    const identifier =
+      (formData.get("identifier") as string | null) ||
+      searchParams.get("identifier") ||
+      undefined
 
     if (!file) {
-      return NextResponse.json({ detail: "File tidak ditemukan dalam form data" }, { status: 400 })
+      return NextResponse.json(
+        { detail: "File tidak ditemukan dalam form data" },
+        { status: 400 }
+      )
     }
+
+    const isPublicUpload = UploadService.isPublicUploadType(type)
+
+    if (!isPublicUpload && !isStaff) {
+      return NextResponse.json(
+        { detail: "Akses ditolak. Sesi tidak valid." },
+        { status: 401 }
+      )
+    }
+
+    // Validate size & extension BEFORE reading file bytes into VPS RAM
+    if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+      return NextResponse.json(
+        { detail: "File terlalu besar (maksimal 5MB)" },
+        { status: 400 }
+      )
+    }
+    UploadService.validateFile(file.name, file.size)
 
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-
-    // Verify upload type and permissions
-    const publicTypes = ["pamflet", "registration", "pendaftaran", "payment", "pembayaran", "portal", "bukti-pendaftaran", "bukti-spp", "spp", "lampiran-formulir", "attachment"]
-    const isPublicUpload = type && publicTypes.includes(type)
-
-    if (!isPublicUpload && !isStaff) {
-      return NextResponse.json({ detail: "Akses ditolak. Sesi tidak valid." }, { status: 401 })
-    }
 
     let result
     if (isPublicUpload) {
@@ -48,7 +89,7 @@ export async function POST(req: NextRequest) {
         periodeName: periodeName || undefined,
         registrantId: registrantId || undefined,
         siswaId: siswaId || undefined,
-        identifier: identifier || undefined
+        identifier: identifier || undefined,
       })
     } else {
       result = await UploadService.uploadFile({
@@ -56,13 +97,16 @@ export async function POST(req: NextRequest) {
         filename: file.name,
         contentType: file.type,
         size: file.size,
-        uploaderEmail: session?.user?.email || undefined
+        uploaderEmail: session?.user?.email || undefined,
       })
     }
 
     return NextResponse.json(result)
   } catch (error: any) {
-    return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json(
+      { detail: error.message || "Internal server error" },
+      { status: 500 }
+    )
   }
 }
 
@@ -70,10 +114,17 @@ export async function DELETE(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
     if (!session || !session.user) {
-      return NextResponse.json({ detail: "Sesi habis, silakan login ulang" }, { status: 401 })
+      return NextResponse.json(
+        { detail: "Sesi habis, silakan login ulang" },
+        { status: 401 }
+      )
     }
 
-    if (session.user.role !== "admin" && session.user.role !== "bendahara" && session.user.role !== "master_admin") {
+    if (
+      session.user.role !== "admin" &&
+      session.user.role !== "bendahara" &&
+      session.user.role !== "master_admin"
+    ) {
       return NextResponse.json({ detail: "Akses ditolak" }, { status: 403 })
     }
 
@@ -81,12 +132,18 @@ export async function DELETE(req: NextRequest) {
     const path = searchParams.get("path")
 
     if (!path) {
-      return NextResponse.json({ detail: "Parameter 'path' wajib diisi" }, { status: 400 })
+      return NextResponse.json(
+        { detail: "Parameter 'path' wajib diisi" },
+        { status: 400 }
+      )
     }
 
     const result = await UploadService.deleteFile(path)
     return NextResponse.json(result)
   } catch (error: any) {
-    return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json(
+      { detail: error.message || "Internal server error" },
+      { status: 500 }
+    )
   }
 }

@@ -16,6 +16,8 @@ import { FileUpload } from "@/components/ui/file-upload"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { cn } from "@/lib/utils"
+import { resolveImageUrl } from "@/lib/image-utils"
+import { uploadFileDirect } from "@/lib/direct-upload"
 import { toast } from "sonner"
 
 import { BankAccount, CARD_COLORS, getCardGradient } from "../../types/bank-account"
@@ -89,13 +91,11 @@ export function RekeningModal({
           }
         }
 
-        // Upload new file to Cloudinary
-        const formData = new FormData()
-        formData.append("file", pendingFile)
-        formData.append("type", "payment")
-        const uploadRes = await fetch("/api/files", { method: "POST", body: formData })
-        const uploadData = await uploadRes.json()
-        if (!uploadRes.ok) throw new Error(uploadData.detail || "Gagal mengunggah gambar QRIS")
+        // Upload new file directly to Cloudinary
+        const uploadData = await uploadFileDirect({
+          file: pendingFile,
+          type: "payment",
+        })
 
         finalImageUrl = uploadData.path
       }
@@ -148,9 +148,7 @@ export function RekeningModal({
 
   const selectedTheme = CARD_COLORS.find((c) => c.id === color) ?? CARD_COLORS[0]
   const resolvedInitialUrl = accountToEdit?.imageUrl
-    ? (accountToEdit.imageUrl.startsWith("http") || accountToEdit.imageUrl.startsWith("/")
-        ? accountToEdit.imageUrl
-        : `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "demo"}/image/upload/${accountToEdit.imageUrl}`)
+    ? resolveImageUrl(accountToEdit.imageUrl)
     : null
 
   return (

@@ -46,8 +46,8 @@ export function PamphletCarousel({
     return () => clearInterval(timer)
   }, [images.length, isPaused, lightboxOpen, autoPlayInterval, slideNext])
 
-  const src = resolveFileUrl(images[current])
-  const lightboxSrc = resolveFileUrl(images[current])
+  const src = resolveFileUrl(images[current], 900)
+  const lightboxSrc = resolveFileUrl(images[current], 1600)
 
   // Variants for smooth, hardware-accelerated horizontal slide transitions
   const slideVariants = {

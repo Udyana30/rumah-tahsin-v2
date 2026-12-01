@@ -129,6 +129,7 @@ export function useFileUpload({
     if (e.target.files && e.target.files[0]) {
       validateAndAddFiles(e.target.files)
     }
+    e.target.value = ""
   }
 
   const removeFile = (index: number) => {

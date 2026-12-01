@@ -11,7 +11,12 @@ if (!connectionString) {
 }
 
 const createClient = () => {
-  const pool = new Pool({ connectionString })
+  const pool = new Pool({
+    connectionString,
+    max: Number(process.env.PG_POOL_MAX) || 20,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 5_000,
+  })
   const adapter = new PrismaPg(pool)
   return new PrismaClient({ adapter })
 }

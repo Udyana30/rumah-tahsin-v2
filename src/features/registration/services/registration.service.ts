@@ -15,6 +15,41 @@ function formatNomorPendaftaran(nomorPendaftaran?: string | null, id?: string, c
   return `PD-${dateStr}-${suffix}`
 }
 
+function extractFormFilePaths(formData: unknown): string[] {
+  if (!formData || typeof formData !== "object") return []
+  const paths: string[] = []
+
+  Object.values(formData as Record<string, any>).forEach((val) => {
+    if (!val) return
+    if (typeof val === "object" && (val.path || val.url)) {
+      paths.push(val.path || val.url)
+    } else if (typeof val === "string" && val.trim()) {
+      const str = val.trim()
+      if (str.startsWith("{") && str.endsWith("}")) {
+        try {
+          const parsed = JSON.parse(str)
+          if (parsed.path || parsed.url) paths.push(parsed.path || parsed.url)
+        } catch {}
+      } else if (str.startsWith("sim-rumah-tahsin/") || str.startsWith("http://") || str.startsWith("https://")) {
+        paths.push(str)
+      }
+    }
+  })
+
+  return paths
+}
+
+function cleanupReplacedFiles(oldPaths: string[], newPaths: string[]) {
+  const nextSet = new Set(newPaths)
+  for (const oldPath of oldPaths) {
+    if (oldPath && !nextSet.has(oldPath)) {
+      UploadService.deleteFile(oldPath).catch((err) =>
+        console.error(`[RegistrationService] Gagal hapus file lama '${oldPath}':`, err)
+      )
+    }
+  }
+}
+
 export class RegistrationService {
   static async listPendaftar(filters: {
     status?: string
@@ -158,6 +193,7 @@ export class RegistrationService {
         where: { id: pendaftarId, kelas: { slug } }
       })
       if (existing) {
+        const oldFormPaths = extractFormFilePaths(existing.formData)
         const updated = await prisma.pendaftarDinamis.update({
           where: { id: pendaftarId },
           data: {
@@ -170,6 +206,8 @@ export class RegistrationService {
             fbclid: utmParams?.fbclid || existing.fbclid,
           }
         })
+
+        cleanupReplacedFiles(oldFormPaths, extractFormFilePaths(formData ?? {}))
 
         return {
           ok: true,
@@ -208,6 +246,7 @@ export class RegistrationService {
 
     let doc
     if (existing) {
+      const oldFormPaths = extractFormFilePaths(existing.formData)
       const isFollowUp = (existing.status as any) === ((StatusPendaftar as any).Follow_Up ?? "Follow_Up")
       const updatedStatus = buktiPath
         ? StatusPendaftar.Menunggu_Verifikasi
@@ -223,6 +262,14 @@ export class RegistrationService {
           submittedAt: buktiPath ? new Date() : existing.submittedAt,
         }
       })
+
+      cleanupReplacedFiles(
+        oldFormPaths,
+        extractFormFilePaths(formData ?? existing.formData ?? {})
+      )
+      if (buktiPath && existing.buktiPath && existing.buktiPath !== buktiPath) {
+        cleanupReplacedFiles([existing.buktiPath], [buktiPath])
+      }
     } else {
       doc = await prisma.pendaftarDinamis.create({
         data: {
@@ -318,7 +365,6 @@ export class RegistrationService {
       throw new Error("Pendaftaran tidak ditemukan")
     }
 
-    // Note: Cloudinary/storage file deletion logic is handled outside in API router or skipped.
     const updated = await prisma.pendaftarDinamis.update({
       where: { id },
       data: {
@@ -327,6 +373,11 @@ export class RegistrationService {
         submittedAt: new Date()
       }
     })
+
+    // Clean up previous proof file on Cloudinary if replaced
+    if (pendaftar.buktiPath && pendaftar.buktiPath !== buktiPath) {
+      cleanupReplacedFiles([pendaftar.buktiPath], [buktiPath])
+    }
 
     const pendaftarNama = (pendaftar.formData as any)?.nama || (pendaftar.formData as any)?.namaLengkap || `Pendaftar ${pendaftar.id}`
     const pendaftarPhone = (pendaftar.formData as any)?.whatsapp || (pendaftar.formData as any)?.phone || ""
@@ -454,30 +505,10 @@ export class RegistrationService {
     }
 
     // Collect all media file paths belonging to this registrant (buktiPath & form attachments)
-    const filePathsToDelete: string[] = []
-
-    if (existing.buktiPath) {
-      filePathsToDelete.push(existing.buktiPath)
-    }
-
-    if (existing.formData && typeof existing.formData === "object") {
-      Object.values(existing.formData as Record<string, any>).forEach((val) => {
-        if (!val) return
-        if (typeof val === "object" && (val.path || val.url)) {
-          filePathsToDelete.push(val.path || val.url)
-        } else if (typeof val === "string" && val.trim()) {
-          const str = val.trim()
-          if (str.startsWith("{") && str.endsWith("}")) {
-            try {
-              const parsed = JSON.parse(str)
-              if (parsed.path || parsed.url) filePathsToDelete.push(parsed.path || parsed.url)
-            } catch {}
-          } else if (str.startsWith("sim-rumah-tahsin/") || str.startsWith("http://") || str.startsWith("https://")) {
-            filePathsToDelete.push(str)
-          }
-        }
-      })
-    }
+    const filePathsToDelete: string[] = [
+      ...(existing.buktiPath ? [existing.buktiPath] : []),
+      ...extractFormFilePaths(existing.formData),
+    ]
 
     // Clean up files from Cloudinary & mediaFile table
     for (const filePath of filePathsToDelete) {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { UploadService } from "@/services/upload.service"
+import { MAX_UPLOAD_SIZE_BYTES, UploadService } from "@/services/upload.service"
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,7 +12,10 @@ export async function POST(req: NextRequest) {
     let type = formData.get("type") as string | null
     const periode = formData.get("periode") as string | null
     const nomorPendaftaran = formData.get("nomorPendaftaran") as string | null
-    const registrantId = nomorPendaftaran || (formData.get("pendaftarId") as string | null) || (formData.get("registrantId") as string | null)
+    const registrantId =
+      nomorPendaftaran ||
+      (formData.get("pendaftarId") as string | null) ||
+      (formData.get("registrantId") as string | null)
 
     if (!type) {
       if (nis && !registrantId) {
@@ -23,8 +26,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (!file) {
-      return NextResponse.json({ detail: "File bukti transfer wajib diunggah" }, { status: 400 })
+      return NextResponse.json(
+        { detail: "File bukti transfer wajib diunggah" },
+        { status: 400 }
+      )
     }
+
+    // Validate size & extension BEFORE buffering file bytes into VPS RAM
+    if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+      return NextResponse.json(
+        { detail: "File terlalu besar (maksimal 5MB)" },
+        { status: 400 }
+      )
+    }
+    UploadService.validateFile(file.name, file.size)
 
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
@@ -40,14 +55,25 @@ export async function POST(req: NextRequest) {
       siswaName: nama || undefined,
       periodeName: periode || undefined,
       identifier: nis || undefined,
-      registrantId: registrantId || undefined
+      registrantId: registrantId || undefined,
     })
 
     return NextResponse.json(result)
   } catch (error: any) {
     console.error("POST /api/portal/upload error:", error)
     const msg = error?.message || ""
-    const isNotFound = msg.toLowerCase().includes("tidak ditemukan") || msg.toLowerCase().includes("dihapus") || msg.toLowerCase().includes("kadaluarsa")
-    return NextResponse.json({ detail: msg || "Gagal mengunggah bukti transfer" }, { status: isNotFound ? 404 : 500 })
+    const lower = msg.toLowerCase()
+    const isNotFound =
+      lower.includes("tidak ditemukan") ||
+      lower.includes("dihapus") ||
+      lower.includes("kadaluarsa")
+    const isValidation =
+      lower.includes("format file") ||
+      lower.includes("terlalu besar") ||
+      lower.includes("wajib")
+    return NextResponse.json(
+      { detail: msg || "Gagal mengunggah bukti transfer" },
+      { status: isNotFound ? 404 : isValidation ? 400 : 500 }
+    )
   }
 }

@@ -5,6 +5,7 @@
  */
 
 import type { PublicKelas } from "./types"
+import { resolveImageUrl } from "@/lib/image-utils"
 
 // ─── Schedule ─────────────────────────────────────────────────────────────
 
@@ -76,11 +77,11 @@ export function formatRupiahLocal(value: number): string {
 
 // ─── File URL resolution ───────────────────────────────────────────────────
 
-/** Resolves a stored path / URL to a fully-qualified URL for <img> src. */
-export function resolveFileUrl(path: string | null | undefined): string | null {
+/** Resolves a stored path / URL to a CDN-optimized URL for <img> src. */
+export function resolveFileUrl(path: string | null | undefined, width?: number): string | null {
   if (!path) return null
-  if (path.startsWith("http://") || path.startsWith("https://")) return path
-  return `/api/files/${path}`
+  const resolved = resolveImageUrl(path, width ? { width } : undefined)
+  return resolved || null
 }
 
 // ─── Dynamic form field extraction for WhatsApp ────────────────────────────

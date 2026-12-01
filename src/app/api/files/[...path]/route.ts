@@ -1,8 +1,26 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/app/api/auth/[...nextauth]/route"
-import { prisma } from "@/lib/prisma"
-import { UploadService } from "@/services/upload.service"
+
+const PUBLIC_PATH_SEGMENTS = [
+  "portal",
+  "pamflet",
+  "pamfelt",
+  "pendaftaran",
+  "bukti-pendaftaran",
+  "bukti-spp",
+  "lampiran-formulir",
+  "payment",
+  "pembayaran",
+]
+
+function isValidStoragePath(storagePath: string): boolean {
+  if (!storagePath) return false
+  if (storagePath.includes("..") || storagePath.includes("\\") || storagePath.startsWith("/")) {
+    return false
+  }
+  return true
+}
 
 export async function GET(
   req: NextRequest,
@@ -15,38 +33,26 @@ export async function GET(
     }
 
     const storagePath = path.join("/")
-    
-    // Find file metadata in database
-    const mediaFile = await prisma.mediaFile.findUnique({
-      where: { storagePath }
-    })
+    if (!isValidStoragePath(storagePath)) {
+      return NextResponse.json({ detail: "Path tidak valid" }, { status: 400 })
+    }
 
-    // Auth check: Files inside portal, pamflet, pendaftaran, or payment folders are public
-    const isPublic = 
-      storagePath.includes("portal") || 
-      storagePath.includes("pamflet") || 
-      storagePath.includes("pamfelt") ||
-      storagePath.includes("pendaftaran") ||
-      storagePath.includes("bukti-pendaftaran") ||
-      storagePath.includes("bukti-spp") ||
-      storagePath.includes("lampiran-formulir")
+    // Auth check: public portal/pamflet/registration/SPP paths skip session check
+    const isPublic = PUBLIC_PATH_SEGMENTS.some((segment) => storagePath.includes(segment))
     if (!isPublic) {
       const authHeader = req.headers.get("authorization")
-      let hasAuth = false
-
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        hasAuth = true
-      } else {
-        const session = await getServerSession(authOptions)
-        if (session && session.user) {
-          hasAuth = true
-        }
-      }
-
       const { searchParams } = new URL(req.url)
       const queryAuth = searchParams.get("auth")
-      if (queryAuth) {
-        hasAuth = true
+
+      let hasAuth = Boolean(
+        (authHeader && authHeader.startsWith("Bearer ")) || queryAuth
+      )
+
+      if (!hasAuth) {
+        const session = await getServerSession(authOptions)
+        if (session?.user) {
+          hasAuth = true
+        }
       }
 
       if (!hasAuth) {
@@ -54,35 +60,40 @@ export async function GET(
       }
     }
 
-    let cloudinaryUrl = ""
-    let contentType = ""
-
-    if (mediaFile) {
-      cloudinaryUrl = UploadService.getCloudinaryUrl(mediaFile.storagePath, mediaFile.contentType)
-      contentType = mediaFile.contentType
-    } else {
-      // Fallback: construct Cloudinary URL directly from storagePath
-      const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "dvzkthbqw"
-      const ext = storagePath.split(".").pop()?.toLowerCase() || ""
-      const resourceType = ext === "pdf" ? "raw" : "image"
-      cloudinaryUrl = `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${storagePath}`
-      contentType = ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg"
+    const cloudName =
+      process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+    if (!cloudName) {
+      return NextResponse.json(
+        { detail: "Konfigurasi cloud storage belum tersedia" },
+        { status: 500 }
+      )
     }
 
-    // Fetch from Cloudinary and stream it back to client
-    const res = await fetch(cloudinaryUrl)
-    if (!res.ok) {
-      return NextResponse.json({ detail: "Gagal mengambil file dari cloud storage" }, { status: 404 })
-    }
+    const ext = storagePath.split(".").pop()?.toLowerCase() || ""
+    const isPdf = ext === "pdf"
+    const resourceType = isPdf ? "raw" : "image"
+    const encodedPath = storagePath
+      .split("/")
+      .map((seg) => encodeURIComponent(seg))
+      .join("/")
 
-    const buffer = await res.arrayBuffer()
-    return new NextResponse(new Uint8Array(buffer), {
+    // Direct CDN Redirect (HTTP 307): zero VPS RAM buffering, zero outbound socket exhaustion, zero DB hits
+    const cloudinaryUrl = isPdf
+      ? `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${encodedPath}`
+      : `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/f_auto,q_auto/${encodedPath}`
+
+    return NextResponse.redirect(cloudinaryUrl, {
+      status: 307,
       headers: {
-        "Content-Type": contentType || res.headers.get("Content-Type") || "application/octet-stream",
-        "Cache-Control": "public, max-age=31536000, immutable"
-      }
+        "Cache-Control": isPublic
+          ? "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+          : "private, max-age=3600",
+      },
     })
   } catch (error: any) {
-    return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 500 })
+    return NextResponse.json(
+      { detail: error?.message || "Internal server error" },
+      { status: 500 }
+    )
   }
 }

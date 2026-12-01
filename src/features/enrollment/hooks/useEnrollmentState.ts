@@ -285,6 +285,7 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     try {
       await submitProofPath(slug, pendaftarId, path)
       setBuktiPath(path)
+      setPendaftarStatus("Menunggu_Verifikasi")
       setStep(3)
       toast.success("Bukti berhasil dikirim! Menunggu verifikasi admin.")
     } catch (err: unknown) {

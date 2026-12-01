@@ -4,6 +4,7 @@ import * as React from "react"
 import { toast } from "sonner"
 import { QrCode, User, Download } from "lucide-react"
 import { ImageCard } from "@/components/ui/image-card"
+import { resolveImageUrl } from "@/lib/image-utils"
 import { cn } from "@/lib/utils"
 import type { PublicRekening } from "../../types"
 import { CARD_COLORS } from "@/features/settings/types/bank-account"
@@ -19,8 +20,12 @@ export function QrisCardVisual({ rek }: QrisCardVisualProps) {
     e.stopPropagation()
     if (!rek.imageUrl) return
 
+    const downloadUrl = resolveImageUrl(rek.imageUrl, { rawOriginal: true })
+    if (!downloadUrl) return
+
     try {
-      const res = await fetch(rek.imageUrl)
+      const res = await fetch(downloadUrl)
+      if (!res.ok) throw new Error("Gagal mengambil gambar QRIS")
       const blob = await res.blob()
       const blobUrl = URL.createObjectURL(blob)
       const a = document.createElement("a")
@@ -34,7 +39,7 @@ export function QrisCardVisual({ rek }: QrisCardVisualProps) {
       toast.success("Gambar QRIS berhasil diunduh")
     } catch {
       const a = document.createElement("a")
-      a.href = rek.imageUrl
+      a.href = downloadUrl
       a.download = `qris-${rek.bank}.jpg`
       a.target = "_blank"
       a.click()

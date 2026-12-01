@@ -103,8 +103,8 @@ export function ClassCatalogFeature() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {classes.map((c) => {
               const imgSrc =
-                resolveFileUrl(c.gambarUrls?.[0]) ??
-                resolveFileUrl(c.bannerUrl)
+                resolveFileUrl(c.gambarUrls?.[0], 700) ??
+                resolveFileUrl(c.bannerUrl, 700)
               const jadwalLabel = formatJadwal(c.jadwal)
 
               return (

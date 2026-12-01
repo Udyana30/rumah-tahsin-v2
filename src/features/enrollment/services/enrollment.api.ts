@@ -1,5 +1,6 @@
 import type { PublicKelas, PublicPendaftar } from "../types"
 import type { UtmParams } from "@/hooks/useUtmTracker"
+import { uploadFileDirect } from "@/lib/direct-upload"
 
 export async function fetchClassDetailBySlug(slug: string): Promise<PublicKelas> {
   const res = await fetch(`/api/registrations/public/daftar/${slug}`, {
@@ -51,7 +52,7 @@ export async function submitEnrollmentForm(
   })
   const data = await res.json()
   if (!res.ok) {
-    throw new Error(data.detail ?? "Gagal menyimpan data pendaftaran")
+    throw new Error(data.detail ?? "Gagal menyimpan pendaftaran")
   }
   return data
 }
@@ -61,28 +62,19 @@ export async function uploadProofFile(
   kelasNama: string,
   periodeNama?: string | null,
   pendaftarId?: string | null,
-  nomorPendaftaran?: string | null
+  nomorPendaftaran?: string | null,
+  onProgress?: (percent: number) => void
 ): Promise<{ path: string }> {
-  const fd = new FormData()
-  fd.append("file", file)
-  fd.append("type", "pendaftaran")
-  fd.append("kelas", kelasNama)
-  if (periodeNama) {
-    fd.append("periode", periodeNama)
-  }
-  if (pendaftarId) {
-    fd.append("pendaftarId", pendaftarId)
-  }
-  if (nomorPendaftaran) {
-    fd.append("nomorPendaftaran", nomorPendaftaran)
-  }
-
-  const res = await fetch("/api/portal/upload", { method: "POST", body: fd })
-  const data = await res.json()
-  if (!res.ok) {
-    throw new Error(data.detail ?? "Gagal mengunggah bukti ke server")
-  }
-  return data
+  const result = await uploadFileDirect({
+    file,
+    type: "pendaftaran",
+    kelas: kelasNama,
+    periode: periodeNama,
+    pendaftarId,
+    nomorPendaftaran,
+    onProgress,
+  })
+  return { path: result.path }
 }
 
 export async function fetchClassCatalog() {
@@ -92,7 +84,9 @@ export async function fetchClassCatalog() {
   })
   const data = await res.json()
   if (!res.ok || !Array.isArray(data)) {
-    throw new Error(typeof data === "object" && data?.detail ? data.detail : "Gagal memuat data kelas")
+    throw new Error(
+      typeof data === "object" && data?.detail ? data.detail : "Gagal memuat data kelas"
+    )
   }
   return data
 }
@@ -101,21 +95,18 @@ export async function uploadFormAttachment(
   file: File,
   kelasNama?: string,
   periodeNama?: string | null,
-  pendaftarId?: string | null
+  pendaftarId?: string | null,
+  onProgress?: (percent: number) => void
 ): Promise<{ path: string }> {
-  const fd = new FormData()
-  fd.append("file", file)
-  fd.append("type", "lampiran-formulir")
-  if (kelasNama) fd.append("kelas", kelasNama)
-  if (periodeNama) fd.append("periode", periodeNama)
-  if (pendaftarId) fd.append("pendaftarId", pendaftarId)
-
-  const res = await fetch("/api/portal/upload", { method: "POST", body: fd })
-  const data = await res.json()
-  if (!res.ok) {
-    throw new Error(data.detail ?? "Gagal mengunggah berkas")
-  }
-  return data
+  const result = await uploadFileDirect({
+    file,
+    type: "lampiran-formulir",
+    kelas: kelasNama,
+    periode: periodeNama,
+    pendaftarId,
+    onProgress,
+  })
+  return { path: result.path }
 }
 
 export async function submitProofPath(
@@ -123,11 +114,14 @@ export async function submitProofPath(
   pendaftarId: string,
   buktiPath: string
 ): Promise<void> {
-  const res = await fetch(`/api/registrations/public/daftar/${slug}/bukti/${pendaftarId}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ buktiPath }),
-  })
+  const res = await fetch(
+    `/api/registrations/public/daftar/${slug}/bukti/${pendaftarId}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ buktiPath }),
+    }
+  )
   const data = await res.json()
   if (!res.ok) {
     throw new Error(data.detail ?? "Gagal mengirim bukti pendaftaran")

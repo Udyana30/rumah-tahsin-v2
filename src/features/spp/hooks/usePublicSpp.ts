@@ -3,6 +3,8 @@
 import { useState, useEffect, useTransition, useMemo } from "react"
 import { toast } from "sonner"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
+import { uploadFileDirect } from "@/lib/direct-upload"
+import { compressImageFile } from "@/lib/image-compressor"
 import {
   PublicClassOption,
   PublicGroupOption,
@@ -46,6 +48,7 @@ export function usePublicSpp() {
   const [catatan, setCatatan] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [isUploading, setIsUploading] = useState<boolean>(false)
+  const [uploadProgress, setUploadProgress] = useState<number>(0)
 
   // Success & WhatsApp State
   const [successData, setSuccessData] = useState<SubmitSppPaymentResponse | null>(null)
@@ -314,24 +317,26 @@ export function usePublicSpp() {
     try {
       let finalBuktiPath = buktiPath
 
-      // Upload local file to Cloudinary/server now upon form submission
+      // Compress (safety net) & upload local file directly to Cloudinary upon form submission
       if (buktiFile) {
         setIsUploading(true)
-        const formData = new FormData()
-        formData.append("file", buktiFile)
-        formData.append("type", "spp")
-        formData.append("kelas", selectedStudent.kelas || "")
-        formData.append("kelompok", selectedStudent.kelompok || "")
-        formData.append("nama", selectedStudent.nama || "")
-        formData.append("nis", selectedStudent.nis || "")
+        setUploadProgress(0)
+        const TARGET_MAX_BYTES = 300 * 1024
+        const fileToUpload =
+          buktiFile.size > TARGET_MAX_BYTES
+            ? await compressImageFile(buktiFile, TARGET_MAX_BYTES)
+            : buktiFile
 
-        const uploadRes = await fetch("/api/portal/upload", {
-          method: "POST",
-          body: formData
+        const uploadData = await uploadFileDirect({
+          file: fileToUpload,
+          type: "spp",
+          kelas: selectedStudent.kelas || "",
+          kelompok: selectedStudent.kelompok || "",
+          nama: selectedStudent.nama || "",
+          nis: selectedStudent.nis || "",
+          onProgress: (pct) => setUploadProgress(pct),
         })
-        const uploadData = await uploadRes.json()
-        if (!uploadRes.ok) throw new Error(uploadData.detail || "Gagal mengunggah bukti transfer ke server")
-        
+
         finalBuktiPath = uploadData.path
         setBuktiPath(finalBuktiPath)
         setIsUploading(false)
@@ -373,6 +378,7 @@ export function usePublicSpp() {
       toast.error(err.message || "Gagal memproses pengajuan pembayaran")
     } finally {
       setIsUploading(false)
+      setUploadProgress(0)
       setIsSubmitting(false)
     }
   }
@@ -432,6 +438,7 @@ export function usePublicSpp() {
     setCatatan,
     isSubmitting,
     isUploading,
+    uploadProgress,
     successData,
     waConfirmed,
     unpaidMonthsList,

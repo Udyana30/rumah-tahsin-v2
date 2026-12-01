@@ -39,7 +39,14 @@ export function ImageCard({
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false)
   const imgRef = React.useRef<HTMLImageElement>(null)
 
-  const resolvedSrc = React.useMemo(() => resolveImageUrl(src, timestamp), [src, timestamp])
+  const resolvedSrc = React.useMemo(
+    () => resolveImageUrl(src, { timestamp, width: 700 }),
+    [src, timestamp]
+  )
+  const resolvedPreviewSrc = React.useMemo(
+    () => (enablePreview ? resolveImageUrl(src, { timestamp, width: 1400 }) : resolvedSrc),
+    [enablePreview, src, timestamp, resolvedSrc]
+  )
 
   React.useEffect(() => {
     setStatus("loading")
@@ -176,7 +183,7 @@ export function ImageCard({
       {/* Built-in Fullscreen Modal Preview Overlay */}
       {enablePreview && (
         <ImagePreviewModal
-          src={resolvedSrc}
+          src={resolvedPreviewSrc}
           alt={alt}
           isOpen={isPreviewOpen}
           onClose={() => setIsPreviewOpen(false)}

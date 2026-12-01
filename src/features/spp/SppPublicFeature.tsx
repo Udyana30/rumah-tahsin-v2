@@ -55,6 +55,7 @@ export function SppPublicFeature() {
     setCatatan,
     isSubmitting,
     isUploading,
+    uploadProgress,
     successData,
     waConfirmed,
     unpaidMonthsList,
@@ -263,6 +264,7 @@ export function SppPublicFeature() {
                       buktiPath={buktiPath}
                       onUploadBukti={handleUploadBukti}
                       isUploading={isUploading}
+                      uploadProgress={uploadProgress}
                       pengirim={pengirim}
                       onPengirimChange={setPengirim}
                       catatan={catatan}

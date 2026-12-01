@@ -19,6 +19,7 @@ import { ESSENTIAL_STARTER_SCHEMA, DEFAULT_FORM_SCHEMA, CONFIRM_MESSAGES } from 
 import { checkHasUnsavedChanges, slugify } from "./class.utils"
 import { Badge } from "@/components/ui/badge"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
+import { uploadFileDirect } from "@/lib/direct-upload"
 
 interface ClassDetailFeatureProps {
   classId: string
@@ -220,18 +221,16 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
       for (const url of currentGambarUrls) {
         if (url.startsWith("blob:") && pendingFiles.has(url)) {
           const file = pendingFiles.get(url)!
-          const formData = new FormData()
-          formData.append("file", file)
-          formData.append("type", "pamflet")
           const targetSlug = infoState.slug || (infoState.nama ? slugify(infoState.nama) : kelas.slug)
-          formData.append("kelasSlug", targetSlug)
 
-          const res = await axios.post<{ path: string }>("/api/files", formData, {
-            headers: { "Content-Type": "multipart/form-data" }
+          const uploadRes = await uploadFileDirect({
+            file,
+            type: "pamflet",
+            kelasSlug: targetSlug,
           })
 
-          if (res.data && res.data.path) {
-            finalGambarUrls.push(res.data.path)
+          if (uploadRes && uploadRes.path) {
+            finalGambarUrls.push(uploadRes.path)
             URL.revokeObjectURL(url)
           } else {
             throw new Error("Respon server tidak mengembalikan path media yang valid.")

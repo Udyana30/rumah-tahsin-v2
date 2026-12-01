@@ -4,10 +4,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
-        source: "/api/portal/upload",
-        destination: "/api/files",
-      },
-      {
         source: "/api/portal/files",
         destination: "/api/files",
       },
