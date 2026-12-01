@@ -69,8 +69,8 @@ export async function POST(req: NextRequest) {
     })
 
     return NextResponse.json(signaturePayload)
-  } catch (error: any) {
-    const msg = error?.message || "Gagal membuat signature upload"
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Gagal membuat signature upload"
     const lower = msg.toLowerCase()
     const isNotFound =
       lower.includes("tidak ditemukan") ||

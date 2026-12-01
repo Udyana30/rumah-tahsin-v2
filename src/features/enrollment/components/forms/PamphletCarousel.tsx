@@ -25,26 +25,30 @@ export function PamphletCarousel({
   const [lightboxOpen, setLightboxOpen] = React.useState(false)
   const [isPaused, setIsPaused] = React.useState(false)
 
-  if (!images || images.length === 0) return null
+  const imageCount = images?.length ?? 0
 
   const slideNext = React.useCallback(() => {
+    if (imageCount === 0) return
     setDirection(1)
-    setCurrent((c) => (c === images.length - 1 ? 0 : c + 1))
-  }, [images.length])
+    setCurrent((c) => (c === imageCount - 1 ? 0 : c + 1))
+  }, [imageCount])
 
   const slidePrev = React.useCallback(() => {
+    if (imageCount === 0) return
     setDirection(-1)
-    setCurrent((c) => (c === 0 ? images.length - 1 : c - 1))
-  }, [images.length])
+    setCurrent((c) => (c === 0 ? imageCount - 1 : c - 1))
+  }, [imageCount])
 
   // Auto-play timer for seamless, modern auto-swipe
   React.useEffect(() => {
-    if (images.length <= 1 || isPaused || lightboxOpen) return
+    if (imageCount <= 1 || isPaused || lightboxOpen) return
     const timer = setInterval(() => {
       slideNext()
     }, autoPlayInterval)
     return () => clearInterval(timer)
-  }, [images.length, isPaused, lightboxOpen, autoPlayInterval, slideNext])
+  }, [imageCount, isPaused, lightboxOpen, autoPlayInterval, slideNext])
+
+  if (!images || images.length === 0) return null
 
   const src = resolveFileUrl(images[current], 900)
   const lightboxSrc = resolveFileUrl(images[current], 1600)

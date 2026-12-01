@@ -37,8 +37,11 @@ export async function GET(
       return NextResponse.json({ detail: "Path tidak valid" }, { status: 400 })
     }
 
-    // Auth check: public portal/pamflet/registration/SPP paths skip session check
-    const isPublic = PUBLIC_PATH_SEGMENTS.some((segment) => storagePath.includes(segment))
+    // Auth check: public portal/pamflet/registration/SPP folder segments skip session check
+    const pathSegments = storagePath.split("/")
+    const isPublic = PUBLIC_PATH_SEGMENTS.some((segment) =>
+      pathSegments.includes(segment)
+    )
     if (!isPublic) {
       const authHeader = req.headers.get("authorization")
       const { searchParams } = new URL(req.url)
@@ -90,9 +93,10 @@ export async function GET(
           : "private, max-age=3600",
       },
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Internal server error"
     return NextResponse.json(
-      { detail: error?.message || "Internal server error" },
+      { detail: msg },
       { status: 500 }
     )
   }

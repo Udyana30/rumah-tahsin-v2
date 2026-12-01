@@ -317,8 +317,8 @@ export function usePublicSpp() {
     try {
       let finalBuktiPath = buktiPath
 
-      // Compress (safety net) & upload local file directly to Cloudinary upon form submission
-      if (buktiFile) {
+      // Compress (safety net) & upload local file directly to Cloudinary only if not yet uploaded
+      if (buktiFile && !finalBuktiPath) {
         setIsUploading(true)
         setUploadProgress(0)
         const TARGET_MAX_BYTES = 300 * 1024

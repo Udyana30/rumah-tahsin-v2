@@ -102,9 +102,10 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(result)
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Internal server error"
     return NextResponse.json(
-      { detail: error.message || "Internal server error" },
+      { detail: msg },
       { status: 500 }
     )
   }
@@ -140,9 +141,10 @@ export async function DELETE(req: NextRequest) {
 
     const result = await UploadService.deleteFile(path)
     return NextResponse.json(result)
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Internal server error"
     return NextResponse.json(
-      { detail: error.message || "Internal server error" },
+      { detail: msg },
       { status: 500 }
     )
   }

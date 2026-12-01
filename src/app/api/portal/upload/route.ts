@@ -59,9 +59,9 @@ export async function POST(req: NextRequest) {
     })
 
     return NextResponse.json(result)
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/portal/upload error:", error)
-    const msg = error?.message || ""
+    const msg = error instanceof Error ? error.message : ""
     const lower = msg.toLowerCase()
     const isNotFound =
       lower.includes("tidak ditemukan") ||

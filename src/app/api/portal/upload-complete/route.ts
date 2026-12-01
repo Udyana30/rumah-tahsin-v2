@@ -48,9 +48,10 @@ export async function POST(req: NextRequest) {
     })
 
     return NextResponse.json(record)
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Gagal mencatat metadata media"
     return NextResponse.json(
-      { detail: error?.message || "Gagal mencatat metadata media" },
+      { detail: msg },
       { status: 400 }
     )
   }

@@ -496,7 +496,7 @@ export class UploadService {
     return { ok: true }
   }
 
-  static getCloudinaryUrl(storagePath: string, _contentType?: string): string {
+  static getCloudinaryUrl(storagePath: string): string {
     const cloudName =
       process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
     const ext = storagePath.split(".").pop()?.toLowerCase() || ""

@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 import * as XLSX from "xlsx-js-style"
+import { resolveImageUrl } from "@/lib/image-utils"
 import { Registrant, Kelas, PeriodePendaftaran } from "../types"
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -104,20 +105,9 @@ export function parseFileField(val: any): ParsedFile {
     return { isFile: false, url: null, rawPath: null }
   }
 
-  let fullUrl = ""
-  if (pathStr.startsWith("http://") || pathStr.startsWith("https://")) {
-    fullUrl = pathStr
-  } else {
-    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || process.env.CLOUDINARY_CLOUD_NAME
-    if (cloudName) {
-      const ext = pathStr.split(".").pop()?.toLowerCase() || ""
-      const resourceType = ext === "pdf" ? "raw" : "image"
-      fullUrl = `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${pathStr}`
-    } else if (typeof window !== "undefined") {
-      fullUrl = `${window.location.origin}/api/files/${pathStr}`
-    } else {
-      fullUrl = `/api/files/${pathStr}`
-    }
+  let fullUrl = resolveImageUrl(pathStr, { rawOriginal: true })
+  if (fullUrl.startsWith("/") && typeof window !== "undefined") {
+    fullUrl = `${window.location.origin}${fullUrl}`
   }
 
   return { isFile: true, url: fullUrl, rawPath: pathStr }

@@ -214,7 +214,7 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
     }
 
     setSubmitting(true)
-    let processedFormData = { ...formData }
+    const processedFormData = { ...formData }
 
     // Upload draft files to Cloudinary right before submitting to database
     const draftKeys = Object.keys(processedFormData).filter((k) => {
@@ -252,7 +252,7 @@ export function useEnrollmentState({ slug, initialPid }: UseEnrollmentStateOptio
       if (data.nomorPendaftaran) {
         setNomorPendaftaran(data.nomorPendaftaran)
       }
-      lastSubmittedFormDataRef.current = currentFormJson
+      lastSubmittedFormDataRef.current = JSON.stringify(processedFormData)
 
       // Push ID to URL path without reloading page
       if (!initialPid && typeof window !== "undefined") {

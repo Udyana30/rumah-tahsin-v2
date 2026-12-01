@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Send,
   Check,
-  Image as ImageIcon,
   RefreshCw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -56,12 +55,18 @@ export function PaymentStep({
   submitting = false,
 }: PaymentStepProps) {
   const [buktiFile, setBuktiFile] = React.useState<File | null>(null)
+  const [uploadedCache, setUploadedCache] = React.useState<{ pendaftarId: string; path: string } | null>(null)
   const [localPreviewUrl, setLocalPreviewUrl] = React.useState<string | null>(null)
   const [compressing, setCompressing] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
   const [uploadProgress, setUploadProgress] = React.useState(0)
   const [hasClearedPrevious, setHasClearedPrevious] = React.useState(false)
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
+
+  const uploadedTempPath =
+    uploadedCache && pendaftarId && uploadedCache.pendaftarId === pendaftarId
+      ? uploadedCache.path
+      : null
 
   // Active preview image URL: priority to new local file, fallback to remote existing file unless cleared
   const activePreview = localPreviewUrl || (!hasClearedPrevious && buktiPath ? buktiPath : null)
@@ -97,6 +102,7 @@ export function PaymentStep({
     }
 
     setBuktiFile(processedFile)
+    setUploadedCache(null)
     const url = URL.createObjectURL(processedFile)
     setLocalPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
@@ -111,6 +117,7 @@ export function PaymentStep({
       URL.revokeObjectURL(localPreviewUrl)
     }
     setBuktiFile(null)
+    setUploadedCache(null)
     setLocalPreviewUrl(null)
     setHasClearedPrevious(true)
     if (fileInputRef.current) {
@@ -139,16 +146,21 @@ export function PaymentStep({
     setUploading(true)
     setUploadProgress(0)
     try {
-      const data = await uploadProofFile(
-        buktiFile,
-        kelas.nama,
-        kelas.periode_nama,
-        pendaftarId,
-        nomorPendaftaran,
-        (pct) => setUploadProgress(pct)
-      )
-      toast.success("Bukti transfer berhasil diunggah")
-      await onSubmitBukti(data.path)
+      let targetPath = uploadedTempPath
+      if (!targetPath) {
+        const data = await uploadProofFile(
+          buktiFile,
+          kelas.nama,
+          kelas.periode_nama,
+          pendaftarId,
+          nomorPendaftaran,
+          (pct) => setUploadProgress(pct)
+        )
+        targetPath = data.path
+        setUploadedCache({ pendaftarId, path: targetPath })
+        toast.success("Bukti transfer berhasil diunggah")
+      }
+      await onSubmitBukti(targetPath)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal mengirim bukti pembayaran"
       if (
