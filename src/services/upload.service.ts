@@ -230,7 +230,7 @@ export class UploadService {
   }
 
   static validateFile(filename: string, size: number) {
-    const ext = filename.split(".").pop()?.toLowerCase() || ""
+    const ext = filename.includes(".") ? filename.split(".").pop()?.toLowerCase() || "" : ""
     if (!this.allowedExtensions.includes(ext)) {
       throw new Error(
         "Format file tidak diizinkan. Hanya menerima JPG, JPEG, PNG, WEBP, GIF, HEIC, dan PDF."

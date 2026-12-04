@@ -1,7 +1,9 @@
 import {
+  APP_TIMEZONE,
   INDO_MONTHS_LONG,
   INDO_MONTHS_SHORT,
-  parseFlexibleDate,
+  extractCalendarDateParts,
+  getYearInTimeZone,
   parseMonthStr,
 } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
@@ -27,7 +29,26 @@ export interface SppMonthDetail {
 }
 
 /**
- * Menghitung status 12 bulan SPP pada tahun tertentu secara timezone-safe
+ * Menentukan tahun/bulan mulai kewajiban SPP siswa secara sinkron dengan logika Bendahara
+ * (memprioritaskan tanggal paling awal antara tanggalDaftar & bulanMulaiSpp).
+ */
+export function getEffectiveSppStartParts(
+  tanggalDaftar?: Date | string | null,
+  bulanMulaiSpp?: Date | string | null
+): { year: number; month: number; day: number } | null {
+  const regParts = extractCalendarDateParts(tanggalDaftar, APP_TIMEZONE)
+  const sppParts = extractCalendarDateParts(bulanMulaiSpp, APP_TIMEZONE)
+
+  if (!regParts) return sppParts
+  if (!sppParts) return regParts
+
+  const regScore = regParts.year * 12 + regParts.month
+  const sppScore = sppParts.year * 12 + sppParts.month
+  return sppScore < regScore ? sppParts : regParts
+}
+
+/**
+ * Menghitung status 12 bulan SPP pada tahun tertentu secara timezone-safe (WIB/WITA/WIT)
  * serta mengenali seluruh variasi penulisan bulan Indonesia/Inggris (Agu/Agt/Aug/Dec/May).
  */
 export function computeMonthStatusDetails(params: {
@@ -40,7 +61,7 @@ export function computeMonthStatusDetails(params: {
     student,
     paymentStatus,
     targetYear,
-    fallbackYear = new Date().getFullYear(),
+    fallbackYear = getYearInTimeZone(new Date(), APP_TIMEZONE),
   } = params
 
   if (!student) return []
@@ -50,9 +71,12 @@ export function computeMonthStatusDetails(params: {
     ...(paymentStatus || {}),
   }
 
-  const regDate = parseFlexibleDate(student.tanggalDaftar)
-  const regYear = regDate ? regDate.getFullYear() : null
-  const regMonth = regDate ? regDate.getMonth() : null
+  const startParts = getEffectiveSppStartParts(
+    studentObj.tanggalDaftar,
+    studentObj.bulanMulaiSpp
+  )
+  const regYear = startParts ? startParts.year : null
+  const regMonth = startParts ? startParts.month - 1 : null
 
   const paidMap = Array<number>(12).fill(0)
   if (paymentStatus?.payments) {
@@ -79,7 +103,9 @@ export function computeMonthStatusDetails(params: {
   }
 
   return INDO_MONTHS_SHORT.map((shortName, idx) => {
+    const hasRecordedPayment = paidMap[idx] === 1 || paidMap[idx] === 2
     const isBeforeReg =
+      !hasRecordedPayment &&
       regYear !== null &&
       regMonth !== null &&
       (targetYear < regYear || (targetYear === regYear && idx < regMonth))
@@ -180,15 +206,18 @@ export function findEarliestPriorUnpaidYear(params: {
     student,
     paymentStatus,
     targetYear,
-    fallbackYear = new Date().getFullYear(),
+    fallbackYear = getYearInTimeZone(new Date(), APP_TIMEZONE),
   } = params
 
   if (!student) return null
 
-  const regDate = parseFlexibleDate(student.tanggalDaftar)
+  const startParts = getEffectiveSppStartParts(
+    paymentStatus?.tanggalDaftar ?? student.tanggalDaftar,
+    paymentStatus?.bulanMulaiSpp ?? student.bulanMulaiSpp
+  )
   const startYear = Math.max(
     2020,
-    regDate ? regDate.getFullYear() : Math.min(fallbackYear, targetYear) - 3
+    startParts ? startParts.year : Math.min(fallbackYear, targetYear) - 3
   )
 
   for (let yr = startYear; yr < targetYear; yr++) {
@@ -210,6 +239,75 @@ export function findEarliestPriorUnpaidYear(params: {
   }
 
   return null
+}
+
+/**
+ * Menghasilkan daftar opsi tahun secara dinamis berdasarkan data siswa & tahun otoritatif saat ini
+ * agar tetap konsisten di zona waktu WIB, WITA, WIT, maupun jika jam perangkat klien tidak akurat.
+ */
+export function buildDynamicYearOptions(params: {
+  student?: PublicStudentSearchResult | null
+  paymentStatus?: StudentPaymentStatusResponse | null
+  referenceYear: number
+  priorUnpaidYear?: number | null
+  selectedYearStr?: string | null
+  lookbackYears?: number
+  lookaheadYears?: number
+}): string[] {
+  const {
+    student,
+    paymentStatus,
+    referenceYear,
+    priorUnpaidYear,
+    selectedYearStr,
+    lookbackYears = 2,
+    lookaheadYears = 3,
+  } = params
+
+  const startParts = getEffectiveSppStartParts(
+    paymentStatus?.tanggalDaftar ?? student?.tanggalDaftar,
+    paymentStatus?.bulanMulaiSpp ?? student?.bulanMulaiSpp
+  )
+
+  let minYear = referenceYear
+  if (startParts?.year) {
+    minYear = Math.min(minYear, Math.max(2020, startParts.year))
+  } else {
+    minYear = Math.min(minYear, referenceYear - lookbackYears)
+  }
+  if (priorUnpaidYear) {
+    minYear = Math.min(minYear, priorUnpaidYear)
+  }
+
+  let maxYear = referenceYear + lookaheadYears
+  if (startParts?.year) {
+    maxYear = Math.max(maxYear, startParts.year + 1)
+  }
+
+  if (paymentStatus?.payments) {
+    for (const p of paymentStatus.payments) {
+      if (!p.bulan) continue
+      for (const bStr of p.bulan) {
+        const parsed = parseMonthStr(bStr, referenceYear)
+        if (parsed && parsed.year >= 2020) {
+          minYear = Math.min(minYear, parsed.year)
+          maxYear = Math.max(maxYear, parsed.year)
+        }
+      }
+    }
+  }
+
+  const selYearNum = selectedYearStr ? parseInt(selectedYearStr, 10) : NaN
+  if (!isNaN(selYearNum) && selYearNum >= 2020) {
+    minYear = Math.min(minYear, selYearNum)
+    maxYear = Math.max(maxYear, selYearNum)
+  }
+
+  const list: string[] = []
+  for (let y = minYear; y <= maxYear; y++) {
+    list.push(String(y))
+  }
+  return list
 }
 
 /**

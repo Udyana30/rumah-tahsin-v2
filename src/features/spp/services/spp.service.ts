@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { NotificationService } from "@/services/notification.service"
+import { APP_TIMEZONE, INDO_MONTHS_LONG, getYearInTimeZone, parseMonthStr } from "@/utils/date-utils"
 import type { StatusSiswa } from "@prisma/client"
 
 const PORTAL_SPP_VISIBLE_STATUSES: StatusSiswa[] = ["Aktif", "Cuti", "Lulus"]
@@ -91,6 +92,10 @@ export class SppService {
         siswaKelas: { include: { kelas: true } },
         siswaKelompok: { include: { kelompok: true } },
         periode: true,
+        riwayatKelas: {
+          include: { kelas: true },
+          orderBy: { tanggalMulai: "asc" }
+        },
         riwayatStudi: {
           orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
         }
@@ -106,10 +111,12 @@ export class SppService {
       kelompok: s.siswaKelompok[0]?.kelompok?.nama || "Tanpa Kelompok",
       biaya: s.siswaKelas[0]?.kelas?.biaya || 150000,
       tanggalDaftar: s.tanggalDaftar ? s.tanggalDaftar.toISOString().split("T")[0] : null,
+      bulanMulaiSpp: s.bulanMulaiSpp ? s.bulanMulaiSpp.toISOString().split("T")[0] : null,
       whatsapp: s.whatsapp,
       status: s.status,
       periode: s.periode?.nama || null,
-      riwayatStudi: s.riwayatStudi
+      riwayatStudi: s.riwayatStudi,
+      riwayatKelas: s.riwayatKelas
     }))
   }
 
@@ -122,6 +129,10 @@ export class SppService {
       include: {
         siswaKelas: { include: { kelas: true } },
         siswaKelompok: { include: { kelompok: true } },
+        riwayatKelas: {
+          include: { kelas: true },
+          orderBy: { tanggalMulai: "asc" }
+        },
         riwayatStudi: {
           orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
         }
@@ -161,6 +172,8 @@ export class SppService {
       }
     })
 
+    const now = new Date()
+
     return {
       nis: student.nis,
       nama: student.nama,
@@ -168,8 +181,12 @@ export class SppService {
       kelompok: student.siswaKelompok[0]?.kelompok?.nama || "Tanpa Kelompok",
       biaya: student.siswaKelas[0]?.kelas?.biaya || 150000,
       tanggalDaftar: student.tanggalDaftar ? student.tanggalDaftar.toISOString().split("T")[0] : null,
+      bulanMulaiSpp: student.bulanMulaiSpp ? student.bulanMulaiSpp.toISOString().split("T")[0] : null,
       status: student.status,
       riwayatStudi: student.riwayatStudi,
+      riwayatKelas: student.riwayatKelas,
+      serverNow: now.toISOString(),
+      serverYear: getYearInTimeZone(now, APP_TIMEZONE),
       payments
     }
   }
@@ -215,6 +232,38 @@ export class SppService {
   static async submitPublicPayment(payload: SubmitSppPaymentPayload): Promise<SubmitSppPaymentResponse> {
     const { nis, bulan, total, buktiPath, pengirim, catatan } = payload
 
+    const numericTotal = Number(total)
+    if (!Number.isFinite(numericTotal) || numericTotal <= 0) {
+      throw new Error("Total nominal pembayaran tidak valid")
+    }
+
+    const serverFallbackYear = getYearInTimeZone(new Date(), APP_TIMEZONE)
+    const normalizedMonths: Array<{ month: number; fullName: string; year: number; label: string }> = []
+    const seenMonthKeys = new Set<string>()
+
+    for (const bStr of bulan) {
+      const parsed = parseMonthStr(bStr, serverFallbackYear)
+      if (!parsed || parsed.month < 1 || parsed.month > 12 || parsed.year < 2020) {
+        throw new Error(`Format bulan pembayaran tidak valid: "${bStr}"`)
+      }
+      const key = `${parsed.month}-${parsed.year}`
+      if (seenMonthKeys.has(key)) {
+        throw new Error(`Terdapat duplikat bulan pembayaran dalam pengajuan (${INDO_MONTHS_LONG[parsed.month - 1]} ${parsed.year})`)
+      }
+      seenMonthKeys.add(key)
+      const fullName = INDO_MONTHS_LONG[parsed.month - 1]
+      normalizedMonths.push({
+        month: parsed.month,
+        fullName,
+        year: parsed.year,
+        label: `${fullName} ${parsed.year}`,
+      })
+    }
+
+    if (normalizedMonths.length === 0) {
+      throw new Error("Daftar bulan pembayaran SPP wajib dipilih")
+    }
+
     const student = await prisma.siswa.findUnique({
       where: { nis }
     })
@@ -222,39 +271,73 @@ export class SppService {
     if (!student) {
       throw new Error("Siswa tidak ditemukan")
     }
+    if (student.status === "Keluar") {
+      throw new Error("Siswa berstatus Keluar tidak dapat mengajukan pembayaran SPP")
+    }
 
     const timestamp = Date.now().toString().slice(-6)
     const random = Math.floor(1000 + Math.random() * 9000)
     const trxId = `TRX-${timestamp}-${random}`
 
-    const singleNominal = bulan.length > 0 ? Math.round(total / bulan.length) : total
+    const singleNominal = Math.round(numericTotal / normalizedMonths.length)
+    const normalizedLabels = normalizedMonths.map((m) => m.label)
 
     const newPayment = await prisma.$transaction(async (tx) => {
+      // Guard anti-duplikasi: pastikan bulan & tahun yang diajukan belum Lunas atau Menunggu Verifikasi
+      const activeExisting = await tx.pembayaran.findMany({
+        where: {
+          nis,
+          status: { in: ["Menunggu", "Tervalidasi"] },
+        },
+        include: {
+          detailPembayaran: true,
+        },
+      })
+
+      const occupiedStatusMap = new Map<string, string>()
+      for (const existingPay of activeExisting) {
+        for (const d of existingPay.detailPembayaran) {
+          const parsedExisting = parseMonthStr(`${d.bulan} ${d.tahun}`, serverFallbackYear)
+          if (!parsedExisting) continue
+          const mKey = `${parsedExisting.month}-${parsedExisting.year}`
+          if (existingPay.status === "Tervalidasi" || !occupiedStatusMap.has(mKey)) {
+            occupiedStatusMap.set(mKey, existingPay.status)
+          }
+        }
+      }
+
+      for (const reqMonth of normalizedMonths) {
+        const mKey = `${reqMonth.month}-${reqMonth.year}`
+        const existingStatus = occupiedStatusMap.get(mKey)
+        if (existingStatus === "Tervalidasi") {
+          throw new Error(`Tagihan bulan ${reqMonth.label} sudah berstatus Lunas.`)
+        }
+        if (existingStatus === "Menunggu") {
+          throw new Error(`Tagihan bulan ${reqMonth.label} sudah diajukan dan sedang menunggu verifikasi.`)
+        }
+      }
+
       const payment = await tx.pembayaran.create({
         data: {
           id: trxId,
           nis,
-          total,
-          keterangan: `Pembayaran SPP ${bulan.join(", ")}`,
+          total: numericTotal,
+          keterangan: `Pembayaran SPP ${normalizedLabels.join(", ")}`,
           tanggal: new Date(),
           buktiPath,
-          pengirim,
-          catatan,
+          pengirim: pengirim.trim(),
+          catatan: catatan?.trim() || undefined,
           status: "Menunggu"
         }
       })
 
-      for (const bStr of bulan) {
-        const parts = bStr.trim().split(" ")
-        const bulanName = parts[0]
-        const tahunNum = parts[1] ? parseInt(parts[1], 10) : new Date().getFullYear()
-
+      for (const reqMonth of normalizedMonths) {
         await tx.detailPembayaran.create({
           data: {
             pembayaranId: payment.id,
-            item: `SPP ${bulanName} ${tahunNum}`,
-            bulan: bulanName,
-            tahun: tahunNum,
+            item: `SPP ${reqMonth.label}`,
+            bulan: reqMonth.fullName,
+            tahun: reqMonth.year,
             nominal: singleNominal
           }
         })
@@ -265,9 +348,9 @@ export class SppService {
           action: "PORTAL_PAYMENT_SUBMITTED",
           pembayaranId: payment.id,
           nis,
-          performedByName: pengirim || student.nama,
+          performedByName: pengirim.trim() || student.nama,
           performedByEmail: "portal_public@rumahtahsin.id",
-          catatan: `Mengirim pembayaran SPP sebesar Rp ${total.toLocaleString("id-ID")} untuk ${bulan.join(", ")}`
+          catatan: `Mengirim pembayaran SPP sebesar Rp ${numericTotal.toLocaleString("id-ID")} untuk ${normalizedLabels.join(", ")}`
         }
       })
 
@@ -286,7 +369,7 @@ export class SppService {
       nis: newPayment.nis,
       total: newPayment.total,
       status: newPayment.status,
-      bulan
+      bulan: normalizedLabels
     }
   }
 }

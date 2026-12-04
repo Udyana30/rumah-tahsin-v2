@@ -16,18 +16,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ detail: "Nama pengirim / pemilik rekening wajib diisi" }, { status: 400 })
     }
 
+    const parsedTotal = Number(total)
+    if (!Number.isFinite(parsedTotal) || parsedTotal <= 0) {
+      return NextResponse.json({ detail: "Total nominal pembayaran tidak valid" }, { status: 400 })
+    }
+
     const result = await SppService.submitPublicPayment({
       nis,
       bulan,
-      total: total || 0,
+      total: parsedTotal,
       buktiPath,
       pengirim,
       catatan
     })
 
     return NextResponse.json(result)
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/portal/pembayaran error:", error)
-    return NextResponse.json({ detail: error.message || "Gagal memproses pembayaran SPP" }, { status: 500 })
+    const msg = error instanceof Error ? error.message : "Gagal memproses pembayaran SPP"
+    const lower = msg.toLowerCase()
+    const status = lower.includes("tidak ditemukan")
+      ? 404
+      : lower.includes("sudah berstatus lunas") || lower.includes("menunggu verifikasi") || lower.includes("duplikat")
+        ? 409
+        : lower.includes("wajib") || lower.includes("tidak valid") || lower.includes("keluar")
+          ? 400
+          : 500
+    return NextResponse.json({ detail: msg }, { status })
   }
 }

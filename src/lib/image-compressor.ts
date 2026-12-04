@@ -5,15 +5,60 @@ export interface CompressImageOptions {
   timeoutMs?: number
 }
 
+const MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/pjpeg": "jpg",
+  "image/webp": "webp",
+  "image/png": "png",
+  "image/x-png": "png",
+  "image/gif": "gif",
+  "image/heic": "heic",
+  "image/heif": "heif",
+}
+
+const VALID_IMAGE_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "heic",
+  "heif",
+  "jfif",
+])
+
 function replaceFileExtension(filename: string, mimeType: string): string {
-  const extMap: Record<string, string> = {
-    "image/jpeg": "jpg",
-    "image/webp": "webp",
-    "image/png": "png",
-  }
-  const targetExt = extMap[mimeType] || "jpg"
-  const base = filename.replace(/\.[^.]+$/, "") || "image"
+  const targetExt = MIME_TO_EXT[mimeType.toLowerCase()] || "jpg"
+  const base = (filename.includes(".") ? filename.replace(/\.[^.]+$/, "") : filename).trim() || "image"
   return `${base}.${targetExt}`
+}
+
+/**
+ * Memastikan file gambar selalu memiliki ekstensi nama file yang valid sesuai MIME type,
+ * termasuk untuk file kecil (<= 300KB) yang tidak melewati proses kompresi atau file dari WebView/clipboard.
+ */
+export function ensureImageFileExtension(file: File): File {
+  const mime = (file.type || "").toLowerCase()
+  const hasDot = file.name.includes(".")
+  const currentExt = hasDot ? file.name.split(".").pop()?.toLowerCase() || "" : ""
+
+  if (hasDot && VALID_IMAGE_EXTENSIONS.has(currentExt)) {
+    return file
+  }
+
+  const targetExt = MIME_TO_EXT[mime] || (mime.startsWith("image/") ? "jpg" : "")
+  if (!targetExt) {
+    return file
+  }
+
+  const base = (hasDot ? file.name.replace(/\.[^.]+$/, "") : file.name).trim() || "bukti-transfer"
+  const normalizedName = `${base}.${targetExt}`
+
+  return new File([file], normalizedName, {
+    type: file.type || `image/${targetExt === "jpg" ? "jpeg" : targetExt}`,
+    lastModified: file.lastModified || Date.now(),
+  })
 }
 
 function renderAndCompress(

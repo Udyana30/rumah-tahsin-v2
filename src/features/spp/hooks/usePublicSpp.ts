@@ -1,14 +1,16 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { toast } from "sonner"
 import { uploadFileDirect } from "@/lib/direct-upload"
 import { normalizePhoneToWA } from "@/utils/whatsapp-utils"
-import { compressImageFile } from "@/lib/image-compressor"
+import { compressImageFile, ensureImageFileExtension } from "@/lib/image-compressor"
 import {
   applySequentialMonthToggle,
+  buildDynamicYearOptions,
   computeMonthStatusDetails,
   findEarliestPriorUnpaidYear,
+  getEffectiveSppStartParts,
   normalizeSequentialSelectedMonths,
 } from "../utils/spp-month-utils"
 import {
@@ -20,10 +22,24 @@ import {
   SubmitSppPaymentResponse
 } from "../types/spp.types"
 
-import { INDO_MONTHS_LONG, INDO_MONTHS_SHORT } from "@/utils/date-utils"
+import {
+  INDO_MONTHS_LONG,
+  INDO_MONTHS_SHORT,
+  getDynamicCurrentYear,
+} from "@/utils/date-utils"
+
+async function parseResponseJson<T>(res: Response): Promise<(T & { detail?: string }) | null> {
+  try {
+    const rawText = await res.text()
+    return rawText ? (JSON.parse(rawText) as T & { detail?: string }) : null
+  } catch {
+    return null
+  }
+}
 
 export function usePublicSpp() {
-  const currentYear = new Date().getFullYear()
+  const [referenceYear, setReferenceYear] = useState<number>(() => getDynamicCurrentYear())
+  const isSubmittingRef = useRef<boolean>(false)
 
   // Class & Group Dropdown state
   const [kelasList, setKelasList] = useState<PublicClassOption[]>([])
@@ -45,8 +61,8 @@ export function usePublicSpp() {
   const [adminPhone, setAdminPhone] = useState<string>("6285857831087")
 
   // Payment Form State
-  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear))
-  const [paymentYear, setPaymentYear] = useState<string>(String(currentYear))
+  const [selectedYear, setSelectedYear] = useState<string>(String(referenceYear))
+  const [paymentYear, setPaymentYear] = useState<string>(String(referenceYear))
   const [selectedMonths, setSelectedMonths] = useState<string[]>([])
   const [buktiFile, setBuktiFile] = useState<File | null>(null)
   const [buktiPath, setBuktiPath] = useState<string>("")
@@ -151,7 +167,8 @@ export function usePublicSpp() {
   const getDefaultSelectedMonth = (
     student: PublicStudentSearchResult | null,
     status: StudentPaymentStatusResponse | null,
-    yearStr: string
+    yearStr: string,
+    fallbackYear: number = referenceYear
   ): string[] => {
     if (!student || !status) return []
     const targetYear = parseInt(yearStr, 10)
@@ -159,7 +176,7 @@ export function usePublicSpp() {
       student,
       paymentStatus: status,
       targetYear,
-      fallbackYear: currentYear,
+      fallbackYear,
     })
     if (prior) return []
 
@@ -167,21 +184,21 @@ export function usePublicSpp() {
       student,
       paymentStatus: status,
       targetYear,
-      fallbackYear: currentYear,
+      fallbackYear,
     })
     const firstUnpaid = details.find((m) => m.type === "unpaid")
     return firstUnpaid ? [firstUnpaid.shortName] : []
   }
 
   // Select student & load payment details
-  const handleSelectStudent = async (student: PublicStudentSearchResult) => {
+  const handleSelectStudent = async (
+    student: PublicStudentSearchResult,
+    options?: { resetYear?: boolean }
+  ) => {
     const isDifferentStudent = selectedStudent?.nis !== student.nis
-    const targetYearStr = isDifferentStudent ? String(currentYear) : paymentYear
+    const shouldResetYear = isDifferentStudent || Boolean(options?.resetYear)
 
     setSelectedStudent(student)
-    if (isDifferentStudent) {
-      setPaymentYear(targetYearStr)
-    }
     setIsLoadingDetails(true)
     setSelectedMonths([])
     setBuktiFile(null)
@@ -193,10 +210,39 @@ export function usePublicSpp() {
 
     try {
       const res = await fetch(`/api/public/status-pembayaran/${student.nis}`)
-      if (!res.ok) throw new Error("Gagal mengambil rincian status SPP")
-      const data: StudentPaymentStatusResponse = await res.json()
+      const data = await parseResponseJson<StudentPaymentStatusResponse>(res)
+      if (!res.ok || !data) {
+        throw new Error(data?.detail || "Gagal mengambil rincian status SPP")
+      }
+
+      const dynamicYear = getDynamicCurrentYear(data.serverNow, data.serverYear)
+      setReferenceYear(dynamicYear)
       setPaymentStatus(data)
-      setSelectedMonths(getDefaultSelectedMonth(student, data, targetYearStr))
+
+      let targetYearStr = paymentYear
+      if (shouldResetYear) {
+        const priorAtRef = findEarliestPriorUnpaidYear({
+          student,
+          paymentStatus: data,
+          targetYear: dynamicYear,
+          fallbackYear: dynamicYear,
+        })
+        const startParts = getEffectiveSppStartParts(
+          data.tanggalDaftar ?? student.tanggalDaftar,
+          data.bulanMulaiSpp ?? student.bulanMulaiSpp
+        )
+        const initialYear = priorAtRef
+          ? priorAtRef.year
+          : startParts && startParts.year > dynamicYear
+            ? startParts.year
+            : dynamicYear
+
+        targetYearStr = String(initialYear)
+        setPaymentYear(targetYearStr)
+        setSelectedYear(targetYearStr)
+      }
+
+      setSelectedMonths(getDefaultSelectedMonth(student, data, targetYearStr, dynamicYear))
     } catch (err: any) {
       toast.error(err.message || "Gagal memuat rincian pembayaran siswa")
       setSelectedStudent(null)
@@ -211,15 +257,21 @@ export function usePublicSpp() {
     setIsRefreshing(true)
     try {
       const res = await fetch(`/api/public/status-pembayaran/${selectedStudent.nis}`)
-      if (!res.ok) throw new Error("Gagal menyegarkan rincian status SPP")
-      const data: StudentPaymentStatusResponse = await res.json()
+      const data = await parseResponseJson<StudentPaymentStatusResponse>(res)
+      if (!res.ok || !data) {
+        throw new Error(data?.detail || "Gagal menyegarkan rincian status SPP")
+      }
+
+      const dynamicYear = getDynamicCurrentYear(data.serverNow, data.serverYear)
+      setReferenceYear(dynamicYear)
       setPaymentStatus(data)
+
       const targetYear = parseInt(paymentYear, 10)
       const prior = findEarliestPriorUnpaidYear({
         student: selectedStudent,
         paymentStatus: data,
         targetYear,
-        fallbackYear: currentYear,
+        fallbackYear: dynamicYear,
       })
       if (prior) {
         setSelectedMonths([])
@@ -228,7 +280,7 @@ export function usePublicSpp() {
           student: selectedStudent,
           paymentStatus: data,
           targetYear,
-          fallbackYear: currentYear,
+          fallbackYear: dynamicYear,
         }).filter((m) => m.type === "unpaid")
         const stillValid = normalizeSequentialSelectedMonths(refreshedUnpaid, selectedMonths)
         setSelectedMonths(
@@ -249,13 +301,19 @@ export function usePublicSpp() {
   }
 
   // Store proof file locally (no remote Cloudinary upload yet until form submission)
-  const handleUploadBukti = (file: File) => {
+  const handleUploadBukti = (file: File | null) => {
+    if (!file) {
+      setBuktiFile(null)
+      setBuktiPath("")
+      return
+    }
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Ukuran berkas terlalu besar (Maksimal 5MB)")
       return
     }
 
-    setBuktiFile(file)
+    const normalizedFile = ensureImageFileExtension(file)
+    setBuktiFile(normalizedFile)
     setBuktiPath("") // Reset previous upload path if any
     toast.success("Bukti transfer berhasil dipilih")
   }
@@ -263,7 +321,7 @@ export function usePublicSpp() {
   // Always update selected months to first unpaid month cleanly when payment year changes
   const handlePaymentYearChange = (year: string) => {
     setPaymentYear(year)
-    setSelectedMonths(getDefaultSelectedMonth(selectedStudent, paymentStatus, year))
+    setSelectedMonths(getDefaultSelectedMonth(selectedStudent, paymentStatus, year, referenceYear))
   }
 
   // Detailed month status calculation for the payment year (timezone-safe & alias-aware)
@@ -272,9 +330,9 @@ export function usePublicSpp() {
       student: selectedStudent,
       paymentStatus,
       targetYear: parseInt(paymentYear, 10),
-      fallbackYear: currentYear,
+      fallbackYear: referenceYear,
     })
-  }, [selectedStudent, paymentStatus, paymentYear, currentYear])
+  }, [selectedStudent, paymentStatus, paymentYear, referenceYear])
 
   // Check if any earlier year still has unpaid SPP months before allowing paymentYear
   const priorUnpaidInfo = useMemo(() => {
@@ -282,9 +340,19 @@ export function usePublicSpp() {
       student: selectedStudent,
       paymentStatus,
       targetYear: parseInt(paymentYear, 10),
-      fallbackYear: currentYear,
+      fallbackYear: referenceYear,
     })
-  }, [selectedStudent, paymentStatus, paymentYear, currentYear])
+  }, [selectedStudent, paymentStatus, paymentYear, referenceYear])
+
+  const yearOptions = useMemo(() => {
+    return buildDynamicYearOptions({
+      student: selectedStudent,
+      paymentStatus,
+      referenceYear,
+      priorUnpaidYear: priorUnpaidInfo?.year,
+      selectedYearStr: paymentYear,
+    })
+  }, [selectedStudent, paymentStatus, referenceYear, priorUnpaidInfo?.year, paymentYear])
 
   // Calculate unpaid month list for selected payment year (excluding cuti, lulus, keluar)
   const unpaidMonthsList = useMemo(() => {
@@ -318,6 +386,7 @@ export function usePublicSpp() {
 
   // Submit Payment (Uploads local file to Cloudinary/server ONLY when submitting)
   const handleSubmitPayment = async () => {
+    if (isSubmittingRef.current || isSubmitting) return
     if (!selectedStudent) return
     if (priorUnpaidInfo) {
       toast.error(
@@ -338,6 +407,7 @@ export function usePublicSpp() {
       return
     }
 
+    isSubmittingRef.current = true
     setIsSubmitting(true)
 
     try {
@@ -348,10 +418,11 @@ export function usePublicSpp() {
         setIsUploading(true)
         setUploadProgress(0)
         const TARGET_MAX_BYTES = 300 * 1024
-        const fileToUpload =
+        const compressed =
           buktiFile.size > TARGET_MAX_BYTES
             ? await compressImageFile(buktiFile, TARGET_MAX_BYTES)
             : buktiFile
+        const fileToUpload = ensureImageFileExtension(compressed)
 
         const uploadData = await uploadFileDirect({
           file: fileToUpload,
@@ -388,8 +459,16 @@ export function usePublicSpp() {
         })
       })
 
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || "Gagal mengirimkan pembayaran")
+      const data = await parseResponseJson<SubmitSppPaymentResponse>(res)
+
+      if (!res.ok) {
+        throw new Error(
+          data?.detail || "Terjadi gangguan pada server saat mengirim pembayaran. Silakan coba lagi."
+        )
+      }
+      if (!data) {
+        throw new Error("Respons server tidak valid. Silakan muat ulang halaman dan coba lagi.")
+      }
 
       setSuccessData(data)
       setWaConfirmed(false)
@@ -404,6 +483,7 @@ export function usePublicSpp() {
     } catch (err: any) {
       toast.error(err.message || "Gagal memproses pengajuan pembayaran")
     } finally {
+      isSubmittingRef.current = false
       setIsUploading(false)
       setUploadProgress(0)
       setIsSubmitting(false)
@@ -431,7 +511,7 @@ export function usePublicSpp() {
     setSuccessData(null)
     setWaConfirmed(false)
     if (selectedStudent) {
-      handleSelectStudent(selectedStudent)
+      handleSelectStudent(selectedStudent, { resetYear: true })
     }
   }
 
@@ -450,6 +530,8 @@ export function usePublicSpp() {
     rekeningList,
     isLoadingDetails,
     isRefreshing,
+    referenceYear,
+    yearOptions,
     selectedYear,
     setSelectedYear,
     paymentYear,

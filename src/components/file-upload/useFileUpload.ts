@@ -3,7 +3,7 @@
 import * as React from "react"
 import { toast } from "sonner"
 import { FileUploadProps } from "./file-upload.types"
-import { compressImageFile } from "@/lib/image-compressor"
+import { compressImageFile, ensureImageFileExtension } from "@/lib/image-compressor"
 
 export function useFileUpload({
   accept = "image/png, image/jpeg, image/jpg, image/webp",
@@ -82,7 +82,7 @@ export function useFileUpload({
       for (let i = 0; i < newFiles.length; i++) {
         const file = newFiles[i]
         const lowerName = file.name.toLowerCase()
-        const ext = lowerName.split(".").pop() || ""
+        const ext = lowerName.includes(".") ? lowerName.split(".").pop() || "" : ""
         const imageExtensions = ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "jfif", "bmp"]
 
         const isPdfAllowed = accept ? (accept.includes("pdf") || accept.includes("application/pdf")) : false
@@ -107,6 +107,7 @@ export function useFileUpload({
         if (autoCompress && file.size > targetMaxBytes) {
           processedFile = await compressImageFile(file, targetMaxBytes)
         }
+        processedFile = ensureImageFileExtension(processedFile)
 
         validFiles.push(processedFile)
       }

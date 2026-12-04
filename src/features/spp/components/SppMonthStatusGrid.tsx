@@ -5,41 +5,31 @@ import { Calendar, UserRoundX, Info } from "lucide-react"
 import { StudentPaymentStatusResponse } from "../types/spp.types"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { INDO_MONTHS_SHORT, parseFlexibleDate } from "@/utils/date-utils"
-import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
-
-const currentYear = new Date().getFullYear()
-const YEARS = Array.from({ length: 6 }, (_, i) => String(currentYear - 3 + i))
+import { INDO_MONTHS_LONG, getDynamicCurrentYear } from "@/utils/date-utils"
+import {
+  buildDynamicYearOptions,
+  computeMonthStatusDetails,
+  getEffectiveSppStartParts,
+} from "../utils/spp-month-utils"
 
 interface SppMonthStatusGridProps {
   student?: any
   studentTanggalDaftar?: string | null
+  studentBulanMulaiSpp?: string | null
   paymentStatus: StudentPaymentStatusResponse | null
+  referenceYear?: number
+  yearOptions?: string[]
   selectedYear: string
   onYearChange: (year: string) => void
 }
 
-function isBeforeRegistration(
-  tanggalDaftarInput: Date | string | null | undefined,
-  targetYear: number,
-  monthIndex: number
-): boolean {
-  const d = parseFlexibleDate(tanggalDaftarInput)
-  if (!d) return false
-
-  const regYear = d.getFullYear()
-  const regMonth = d.getMonth()
-
-  if (regYear > targetYear) return true
-  if (regYear < targetYear) return false
-  return monthIndex < regMonth
-}
-
-function formatRegisterMonthYear(tanggalDaftarInput: string | null | undefined): string {
-  const d = parseFlexibleDate(tanggalDaftarInput)
-  if (!d) return "—"
-  const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
-  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+function formatRegisterMonthYear(
+  tanggalDaftarInput: string | null | undefined,
+  bulanMulaiSppInput?: string | null | undefined
+): string {
+  const parts = getEffectiveSppStartParts(tanggalDaftarInput, bulanMulaiSppInput)
+  if (!parts) return "—"
+  return `${INDO_MONTHS_LONG[parts.month - 1]} ${parts.year}`
 }
 
 function PreRegResponsiveGrid({ preRegCount, registrationLabel }: { preRegCount: number; registrationLabel: string }) {
@@ -128,78 +118,58 @@ function PreRegResponsiveGrid({ preRegCount, registrationLabel }: { preRegCount:
 export function SppMonthStatusGrid({
   student,
   studentTanggalDaftar,
+  studentBulanMulaiSpp,
   paymentStatus,
+  referenceYear,
+  yearOptions: providedYearOptions,
   selectedYear,
   onYearChange
 }: SppMonthStatusGridProps) {
-  const targetYearNum = parseInt(selectedYear, 10)
+  const effectiveRefYear = referenceYear ?? getDynamicCurrentYear(paymentStatus?.serverNow, paymentStatus?.serverYear)
+  const targetYearNum = parseInt(selectedYear, 10) || effectiveRefYear
 
-  // Map month index (0..11) to payment status (0: Belum, 1: Lunas, 2: Menunggu)
-  const rawPaymentMap = React.useMemo(() => {
-    const map = Array(12).fill(0)
-    if (!paymentStatus?.payments) return map
-
-    const sorted = [...paymentStatus.payments].sort(
-      (a, b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime()
-    )
-    for (const p of sorted) {
-      if (!p.bulan || !Array.isArray(p.bulan)) continue
-      for (const bStr of p.bulan) {
-        const parts = bStr.trim().split(" ")
-        const mName = parts[0]
-        const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
-        if (yr === targetYearNum) {
-          const idx = INDO_MONTHS_SHORT.findIndex(
-            (m) => m.toLowerCase() === mName.slice(0, 3).toLowerCase()
-          )
-          if (idx !== -1) {
-            if (p.status === "Tervalidasi") {
-              map[idx] = 1
-            } else if (p.status === "Menunggu" && map[idx] !== 1) {
-              map[idx] = 2
-            } else if (p.status === "Ditolak" && map[idx] !== 1) {
-              map[idx] = 0
-            }
-          }
-        }
-      }
+  const yearOptions = React.useMemo(() => {
+    if (providedYearOptions && providedYearOptions.length > 0) {
+      return providedYearOptions
     }
-    return map
-  }, [paymentStatus, targetYearNum])
-
-  const studentData = React.useMemo(() => {
-    return {
-      ...(student || {}),
-      ...(paymentStatus || {})
-    }
-  }, [student, paymentStatus])
-
-  // Evaluated status map for 12 months taking study history (Cuti, Lulus, Keluar) into account
-  const monthDetails = React.useMemo(() => {
-    return INDO_MONTHS_SHORT.map((bName, idx) => {
-      const isBeforeReg = isBeforeRegistration(studentTanggalDaftar, targetYearNum, idx)
-      const rawPay = rawPaymentMap[idx]
-      const classStatus = getStudentClassStatusInMonth(studentData, targetYearNum, idx, studentData.kelas)
-
-      let type: "pre_reg" | "lunas" | "verif" | "cuti" | "lulus" | "keluar" | "belum" = "belum"
-
-      if (isBeforeReg) {
-        type = "pre_reg"
-      } else if (classStatus.isCuti) {
-        type = "cuti"
-      } else if (classStatus.isLulusSystem || classStatus.isGraduatedFromClass) {
-        type = "lulus"
-      } else if (classStatus.isKeluarSystem) {
-        type = "keluar"
-      } else if (rawPay === 1) {
-        type = "lunas"
-      } else if (rawPay === 2) {
-        type = "verif"
-      }
-
-      return { bName, idx, type }
+    return buildDynamicYearOptions({
+      student,
+      paymentStatus,
+      referenceYear: effectiveRefYear,
+      selectedYearStr: selectedYear,
+      lookbackYears: 3,
+      lookaheadYears: 2,
     })
-  }, [studentTanggalDaftar, targetYearNum, rawPaymentMap, studentData])
+  }, [providedYearOptions, student, paymentStatus, effectiveRefYear, selectedYear])
+
+  // Evaluated status map for 12 months taking study history (Cuti, Lulus, Keluar) & timezone-safe dates into account
+  const monthDetails = React.useMemo(() => {
+    const fallbackStudent = student || {
+      nis: paymentStatus?.nis || "",
+      nama: paymentStatus?.nama || "",
+      kelas: paymentStatus?.kelas || "",
+      kelompok: paymentStatus?.kelompok || "",
+      biaya: paymentStatus?.biaya || 150000,
+      tanggalDaftar: studentTanggalDaftar ?? paymentStatus?.tanggalDaftar ?? null,
+      bulanMulaiSpp: studentBulanMulaiSpp ?? paymentStatus?.bulanMulaiSpp ?? null,
+    }
+    const details = computeMonthStatusDetails({
+      student: {
+        ...fallbackStudent,
+        tanggalDaftar: studentTanggalDaftar ?? fallbackStudent.tanggalDaftar,
+        bulanMulaiSpp: studentBulanMulaiSpp ?? fallbackStudent.bulanMulaiSpp,
+      },
+      paymentStatus,
+      targetYear: targetYearNum,
+      fallbackYear: effectiveRefYear,
+    })
+
+    return details.map((d) => ({
+      bName: d.shortName,
+      idx: d.index,
+      type: d.type === "unpaid" ? ("belum" as const) : d.type,
+    }))
+  }, [student, studentTanggalDaftar, studentBulanMulaiSpp, paymentStatus, targetYearNum, effectiveRefYear])
 
   const activeMonthsCount = monthDetails.filter((m) => m.type !== "pre_reg" && m.type !== "cuti" && m.type !== "lulus" && m.type !== "keluar").length
   const lunasCount = monthDetails.filter((m) => m.type === "lunas").length
@@ -209,7 +179,10 @@ export function SppMonthStatusGrid({
   }, [monthDetails])
 
   const isWholeYearPreReg = preRegCount === 12
-  const regLabel = formatRegisterMonthYear(studentTanggalDaftar)
+  const regLabel = formatRegisterMonthYear(
+    studentTanggalDaftar ?? paymentStatus?.tanggalDaftar,
+    studentBulanMulaiSpp ?? paymentStatus?.bulanMulaiSpp
+  )
 
   return (
     <div className="bg-card rounded-2xl shadow-outset p-5 sm:p-6 space-y-4 border border-border/60 dark:border-white/15">
@@ -291,7 +264,7 @@ export function SppMonthStatusGrid({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {YEARS.map((y) => (
+              {yearOptions.map((y) => (
                 <SelectItem key={y} value={y} className="text-xs font-bold">
                   {y}
                 </SelectItem>

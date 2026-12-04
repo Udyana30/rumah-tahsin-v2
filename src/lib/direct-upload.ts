@@ -68,6 +68,15 @@ class ClientValidationError extends Error {
   }
 }
 
+async function parseJsonResponseSafe<T>(res: Response): Promise<T | null> {
+  try {
+    const text = await res.text()
+    return text ? (JSON.parse(text) as T) : null
+  } catch {
+    return null
+  }
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -178,12 +187,15 @@ async function fallbackServerUpload(
     { method: "POST", body: fd },
     timeoutMs
   )
-  const data = await res.json()
+  const data = await parseJsonResponseSafe<DirectUploadResult & { detail?: string }>(res)
   if (!res.ok) {
     throw new Error(data?.detail || "Gagal mengunggah berkas ke server")
   }
+  if (!data?.path) {
+    throw new Error("Server tidak mengembalikan lokasi berkas yang valid")
+  }
   if (params.onProgress) params.onProgress(100)
-  return data as DirectUploadResult
+  return data
 }
 
 /**
@@ -220,7 +232,7 @@ export async function uploadFileDirect(
       8_000
     )
 
-    const sigData = await sigRes.json()
+    const sigData = await parseJsonResponseSafe<SignatureResponse & { detail?: string }>(sigRes)
     if (!sigRes.ok) {
       const msg = sigData?.detail || "Gagal mempersiapkan unggahan berkas"
       if (sigRes.status >= 400 && sigRes.status < 500) {
@@ -228,7 +240,10 @@ export async function uploadFileDirect(
       }
       throw new Error(msg)
     }
-    sig = sigData as SignatureResponse
+    if (!sigData) {
+      throw new Error("Respons signature upload tidak valid")
+    }
+    sig = sigData
   } catch (err) {
     if (err instanceof ClientValidationError) {
       throw err

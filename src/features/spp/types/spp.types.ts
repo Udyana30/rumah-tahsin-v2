@@ -20,10 +20,12 @@ export interface PublicStudentSearchResult {
   kelompok: string
   biaya: number
   tanggalDaftar: string | null
+  bulanMulaiSpp?: string | null
   whatsapp?: string | null
   status?: string | null
   periode?: string | null
   riwayatStudi?: any[]
+  riwayatKelas?: any[]
 }
 
 export interface StudentPaymentDetailItem {
@@ -55,8 +57,12 @@ export interface StudentPaymentStatusResponse {
   kelompok: string
   biaya: number
   tanggalDaftar: string | null
+  bulanMulaiSpp?: string | null
   status?: string | null
   riwayatStudi?: any[]
+  riwayatKelas?: any[]
+  serverNow?: string
+  serverYear?: number
   payments: StudentPaymentRecord[]
 }
 

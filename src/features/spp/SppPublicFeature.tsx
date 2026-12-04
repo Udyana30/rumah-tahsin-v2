@@ -42,6 +42,8 @@ export function SppPublicFeature() {
     rekeningList,
     isLoadingDetails,
     isRefreshing,
+    referenceYear,
+    yearOptions,
     selectedYear,
     setSelectedYear,
     paymentYear,
@@ -257,6 +259,7 @@ export function SppPublicFeature() {
                       rekeningList={rekeningList}
                       paymentYear={paymentYear}
                       onPaymentYearChange={setPaymentYear}
+                      yearOptions={yearOptions}
                       unpaidMonthsList={unpaidMonthsList}
                       monthStatusDetails={monthStatusDetails}
                       priorUnpaidInfo={priorUnpaidInfo}
@@ -285,7 +288,10 @@ export function SppPublicFeature() {
                     <SppMonthStatusGrid
                       student={selectedStudent}
                       studentTanggalDaftar={selectedStudent.tanggalDaftar}
+                      studentBulanMulaiSpp={paymentStatus?.bulanMulaiSpp ?? selectedStudent.bulanMulaiSpp}
                       paymentStatus={paymentStatus}
+                      referenceYear={referenceYear}
+                      yearOptions={yearOptions}
                       selectedYear={selectedYear}
                       onYearChange={setSelectedYear}
                     />
@@ -299,7 +305,7 @@ export function SppPublicFeature() {
 
         {/* Footer info */}
         <footer className="text-center py-6 text-xs text-muted-foreground font-semibold">
-          © {new Date().getFullYear()} Rumah Tahsin Al Fatih. All rights reserved.
+          © {referenceYear} Rumah Tahsin Al Fatih. All rights reserved.
         </footer>
       </div>
     </div>

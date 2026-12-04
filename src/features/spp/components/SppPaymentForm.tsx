@@ -6,8 +6,12 @@ import {
   Clock, CalendarDays, CalendarPlus, GraduationCap, ArrowLeft, ArrowRight, AlertCircle, ListOrdered
 } from "lucide-react"
 import { PublicBankAccount, PublicStudentSearchResult } from "../types/spp.types"
-import { formatMonthRangeLabel, type PriorUnpaidYearInfo } from "../utils/spp-month-utils"
-import { parseFlexibleDate } from "@/utils/date-utils"
+import {
+  buildDynamicYearOptions,
+  formatMonthRangeLabel,
+  type PriorUnpaidYearInfo,
+} from "../utils/spp-month-utils"
+import { getDynamicCurrentYear } from "@/utils/date-utils"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { FileUpload } from "@/components/ui/file-upload"
@@ -17,9 +21,6 @@ import { cn } from "@/lib/utils"
 import { resolveImageUrl } from "@/lib/image-utils"
 import { CARD_COLORS } from "@/features/settings/types/bank-account"
 import { ChipIcon } from "@/features/settings/components/bank-account/ChipIcon"
-
-const currentYear = new Date().getFullYear()
-const YEARS = Array.from({ length: 4 }, (_, i) => String(currentYear + i))
 
 export type MonthStatusType = "pre_reg" | "lunas" | "verif" | "cuti" | "lulus" | "keluar" | "unpaid"
 
@@ -35,6 +36,7 @@ interface SppPaymentFormProps {
   rekeningList: PublicBankAccount[]
   paymentYear: string
   onPaymentYearChange: (yr: string) => void
+  yearOptions?: string[]
   unpaidMonthsList: { index: number; shortName: string; fullName: string }[]
   monthStatusDetails?: MonthStatusDetailItem[]
   priorUnpaidInfo?: PriorUnpaidYearInfo | null
@@ -44,7 +46,7 @@ interface SppPaymentFormProps {
   buktiFile: File | null
   buktiPath: string
   uploadResetKey?: string | number
-  onUploadBukti: (file: File) => void
+  onUploadBukti: (file: File | null) => void
   isUploading: boolean
   uploadProgress?: number
   pengirim: string
@@ -269,10 +271,12 @@ function QrisCardVisual({ rek }: { rek: PublicBankAccount }) {
 function AllMonthsSettledState({
   paymentYear,
   monthStatusDetails,
+  yearOptions,
   onPaymentYearChange,
 }: {
   paymentYear: string
   monthStatusDetails?: MonthStatusDetailItem[]
+  yearOptions: string[]
   onPaymentYearChange: (yr: string) => void
   onViewHistory?: () => void
 }) {
@@ -292,7 +296,7 @@ function AllMonthsSettledState({
   const cutiRange = formatMonthRangeLabel(cutiMonths)
 
   const nextYear = String(parseInt(paymentYear, 10) + 1)
-  const hasNextYear = YEARS.includes(nextYear)
+  const hasNextYear = yearOptions.includes(nextYear)
 
   let tone: "emerald" | "amber" | "purple" | "rose" | "slate" = "emerald"
   let title = `SPP Tahun ${paymentYear} Sudah Lunas`
@@ -414,6 +418,7 @@ export function SppPaymentForm({
   rekeningList,
   paymentYear,
   onPaymentYearChange,
+  yearOptions: providedYearOptions,
   unpaidMonthsList,
   monthStatusDetails,
   priorUnpaidInfo,
@@ -436,21 +441,23 @@ export function SppPaymentForm({
     new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n)
 
   const totalAmount = selectedMonths.length * student.biaya
+  const isReadyToSubmit =
+    !priorUnpaidInfo &&
+    selectedMonths.length > 0 &&
+    Boolean(buktiFile || buktiPath) &&
+    Boolean(pengirim.trim())
 
   const yearOptions = React.useMemo(() => {
-    const regDate = parseFlexibleDate(student.tanggalDaftar)
-    const minRegYear = regDate ? Math.max(regDate.getFullYear(), currentYear - 2) : currentYear
-    const startYear = Math.min(
-      currentYear,
-      minRegYear,
-      priorUnpaidInfo ? priorUnpaidInfo.year : currentYear
-    )
-    const list: string[] = []
-    for (let y = startYear; y <= currentYear + 3; y++) {
-      list.push(String(y))
+    if (providedYearOptions && providedYearOptions.length > 0) {
+      return providedYearOptions
     }
-    return list
-  }, [student.tanggalDaftar, priorUnpaidInfo])
+    return buildDynamicYearOptions({
+      student,
+      referenceYear: getDynamicCurrentYear(),
+      priorUnpaidYear: priorUnpaidInfo?.year,
+      selectedYearStr: paymentYear,
+    })
+  }, [providedYearOptions, student, priorUnpaidInfo?.year, paymentYear])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -515,6 +522,7 @@ export function SppPaymentForm({
             <AllMonthsSettledState
               paymentYear={paymentYear}
               monthStatusDetails={monthStatusDetails}
+              yearOptions={yearOptions}
               onPaymentYearChange={onPaymentYearChange}
             />
           ) : (
@@ -642,9 +650,7 @@ export function SppPaymentForm({
           }
           description="Unggah foto atau tangkapan layar bukti transfer (maks. 5MB)"
           onFilesSelected={(files) => {
-            if (files[0]) {
-              onUploadBukti(files[0])
-            }
+            onUploadBukti(files[0] ?? null)
           }}
         />
       </div>
@@ -711,9 +717,14 @@ export function SppPaymentForm({
         </div>
 
         <Button
+          type="button"
           onClick={onSubmit}
-          disabled={isSubmitting || selectedMonths.length === 0 || (!buktiFile && !buktiPath) || !pengirim.trim()}
-          className="w-full btn-3d-primary rounded-xl font-black text-xs py-2.5 shadow-md mt-4 flex items-center justify-center gap-2 cursor-pointer"
+          disabled={isSubmitting}
+          aria-disabled={!isReadyToSubmit || isSubmitting}
+          className={cn(
+            "w-full btn-3d-primary rounded-xl font-black text-xs py-2.5 shadow-md mt-4 flex items-center justify-center gap-2 cursor-pointer transition-opacity",
+            !isReadyToSubmit && !isSubmitting && "opacity-75"
+          )}
         >
           {isSubmitting ? (
             <>

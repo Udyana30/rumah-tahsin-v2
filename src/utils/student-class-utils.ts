@@ -1,4 +1,10 @@
-import { parseFlexibleDate } from "./date-utils"
+import { extractCalendarDateParts } from "./date-utils"
+
+function toUtcDayMs(dateInput: Date | string | null | undefined): number | null {
+  const parts = extractCalendarDateParts(dateInput)
+  if (!parts) return null
+  return Date.UTC(parts.year, parts.month - 1, parts.day)
+}
 
 export interface StudentClassStatus {
   isActive: boolean
@@ -40,14 +46,14 @@ export function getStudentClassStatusInMonth(
   monthIndex: number, // 0 = Jan, 1 = Feb, ..., 11 = Des
   filterKelasIdOrName?: string
 ): StudentClassStatus {
-  const monthDate = new Date(targetYear, monthIndex, 15) // Mid-month reference date
+  const monthMidUtc = Date.UTC(targetYear, monthIndex, 15) // Mid-month reference date (UTC calendar)
 
-  // 1. Check registration date
+  // 1. Check registration date (timezone-independent calendar month comparison)
   if (student.tanggalDaftar) {
-    const regDate = parseFlexibleDate(student.tanggalDaftar)
-    if (regDate) {
-      const regYear = regDate.getFullYear()
-      const regMonth = regDate.getMonth()
+    const regParts = extractCalendarDateParts(student.tanggalDaftar)
+    if (regParts) {
+      const regYear = regParts.year
+      const regMonth = regParts.month - 1
       if (regYear > targetYear || (regYear === targetYear && monthIndex < regMonth)) {
         return {
           isActive: false,
@@ -59,24 +65,25 @@ export function getStudentClassStatusInMonth(
     }
   }
 
-  // 2. Check RiwayatStudiSiswa for Cuti, Lulus, or Keluar in target month
+  // 2. Check RiwayatStudiSiswa for Cuti, Lulus, or Keluar in target month (immune to WIB/WITA/WIT shift)
   const hasRiwayatStudi = Array.isArray(student.riwayatStudi) && student.riwayatStudi.length > 0
 
   if (hasRiwayatStudi) {
-    const firstOfMonth = new Date(targetYear, monthIndex, 1, 0, 0, 0)
-    const lastOfMonth = new Date(targetYear, monthIndex + 1, 0, 23, 59, 59)
+    const firstOfMonthUtc = Date.UTC(targetYear, monthIndex, 1, 0, 0, 0, 0)
+    const lastOfMonthUtc = Date.UTC(targetYear, monthIndex + 1, 0, 23, 59, 59, 999)
 
     // Collect all records that overlap with the target month
     const overlapping = student.riwayatStudi!.filter((r) => {
-      const start = new Date(r.tanggalMulai)
-      const end = r.tanggalSelesai ? new Date(r.tanggalSelesai) : null
-      return start <= lastOfMonth && (!end || end >= firstOfMonth)
+      const startMs = toUtcDayMs(r.tanggalMulai)
+      const endMs = r.tanggalSelesai ? toUtcDayMs(r.tanggalSelesai) : null
+      if (startMs === null) return false
+      return startMs <= lastOfMonthUtc && (endMs === null || endMs >= firstOfMonthUtc)
     })
 
     // Among overlapping records, the one with the latest tanggalMulai wins (most recently started).
     // If two have the same tanggalMulai, prefer the one with the latest createdAt (most recently recorded).
     const activeStudi = overlapping.sort((a, b) => {
-      const startDiff = new Date(b.tanggalMulai).getTime() - new Date(a.tanggalMulai).getTime()
+      const startDiff = (toUtcDayMs(b.tanggalMulai) ?? 0) - (toUtcDayMs(a.tanggalMulai) ?? 0)
       if (startDiff !== 0) return startDiff
       const aCreated = (a as any).createdAt ? new Date((a as any).createdAt).getTime() : 0
       const bCreated = (b as any).createdAt ? new Date((b as any).createdAt).getTime() : 0
@@ -124,9 +131,10 @@ export function getStudentClassStatusInMonth(
   // 3. Check riwayatKelas
   if (student.riwayatKelas && student.riwayatKelas.length > 0) {
     const currentActiveRiwayat = student.riwayatKelas.find((r) => {
-      const start = new Date(r.tanggalMulai)
-      const end = r.tanggalSelesai ? new Date(r.tanggalSelesai) : null
-      return start <= monthDate && (!end || end > monthDate)
+      const startMs = toUtcDayMs(r.tanggalMulai)
+      const endMs = r.tanggalSelesai ? toUtcDayMs(r.tanggalSelesai) : null
+      if (startMs === null) return false
+      return startMs <= monthMidUtc && (endMs === null || endMs > monthMidUtc)
     })
 
     if (currentActiveRiwayat) {
@@ -156,8 +164,8 @@ export function getStudentClassStatusInMonth(
           r.kelasId === filterKelasIdOrName ||
           rName.toLowerCase().includes(filterKelasIdOrName.toLowerCase())
         if (!isTarget) return false
-        const end = r.tanggalSelesai ? new Date(r.tanggalSelesai) : null
-        return end && end <= monthDate
+        const endMs = r.tanggalSelesai ? toUtcDayMs(r.tanggalSelesai) : null
+        return endMs !== null && endMs <= monthMidUtc
       })
 
       if (pastRiwayatInFilter) {
