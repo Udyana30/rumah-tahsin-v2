@@ -10,7 +10,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { FilterSearchInput, FilterSelect } from "@/components/ui/filter-controls"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { useSppPerKelas } from "../hooks/usePayments"
-import { usePersistedQueryState } from "@/hooks/usePersistedQueryState"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { INDO_MONTHS_SHORT, INDO_MONTHS_LONG } from "@/utils/date-utils"
 import { useRouter } from "next/navigation"
 import { Pagination } from "@/components/ui/pagination"
@@ -132,43 +132,82 @@ function SppModeToggle({
 const VALID_MODES: readonly ViewMode[] = ["rekap", "tunggakan"]
 
 // ── Main Component ───────────────────────────────────────
+const CURRENT_YEAR = new Date().getFullYear()
+
 export function StatusSppTab() {
   const router = useRouter()
-  const [search, setSearch]       = React.useState("")
-  const [submittedSearch, setSubmittedSearch] = React.useState("")
-  const [viewMode, setViewMode]   = usePersistedQueryState<ViewMode>("mode", "rekap", VALID_MODES)
-  const [arrearMinMonths, setArrearMinMonths] = React.useState("0")
+
+  const { filters, setFilter, setFilters } = usePersistedFilters({
+    routeKey: "/payments",
+    defaults: {
+      mode: "rekap",
+      spp_q: "",
+      spp_min: "0",
+      spp_kelas: "semua",
+      spp_kelompok: "semua",
+      spp_periode: "semua",
+      spp_year: CURRENT_YEAR,
+      spp_start: 1,
+      spp_end: 12,
+      spp_page: 1,
+      spp_limit: 30,
+    },
+    pageKey: "spp_page",
+  })
+
+  const [draftSearch, setDraftSearch] = React.useState<string | null>(null)
+  const submittedSearch = filters.spp_q
+  const search = draftSearch ?? submittedSearch
+
+  const setSearch = React.useCallback(
+    (val: string) => {
+      if (val === "" && submittedSearch !== "") {
+        setDraftSearch(null)
+        setFilter("spp_q", "")
+      } else {
+        setDraftSearch(val)
+      }
+    },
+    [submittedSearch, setFilter]
+  )
+
+  const viewMode: ViewMode = VALID_MODES.includes(filters.mode as ViewMode)
+    ? (filters.mode as ViewMode)
+    : "rekap"
+  const arrearMinMonths = filters.spp_min
 
   const handleSearchSubmit = (val: string) => {
-    setSubmittedSearch(val)
-    setPage(1)
+    setDraftSearch(null)
+    setFilter("spp_q", val)
   }
 
-  React.useEffect(() => {
-    if (!search && submittedSearch) {
-      setSubmittedSearch("")
-      setPage(1)
-    }
-  }, [search, submittedSearch])
-
   const handleViewModeChange = (mode: ViewMode) => {
-    setViewMode(mode)
-    setArrearMinMonths("0")
+    setFilters({ mode, spp_min: "0" })
   }
 
   // Academic filters
-  const [selectedKelas,    setSelectedKelas]    = React.useState("semua")
-  const [selectedKelompok, setSelectedKelompok] = React.useState("semua")
-  const [selectedPeriode,  setSelectedPeriode]  = React.useState("semua")
+  const selectedKelas = filters.spp_kelas
+  const selectedKelompok = filters.spp_kelompok
+  const selectedPeriode = filters.spp_periode
 
   // Time range filters (for Monitor mode — RentangWaktuDialog)
-  const [selectedYear, setSelectedYear] = React.useState(new Date().getFullYear())
-  const [startMonth,   setStartMonth]   = React.useState(1)
-  const [endMonth,     setEndMonth]     = React.useState(12)
+  const selectedYear = filters.spp_year
+  const startMonth = filters.spp_start
+  const endMonth = filters.spp_end
 
   // Pagination
-  const [page, setPage]   = React.useState(1)
-  const [limit, setLimit] = React.useState(30)
+  const page = filters.spp_page
+  const limit = filters.spp_limit
+
+  const setArrearMinMonths = React.useCallback((v: string) => setFilter("spp_min", v), [setFilter])
+  const setSelectedKelas = React.useCallback((v: string) => setFilter("spp_kelas", v), [setFilter])
+  const setSelectedKelompok = React.useCallback((v: string) => setFilter("spp_kelompok", v), [setFilter])
+  const setSelectedPeriode = React.useCallback((v: string) => setFilter("spp_periode", v), [setFilter])
+  const setSelectedYear = React.useCallback((v: number) => setFilter("spp_year", v), [setFilter])
+  const setStartMonth = React.useCallback((v: number) => setFilter("spp_start", v), [setFilter])
+  const setEndMonth = React.useCallback((v: number) => setFilter("spp_end", v), [setFilter])
+  const setPage = React.useCallback((v: number) => setFilter("spp_page", v), [setFilter])
+  const setLimit = React.useCallback((v: number) => setFilter("spp_limit", v), [setFilter])
 
   // WA Reminder
   const [reminderStudent, setReminderStudent] = React.useState<any | null>(null)
@@ -238,11 +277,6 @@ export function StatusSppTab() {
 
   const paginatedRekap   = filteredRows.slice((page - 1) * limit, page * limit)
   const paginatedArrears = filteredArrears.slice((page - 1) * limit, page * limit)
-
-  React.useEffect(() => { setPage(1) }, [
-    submittedSearch, selectedKelas, selectedYear, selectedKelompok,
-    selectedPeriode, startMonth, endMonth, viewMode, arrearMinMonths,
-  ])
 
   // Tagline config per mode — modern & professional
   const tagline = viewMode === "rekap"

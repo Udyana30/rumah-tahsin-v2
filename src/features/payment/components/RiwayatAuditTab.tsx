@@ -24,6 +24,7 @@ import { IconWhatsApp } from "@/components/icons"
 import { AuditLog } from "../types"
 import { toast } from "sonner"
 import { Pagination } from "@/components/ui/pagination"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 
 // =============================================================================
 // RiwayatAuditTab — audit log table with detail dialog and status correction
@@ -595,35 +596,65 @@ export function RiwayatAuditTab() {
   const { classes } = useClassList()
   const { groups } = useGroups()
 
-  const [search, setSearch] = React.useState("")
-  const [submittedSearch, setSubmittedSearch] = React.useState("")
-  const [selectedKelas, setSelectedKelas] = React.useState("all")
-  const [selectedKelompok, setSelectedKelompok] = React.useState("all")
-  const [selectedStatus, setSelectedStatus] = React.useState("all")
-  const [selectedValidator, setSelectedValidator] = React.useState("all")
-  const [sortOrder, setSortOrder] = React.useState<"desc" | "asc">("desc")
+  const { filters, setFilter } = usePersistedFilters({
+    routeKey: "/payments",
+    defaults: {
+      aud_q: "",
+      aud_kelas: "all",
+      aud_kelompok: "all",
+      aud_status: "all",
+      aud_validator: "all",
+      aud_sort: "desc",
+      aud_page: 1,
+      aud_limit: 30,
+    },
+    pageKey: "aud_page",
+  })
+
+  const [draftSearch, setDraftSearch] = React.useState<string | null>(null)
+  const submittedSearch = filters.aud_q
+  const search = draftSearch ?? submittedSearch
+
+  const setSearch = React.useCallback(
+    (val: string) => {
+      if (val === "" && submittedSearch !== "") {
+        setDraftSearch(null)
+        setFilter("aud_q", "")
+      } else {
+        setDraftSearch(val)
+      }
+    },
+    [submittedSearch, setFilter]
+  )
+
+  const selectedKelas = filters.aud_kelas
+  const selectedKelompok = filters.aud_kelompok
+  const selectedStatus = filters.aud_status
+  const selectedValidator = filters.aud_validator
+  const sortOrder: "desc" | "asc" = filters.aud_sort === "asc" ? "asc" : "desc"
 
   const [selectedRecord, setSelectedRecord] = React.useState<AuditLog | null>(null)
-  const [page, setPage] = React.useState(1)
-  const [limit, setLimit] = React.useState(30)
+  const page = filters.aud_page
+  const limit = filters.aud_limit
+
+  const setSelectedKelas = React.useCallback((v: string) => setFilter("aud_kelas", v), [setFilter])
+  const setSelectedKelompok = React.useCallback((v: string) => setFilter("aud_kelompok", v), [setFilter])
+  const setSelectedStatus = React.useCallback((v: string) => setFilter("aud_status", v), [setFilter])
+  const setSelectedValidator = React.useCallback((v: string) => setFilter("aud_validator", v), [setFilter])
+  const setSortOrder = React.useCallback(
+    (v: React.SetStateAction<"desc" | "asc">) => {
+      const next = typeof v === "function" ? v(sortOrder) : v
+      setFilter("aud_sort", next)
+    },
+    [setFilter, sortOrder]
+  )
+  const setPage = React.useCallback((v: number) => setFilter("aud_page", v), [setFilter])
+  const setLimit = React.useCallback((v: number) => setFilter("aud_limit", v), [setFilter])
 
   const handleSearchSubmit = (val: string) => {
-    setSubmittedSearch(val)
-    setPage(1)
+    setDraftSearch(null)
+    setFilter("aud_q", val)
   }
-
-  // Auto reset when search clear
-  React.useEffect(() => {
-    if (!search && submittedSearch) {
-      setSubmittedSearch("")
-      setPage(1)
-    }
-  }, [search, submittedSearch])
-
-  // Reset page when filters change
-  React.useEffect(() => {
-    setPage(1)
-  }, [submittedSearch, selectedKelas, selectedKelompok, selectedStatus, selectedValidator, sortOrder])
 
   const { logs, total, isLoading, correctAuditStatus } = useAuditLogs({
     page,

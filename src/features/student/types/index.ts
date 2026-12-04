@@ -1,7 +1,7 @@
 export interface Student {
   nis: string
   nama: string
-  status: "Aktif" | "Cuti" | "Keluar"
+  status: "Aktif" | "Cuti" | "Lulus" | "Keluar"
   tanggalDaftar: string
   whatsapp: string
   jenisKelamin: "Laki-laki" | "Perempuan"

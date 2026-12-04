@@ -3,6 +3,7 @@
 import * as React from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -101,7 +102,7 @@ export function MetaAdsTab() {
   if (fetching && !initialData) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        <LoadingSpinner label="Memuat Konfigurasi..." size="sm" />
       </div>
     )
   }

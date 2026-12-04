@@ -21,7 +21,14 @@ export class GroupService {
         const siswaCount = await prisma.siswaKelompok.count({
           where: {
             kelompokId: k.id,
-            siswa: { status: "Aktif" }
+            siswa: { status: { in: ["Aktif", "Cuti"] } }
+          }
+        })
+
+        const lulusCount = await prisma.siswaKelompok.count({
+          where: {
+            kelompokId: k.id,
+            siswa: { status: "Lulus" }
           }
         })
 
@@ -42,7 +49,8 @@ export class GroupService {
           updatedAt: k.updatedAt,
           kelas_nama: k.kelas?.nama || "—",
           periode_nama: periodeNama,
-          siswa_count: siswaCount
+          siswa_count: siswaCount,
+          lulus_count: lulusCount
         }
       })
     )
@@ -66,8 +74,7 @@ export class GroupService {
 
     const studentJunctions = await prisma.siswaKelompok.findMany({
       where: {
-        kelompokId: id,
-        siswa: { status: "Aktif" }
+        kelompokId: id
       },
       include: {
         siswa: true
@@ -80,6 +87,8 @@ export class GroupService {
     })
 
     const students = studentJunctions.map((j) => j.siswa)
+    const activeSeatsCount = students.filter((s) => s.status === "Aktif" || s.status === "Cuti").length
+    const lulusCount = students.filter((s) => s.status === "Lulus").length
     const periodeNama = kelompok.periode?.nama || kelompok.kelas.periode?.nama || null
     const effectivePeriodeId = kelompok.periodeId || kelompok.kelas.periodeId || null
 
@@ -97,6 +106,8 @@ export class GroupService {
       updatedAt: kelompok.updatedAt,
       kelas_nama: kelompok.kelas?.nama || "—",
       periode_nama: periodeNama,
+      siswa_count: activeSeatsCount,
+      lulus_count: lulusCount,
       siswa: students
     }
   }
@@ -125,7 +136,7 @@ export class GroupService {
         deskripsi: data.deskripsi || "",
         jadwal: data.jadwal ?? [],
         kapasitas: data.kapasitas ?? 30,
-        prefixNis: data.prefixNis || "",
+        prefixNis: (data.prefixNis ?? "").trim(),
         lastSeq: 1
       }
     })
@@ -154,6 +165,10 @@ export class GroupService {
       throw new Error("Kelas induk tidak ditemukan")
     }
 
+    const normalizedPrefixNis =
+      data.prefixNis !== undefined ? data.prefixNis.trim() : (existing.prefixNis ?? "").trim()
+    const prefixChanged = normalizedPrefixNis !== (existing.prefixNis ?? "").trim()
+
     await prisma.kelompok.update({
       where: { id },
       data: {
@@ -163,7 +178,8 @@ export class GroupService {
         deskripsi: data.deskripsi || "",
         jadwal: data.jadwal ?? [],
         kapasitas: data.kapasitas ?? 30,
-        prefixNis: data.prefixNis || ""
+        prefixNis: normalizedPrefixNis,
+        ...(prefixChanged ? { lastSeq: 1 } : {})
       }
     })
 

@@ -1,10 +1,16 @@
 "use client"
 
-import { useState, useEffect, useTransition, useMemo } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { toast } from "sonner"
-import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 import { uploadFileDirect } from "@/lib/direct-upload"
+import { normalizePhoneToWA } from "@/utils/whatsapp-utils"
 import { compressImageFile } from "@/lib/image-compressor"
+import {
+  applySequentialMonthToggle,
+  computeMonthStatusDetails,
+  findEarliestPriorUnpaidYear,
+  normalizeSequentialSelectedMonths,
+} from "../utils/spp-month-utils"
 import {
   PublicClassOption,
   PublicGroupOption,
@@ -49,6 +55,7 @@ export function usePublicSpp() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [isUploading, setIsUploading] = useState<boolean>(false)
   const [uploadProgress, setUploadProgress] = useState<number>(0)
+  const [formResetNonce, setFormResetNonce] = useState<number>(0)
 
   // Success & WhatsApp State
   const [successData, setSuccessData] = useState<SubmitSppPaymentResponse | null>(null)
@@ -141,9 +148,40 @@ export function usePublicSpp() {
     }
   }, [selectedKelasId, selectedKelompokId, searchQuery])
 
+  const getDefaultSelectedMonth = (
+    student: PublicStudentSearchResult | null,
+    status: StudentPaymentStatusResponse | null,
+    yearStr: string
+  ): string[] => {
+    if (!student || !status) return []
+    const targetYear = parseInt(yearStr, 10)
+    const prior = findEarliestPriorUnpaidYear({
+      student,
+      paymentStatus: status,
+      targetYear,
+      fallbackYear: currentYear,
+    })
+    if (prior) return []
+
+    const details = computeMonthStatusDetails({
+      student,
+      paymentStatus: status,
+      targetYear,
+      fallbackYear: currentYear,
+    })
+    const firstUnpaid = details.find((m) => m.type === "unpaid")
+    return firstUnpaid ? [firstUnpaid.shortName] : []
+  }
+
   // Select student & load payment details
   const handleSelectStudent = async (student: PublicStudentSearchResult) => {
+    const isDifferentStudent = selectedStudent?.nis !== student.nis
+    const targetYearStr = isDifferentStudent ? String(currentYear) : paymentYear
+
     setSelectedStudent(student)
+    if (isDifferentStudent) {
+      setPaymentYear(targetYearStr)
+    }
     setIsLoadingDetails(true)
     setSelectedMonths([])
     setBuktiFile(null)
@@ -158,6 +196,7 @@ export function usePublicSpp() {
       if (!res.ok) throw new Error("Gagal mengambil rincian status SPP")
       const data: StudentPaymentStatusResponse = await res.json()
       setPaymentStatus(data)
+      setSelectedMonths(getDefaultSelectedMonth(student, data, targetYearStr))
     } catch (err: any) {
       toast.error(err.message || "Gagal memuat rincian pembayaran siswa")
       setSelectedStudent(null)
@@ -175,6 +214,31 @@ export function usePublicSpp() {
       if (!res.ok) throw new Error("Gagal menyegarkan rincian status SPP")
       const data: StudentPaymentStatusResponse = await res.json()
       setPaymentStatus(data)
+      const targetYear = parseInt(paymentYear, 10)
+      const prior = findEarliestPriorUnpaidYear({
+        student: selectedStudent,
+        paymentStatus: data,
+        targetYear,
+        fallbackYear: currentYear,
+      })
+      if (prior) {
+        setSelectedMonths([])
+      } else {
+        const refreshedUnpaid = computeMonthStatusDetails({
+          student: selectedStudent,
+          paymentStatus: data,
+          targetYear,
+          fallbackYear: currentYear,
+        }).filter((m) => m.type === "unpaid")
+        const stillValid = normalizeSequentialSelectedMonths(refreshedUnpaid, selectedMonths)
+        setSelectedMonths(
+          stillValid.length > 0
+            ? stillValid
+            : refreshedUnpaid[0]
+              ? [refreshedUnpaid[0].shortName]
+              : []
+        )
+      }
     } catch (err: any) {
       toast.error(err.message || "Gagal menyegarkan data siswa")
     } finally {
@@ -196,110 +260,72 @@ export function usePublicSpp() {
     toast.success("Bukti transfer berhasil dipilih")
   }
 
-  // Detailed month status calculation for the payment year (including cuti, lulus, keluar)
+  // Always update selected months to first unpaid month cleanly when payment year changes
+  const handlePaymentYearChange = (year: string) => {
+    setPaymentYear(year)
+    setSelectedMonths(getDefaultSelectedMonth(selectedStudent, paymentStatus, year))
+  }
+
+  // Detailed month status calculation for the payment year (timezone-safe & alias-aware)
   const monthStatusDetails = useMemo(() => {
-    if (!selectedStudent) return []
-    const targetYr = parseInt(paymentYear, 10)
-    const studentObj = {
-      ...selectedStudent,
-      ...(paymentStatus || {})
-    }
-    const regDateStr = selectedStudent.tanggalDaftar
-    const regDate = regDateStr ? new Date(regDateStr) : null
-    const regYear = regDate && !isNaN(regDate.getTime()) ? regDate.getFullYear() : null
-    const regMonth = regDate && !isNaN(regDate.getTime()) ? regDate.getMonth() : null
-
-    const paidMap = Array(12).fill(0)
-    if (paymentStatus?.payments) {
-      const sorted = [...paymentStatus.payments].sort(
-        (a, b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime()
-      )
-      for (const p of sorted) {
-        if (!p.bulan || !Array.isArray(p.bulan)) continue
-        for (const bStr of p.bulan) {
-          const parts = bStr.trim().split(" ")
-          const mName = parts[0]
-          const yr = parts[1] ? parseInt(parts[1], 10) : currentYear
-          if (yr === targetYr) {
-            const idx = INDO_MONTHS_SHORT.findIndex(
-              (m) => m.toLowerCase() === mName.slice(0, 3).toLowerCase()
-            )
-            if (idx !== -1) {
-              if (p.status === "Tervalidasi") {
-                paidMap[idx] = 1
-              } else if (p.status === "Menunggu" && paidMap[idx] !== 1) {
-                paidMap[idx] = 2
-              } else if (p.status === "Ditolak" && paidMap[idx] !== 1) {
-                paidMap[idx] = 0 // Revert to unpaid so rejected month can be paid again
-              }
-            }
-          }
-        }
-      }
-    }
-
-    return INDO_MONTHS_SHORT.map((shortName, idx) => {
-      const isBeforeReg = regYear !== null && regMonth !== null && (targetYr < regYear || (targetYr === regYear && idx < regMonth))
-      const classStatus = getStudentClassStatusInMonth(studentObj, targetYr, idx, selectedStudent.kelas)
-
-      let type: "pre_reg" | "lunas" | "verif" | "cuti" | "lulus" | "keluar" | "unpaid" = "unpaid"
-      if (isBeforeReg) type = "pre_reg"
-      else if (classStatus.isCuti) type = "cuti"
-      else if (classStatus.isLulusSystem || classStatus.isGraduatedFromClass) type = "lulus"
-      else if (classStatus.isKeluarSystem) type = "keluar"
-      else if (paidMap[idx] === 1) type = "lunas"
-      else if (paidMap[idx] === 2) type = "verif"
-
-      return {
-        index: idx,
-        shortName,
-        fullName: INDO_MONTHS_LONG[idx],
-        type
-      }
+    return computeMonthStatusDetails({
+      student: selectedStudent,
+      paymentStatus,
+      targetYear: parseInt(paymentYear, 10),
+      fallbackYear: currentYear,
     })
-  }, [selectedStudent, paymentStatus, paymentYear])
+  }, [selectedStudent, paymentStatus, paymentYear, currentYear])
+
+  // Check if any earlier year still has unpaid SPP months before allowing paymentYear
+  const priorUnpaidInfo = useMemo(() => {
+    return findEarliestPriorUnpaidYear({
+      student: selectedStudent,
+      paymentStatus,
+      targetYear: parseInt(paymentYear, 10),
+      fallbackYear: currentYear,
+    })
+  }, [selectedStudent, paymentStatus, paymentYear, currentYear])
 
   // Calculate unpaid month list for selected payment year (excluding cuti, lulus, keluar)
   const unpaidMonthsList = useMemo(() => {
     return monthStatusDetails.filter((m) => m.type === "unpaid")
   }, [monthStatusDetails])
 
-  // Toggle month selection (Sequential constraint)
+  // Keep selectedMonths strictly contiguous & empty if earlier years still have unpaid bills
+  const effectiveSelectedMonths = useMemo(() => {
+    if (priorUnpaidInfo) return []
+    return normalizeSequentialSelectedMonths(unpaidMonthsList, selectedMonths)
+  }, [priorUnpaidInfo, unpaidMonthsList, selectedMonths])
+
+  // Toggle month selection (Sequential constraint across years & months)
   const toggleMonthSelection = (shortName: string) => {
-    const monthIdx = INDO_MONTHS_SHORT.indexOf(shortName)
-    const isAlreadySelected = selectedMonths.includes(shortName)
-
-    if (isAlreadySelected) {
-      const idxInSelected = selectedMonths.indexOf(shortName)
-      setSelectedMonths(selectedMonths.slice(0, idxInSelected))
-    } else {
-      const selectedIndices = selectedMonths.map((m) => INDO_MONTHS_SHORT.indexOf(m))
-      let nextExpectedIndex = -1
-
-      if (selectedIndices.length === 0) {
-        if (unpaidMonthsList.length > 0) {
-          nextExpectedIndex = unpaidMonthsList[0].index
-        }
-      } else {
-        const maxSelected = Math.max(...selectedIndices)
-        const nextUnpaid = unpaidMonthsList.find((m) => m.index > maxSelected)
-        if (nextUnpaid) {
-          nextExpectedIndex = nextUnpaid.index
-        }
-      }
-
-      if (monthIdx === nextExpectedIndex) {
-        setSelectedMonths([...selectedMonths, shortName])
-      } else {
-        toast.error("Pembayaran harus berurutan. Silakan pilih bulan paling awal yang belum lunas terlebih dahulu.")
-      }
+    if (priorUnpaidInfo) {
+      toast.error(
+        `Pembayaran harus berurutan. Selesaikan tagihan tahun ${priorUnpaidInfo.year} (mulai ${priorUnpaidInfo.firstUnpaidFullName}) terlebih dahulu.`
+      )
+      return
+    }
+    const { nextSelected, error } = applySequentialMonthToggle(
+      unpaidMonthsList,
+      effectiveSelectedMonths,
+      shortName
+    )
+    setSelectedMonths(nextSelected)
+    if (error) {
+      toast.error(error)
     }
   }
 
   // Submit Payment (Uploads local file to Cloudinary/server ONLY when submitting)
   const handleSubmitPayment = async () => {
     if (!selectedStudent) return
-    if (selectedMonths.length === 0) {
+    if (priorUnpaidInfo) {
+      toast.error(
+        `Selesaikan tunggakan tahun ${priorUnpaidInfo.year} (${priorUnpaidInfo.firstUnpaidFullName}) terlebih dahulu.`
+      )
+      return
+    }
+    if (effectiveSelectedMonths.length === 0) {
       toast.error("Silakan pilih minimal 1 bulan SPP")
       return
     }
@@ -342,12 +368,12 @@ export function usePublicSpp() {
         setIsUploading(false)
       }
 
-      const formattedMonthStrings = selectedMonths.map((m) => {
+      const formattedMonthStrings = effectiveSelectedMonths.map((m) => {
         const idx = INDO_MONTHS_SHORT.indexOf(m)
         const fullMonth = idx !== -1 ? INDO_MONTHS_LONG[idx] : m
         return `${fullMonth} ${paymentYear}`
       })
-      const total = selectedMonths.length * selectedStudent.biaya
+      const total = effectiveSelectedMonths.length * selectedStudent.biaya
 
       const res = await fetch("/api/portal/pembayaran", {
         method: "POST",
@@ -374,6 +400,7 @@ export function usePublicSpp() {
       setBuktiFile(null)
       setBuktiPath("")
       setCatatan("")
+      setFormResetNonce((n) => n + 1)
     } catch (err: any) {
       toast.error(err.message || "Gagal memproses pengajuan pembayaran")
     } finally {
@@ -392,7 +419,7 @@ export function usePublicSpp() {
 
     const message = `Assalamualaikum Admin, saya ingin konfirmasi pembayaran SPP:\n\n*Nama Siswa:* ${selectedStudent.nama}\n*NIS:* ${selectedStudent.nis}\n*Kelas:* ${selectedStudent.kelas}\n*Kelompok:* ${selectedStudent.kelompok}\n*Bulan Pembayaran:* ${successData.bulan.join(", ")}\n*Total Nominal:* ${formatRupiahStr(successData.total)}\n*ID Transaksi:* ${successData.id}\n\nMohon untuk segera diverifikasi. Terima kasih.`
     
-    const cleanPhone = adminPhone.replace(/[^0-9]/g, "")
+    const cleanPhone = normalizePhoneToWA(adminPhone)
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
 
     window.open(waUrl, "_blank")
@@ -426,12 +453,13 @@ export function usePublicSpp() {
     selectedYear,
     setSelectedYear,
     paymentYear,
-    setPaymentYear,
-    selectedMonths,
+    setPaymentYear: handlePaymentYearChange,
+    selectedMonths: effectiveSelectedMonths,
     buktiFile,
     setBuktiFile,
     buktiPath,
     setBuktiPath,
+    formResetNonce,
     pengirim,
     setPengirim,
     catatan,
@@ -443,6 +471,7 @@ export function usePublicSpp() {
     waConfirmed,
     unpaidMonthsList,
     monthStatusDetails,
+    priorUnpaidInfo,
 
     // Handlers
     handleSelectKelas,

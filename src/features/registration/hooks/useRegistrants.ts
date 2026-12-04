@@ -136,6 +136,21 @@ export function useRegistrants(filters?: { status?: string; kelasId?: string; pe
     return res.data
   }
 
+  const updateRegistrantFormData = async (id: string, formData: Record<string, unknown>) => {
+    const res = await axios.patch<{ ok: boolean; data: Registrant }>(`/api/registrants/${id}`, { formData })
+    await mutateRegistrants()
+    return res.data
+  }
+
+  const replaceRegistrantProof = async (id: string, buktiPath: string) => {
+    const res = await axios.post<{ ok: boolean; data: Registrant }>(`/api/registrants/${id}/bukti`, {
+      buktiPath,
+      preserveStatus: true
+    })
+    await mutateRegistrants()
+    return res.data
+  }
+
   return {
     registrants,
     classes: activeClasses,
@@ -153,6 +168,8 @@ export function useRegistrants(filters?: { status?: string; kelasId?: string; pe
     finalisasiKelompok,
     finalisasiKelompokBulk,
     toggleFollowUp,
+    updateRegistrantFormData,
+    replaceRegistrantProof,
     mutate: mutateRegistrants
   }
 }

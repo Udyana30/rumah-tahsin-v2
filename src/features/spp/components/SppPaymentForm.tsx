@@ -3,9 +3,11 @@
 import * as React from "react"
 import {
   Copy, Loader2, CreditCard, Send, CheckCircle2, Check, User, QrCode, Download,
-  Clock, CalendarDays, GraduationCap, ArrowRight, History, AlertCircle
+  Clock, CalendarDays, CalendarPlus, GraduationCap, ArrowLeft, ArrowRight, AlertCircle, ListOrdered
 } from "lucide-react"
 import { PublicBankAccount, PublicStudentSearchResult } from "../types/spp.types"
+import { formatMonthRangeLabel, type PriorUnpaidYearInfo } from "../utils/spp-month-utils"
+import { parseFlexibleDate } from "@/utils/date-utils"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { FileUpload } from "@/components/ui/file-upload"
@@ -35,11 +37,13 @@ interface SppPaymentFormProps {
   onPaymentYearChange: (yr: string) => void
   unpaidMonthsList: { index: number; shortName: string; fullName: string }[]
   monthStatusDetails?: MonthStatusDetailItem[]
+  priorUnpaidInfo?: PriorUnpaidYearInfo | null
   onViewHistory?: () => void
   selectedMonths: string[]
   onToggleMonth: (shortName: string) => void
   buktiFile: File | null
   buktiPath: string
+  uploadResetKey?: string | number
   onUploadBukti: (file: File) => void
   isUploading: boolean
   uploadProgress?: number
@@ -149,8 +153,11 @@ function QrisCardVisual({ rek }: { rek: PublicBankAccount }) {
     e.stopPropagation()
     if (!imgUrl) return
 
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 8_000)
     try {
-      const res = await fetch(imgUrl)
+      const res = await fetch(imgUrl, { signal: controller.signal })
+      clearTimeout(timer)
       const blob = await res.blob()
       const blobUrl = URL.createObjectURL(blob)
       const a = document.createElement("a")
@@ -163,6 +170,7 @@ function QrisCardVisual({ rek }: { rek: PublicBankAccount }) {
       URL.revokeObjectURL(blobUrl)
       toast.success("Gambar QRIS berhasil diunduh")
     } catch {
+      clearTimeout(timer)
       const a = document.createElement("a")
       a.href = imgUrl
       a.download = `qris-${rek.bank}.jpg`
@@ -262,7 +270,6 @@ function AllMonthsSettledState({
   paymentYear,
   monthStatusDetails,
   onPaymentYearChange,
-  onViewHistory
 }: {
   paymentYear: string
   monthStatusDetails?: MonthStatusDetailItem[]
@@ -271,21 +278,29 @@ function AllMonthsSettledState({
 }) {
   const details = monthStatusDetails || []
   const activeMonths = details.filter((m) => m.type !== "pre_reg")
-  const lunasCount = activeMonths.filter((m) => m.type === "lunas").length
-  const verifCount = activeMonths.filter((m) => m.type === "verif").length
-  const cutiCount = activeMonths.filter((m) => m.type === "cuti").length
+  const lunasMonths = activeMonths.filter((m) => m.type === "lunas")
+  const verifMonths = activeMonths.filter((m) => m.type === "verif")
+  const cutiMonths = activeMonths.filter((m) => m.type === "cuti")
   const lulusCount = activeMonths.filter((m) => m.type === "lulus").length
   const keluarCount = activeMonths.filter((m) => m.type === "keluar").length
+
+  const lunasCount = lunasMonths.length
+  const verifCount = verifMonths.length
+  const cutiCount = cutiMonths.length
+  const lunasRange = formatMonthRangeLabel(lunasMonths)
+  const verifRange = formatMonthRangeLabel(verifMonths)
+  const cutiRange = formatMonthRangeLabel(cutiMonths)
 
   const nextYear = String(parseInt(paymentYear, 10) + 1)
   const hasNextYear = YEARS.includes(nextYear)
 
   let tone: "emerald" | "amber" | "purple" | "rose" | "slate" = "emerald"
   let title = `SPP Tahun ${paymentYear} Sudah Lunas`
-  let description = lunasCount > 0
-    ? `Seluruh bulan aktif (${lunasCount} bulan) telah tervalidasi lunas.`
+  let description = lunasRange
+    ? `Tagihan bulan ${lunasRange} ${paymentYear} telah tervalidasi lunas.`
     : `Tidak ada tagihan SPP yang belum dibayar pada tahun ${paymentYear}.`
   let IconComp = CheckCircle2
+  let hideNextYearBtn = false
 
   if (activeMonths.length === 0 && details.length > 0) {
     tone = "slate"
@@ -297,25 +312,27 @@ function AllMonthsSettledState({
     title = `Status Studi Lulus (${paymentYear})`
     description = "Tidak ada kewajiban tagihan SPP aktif untuk tahun ini."
     IconComp = GraduationCap
+    hideNextYearBtn = true
   } else if (keluarCount > 0 && lunasCount === 0 && verifCount === 0) {
     tone = "rose"
     title = `Status Siswa Keluar (${paymentYear})`
     description = "Tidak ada kewajiban tagihan SPP aktif untuk tahun ini."
     IconComp = AlertCircle
+    hideNextYearBtn = true
   } else if (verifCount > 0 && lunasCount === 0) {
     tone = "amber"
     title = `Menunggu Verifikasi Admin`
-    description = `${verifCount} bulan aktif tahun ${paymentYear} sedang diproses verifikasi.`
+    description = `Tagihan bulan ${verifRange} ${paymentYear} sedang diproses verifikasi.`
     IconComp = Clock
   } else if (verifCount > 0) {
     tone = "emerald"
     title = `Tidak Ada Tunggakan SPP ${paymentYear}`
-    description = `${lunasCount} bulan lunas dan ${verifCount} bulan menunggu verifikasi.`
+    description = `Bulan ${lunasRange} lunas dan ${verifRange} menunggu verifikasi.`
     IconComp = CheckCircle2
   } else if (cutiCount > 0 && lunasCount === 0) {
     tone = "amber"
     title = `Dalam Masa Cuti Studi (${paymentYear})`
-    description = `Bebas kewajiban SPP selama periode cuti (${cutiCount} bulan).`
+    description = `Bebas kewajiban SPP selama periode cuti (${cutiRange} ${paymentYear}).`
     IconComp = CalendarDays
   }
 
@@ -347,44 +364,9 @@ function AllMonthsSettledState({
     },
   }[tone]
 
-  const getPillStyle = (type: MonthStatusType) => {
-    switch (type) {
-      case "lunas":
-        return {
-          cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-          badge: "Lunas"
-        }
-      case "verif":
-        return {
-          cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
-          badge: "Verif"
-        }
-      case "cuti":
-        return {
-          cls: "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
-          badge: "Cuti"
-        }
-      case "lulus":
-        return {
-          cls: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30",
-          badge: "Lulus"
-        }
-      case "keluar":
-        return {
-          cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
-          badge: "Keluar"
-        }
-      default:
-        return {
-          cls: "bg-muted/50 text-muted-foreground border-border/40",
-          badge: "—"
-        }
-    }
-  }
-
   return (
     <div className="space-y-3">
-      {/* Compact Status Card */}
+      {/* Badge 1 (Top): Settled Year Range Card */}
       <div
         className={cn(
           "rounded-xl border p-3.5 sm:p-4 flex items-start gap-3 transition-colors",
@@ -409,52 +391,19 @@ function AllMonthsSettledState({
         </div>
       </div>
 
-      {/* Compact Active Months Pills */}
-      {activeMonths.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {activeMonths.map((m) => {
-            const pill = getPillStyle(m.type)
-            return (
-              <span
-                key={m.shortName}
-                className={cn(
-                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[10px] font-bold select-none",
-                  pill.cls
-                )}
-              >
-                <span>{activeMonths.length <= 4 ? m.fullName : m.shortName}</span>
-                <span className="opacity-60">·</span>
-                <span className="font-black uppercase tracking-wider text-[9px]">{pill.badge}</span>
-              </span>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Quick Action Bar */}
-      {(hasNextYear || onViewHistory) && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {hasNextYear && (
-            <button
-              type="button"
-              onClick={() => onPaymentYearChange(nextYear)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-[11px] font-extrabold transition-all duration-150 active:translate-y-[1px] active:scale-[0.98] cursor-pointer flex-1 sm:flex-initial"
-            >
-              <span>Bayar Tahun {nextYear}</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
-          )}
-          {onViewHistory && (
-            <button
-              type="button"
-              onClick={onViewHistory}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-background hover:bg-muted/60 text-foreground/80 hover:text-foreground border border-border/60 text-[11px] font-bold transition-all duration-150 active:translate-y-[1px] active:scale-[0.98] cursor-pointer flex-1 sm:flex-initial"
-            >
-              <History className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
-              <span>Lihat Riwayat</span>
-            </button>
-          )}
-        </div>
+      {/* Badge 2 (Bottom): Full-Width Next Payment Year Action with Left Icon */}
+      {hasNextYear && !hideNextYearBtn && (
+        <button
+          type="button"
+          onClick={() => onPaymentYearChange(nextYear)}
+          className="w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-xs font-extrabold transition-all duration-150 active:translate-y-[1px] active:scale-[0.99] cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CalendarPlus className="w-4 h-4 shrink-0" />
+            <span>Bayar Tahun {nextYear}</span>
+          </span>
+          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+        </button>
       )}
     </div>
   )
@@ -467,11 +416,12 @@ export function SppPaymentForm({
   onPaymentYearChange,
   unpaidMonthsList,
   monthStatusDetails,
-  onViewHistory,
+  priorUnpaidInfo,
   selectedMonths,
   onToggleMonth,
   buktiFile,
   buktiPath,
+  uploadResetKey,
   onUploadBukti,
   isUploading,
   uploadProgress = 0,
@@ -487,6 +437,21 @@ export function SppPaymentForm({
 
   const totalAmount = selectedMonths.length * student.biaya
 
+  const yearOptions = React.useMemo(() => {
+    const regDate = parseFlexibleDate(student.tanggalDaftar)
+    const minRegYear = regDate ? Math.max(regDate.getFullYear(), currentYear - 2) : currentYear
+    const startYear = Math.min(
+      currentYear,
+      minRegYear,
+      priorUnpaidInfo ? priorUnpaidInfo.year : currentYear
+    )
+    const list: string[] = []
+    for (let y = startYear; y <= currentYear + 3; y++) {
+      list.push(String(y))
+    }
+    return list
+  }, [student.tanggalDaftar, priorUnpaidInfo])
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
       {/* Row 1, Col 1 (Mobile Order 1): Pilih Bulan Pembayaran SPP */}
@@ -501,7 +466,7 @@ export function SppPaymentForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {YEARS.map((y) => (
+                {yearOptions.map((y) => (
                   <SelectItem key={y} value={y} className="text-xs font-bold">
                     {y}
                   </SelectItem>
@@ -510,28 +475,68 @@ export function SppPaymentForm({
             </Select>
           </div>
 
-          {unpaidMonthsList.length === 0 ? (
+          {priorUnpaidInfo ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-amber-500/25 bg-amber-500/8 dark:bg-amber-500/10 p-3.5 sm:p-4 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                  <AlertCircle className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-xs sm:text-[13px] font-black text-amber-700 dark:text-amber-300 leading-snug">
+                    Masih Ada Tagihan Tahun {priorUnpaidInfo.year}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {priorUnpaidInfo.unpaidCount} bulan belum lunas mulai{" "}
+                    <span className="font-bold text-foreground">
+                      {priorUnpaidInfo.firstUnpaidFullName} {priorUnpaidInfo.year}
+                    </span>
+                    .
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold whitespace-nowrap">
+                  <ListOrdered className="w-3.5 h-3.5 shrink-0" />
+                  <span>Wajib berurutan antar tahun</span>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => onPaymentYearChange(String(priorUnpaidInfo.year))}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-[11px] font-extrabold transition-all duration-150 active:translate-y-[1px] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span>Bayar Tahun {priorUnpaidInfo.year}</span>
+                </button>
+              </div>
+            </div>
+          ) : unpaidMonthsList.length === 0 ? (
             <AllMonthsSettledState
               paymentYear={paymentYear}
               monthStatusDetails={monthStatusDetails}
               onPaymentYearChange={onPaymentYearChange}
-              onViewHistory={onViewHistory}
             />
           ) : (
             <div className="space-y-3">
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {unpaidMonthsList.map((m) => {
+                {unpaidMonthsList.map((m, idx) => {
                   const isSelected = selectedMonths.includes(m.shortName)
+                  const isNextExpected = !isSelected && idx === selectedMonths.length
                   return (
                     <button
                       key={m.shortName}
                       type="button"
                       onClick={() => onToggleMonth(m.shortName)}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold text-center transition-all duration-200 shadow-xs cursor-pointer ${
+                      aria-pressed={isSelected}
+                      className={cn(
+                        "py-2.5 px-3 rounded-xl border text-xs font-bold text-center transition-all duration-200 shadow-xs cursor-pointer",
                         isSelected
                           ? "bg-primary text-white border-primary shadow-primary/30"
-                          : "bg-background text-foreground border-border/60 hover:border-primary/50"
-                      }`}
+                          : isNextExpected
+                            ? "bg-background text-foreground border-primary/50 ring-1 ring-primary/25 hover:border-primary"
+                            : "bg-background/70 text-muted-foreground border-border/50 hover:border-primary/40"
+                      )}
                     >
                       {m.fullName}
                     </button>
@@ -542,10 +547,17 @@ export function SppPaymentForm({
           )}
         </div>
 
-        {unpaidMonthsList.length > 0 && (
-          <p className="text-[10px] text-muted-foreground italic pt-2">
-            * Catatan: Pilihan bulan wajib berurutan dari bulan paling awal yang belum lunas.
-          </p>
+        {!priorUnpaidInfo && unpaidMonthsList.length > 0 && (
+          <div className="pt-2">
+            <div className="w-full rounded-xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 flex items-start gap-2.5 text-left">
+              <div className="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                <ListOrdered className="w-3.5 h-3.5" />
+              </div>
+              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 leading-relaxed">
+                <span className="font-bold">Wajib Berurutan:</span> Pilihan bulan dimulai dari tunggakan paling awal yang belum lunas.
+              </p>
+            </div>
+          </div>
         )}
       </div>
 
@@ -612,17 +624,23 @@ export function SppPaymentForm({
         <FileUpload
           className="flex-1 flex flex-col"
           dropzoneClassName="flex-1 min-h-[220px]"
-          accept="image/png, image/jpeg, image/jpg, image/webp"
+          accept="image/*"
           autoCompress={true}
           maxSizeKB={300}
           maxSizeMB={5}
           multiple={false}
           loading={isUploading}
           showProgress={false}
+          resetKey={uploadResetKey}
           placeholder={
-            <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
+            <>
+              Sentuh atau tarik foto ke sini untuk{" "}
+              <span className="inline-block whitespace-nowrap text-primary hover:underline font-bold">
+                Pilih Bukti Transfer
+              </span>
+            </>
           }
-          description="Format yang didukung: JPG, JPEG, PNG, WebP • Maksimal 5MB (otomatis dikompresi)"
+          description="Unggah foto atau tangkapan layar bukti transfer (maks. 5MB)"
           onFilesSelected={(files) => {
             if (files[0]) {
               onUploadBukti(files[0])

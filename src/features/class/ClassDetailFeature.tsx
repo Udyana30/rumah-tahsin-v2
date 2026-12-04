@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react"
 import { ArrowLeft, RotateCcw, Save, Loader2, Trash2, GitFork } from "lucide-react"
 import { toast } from "sonner"
 import axios from "axios"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { useClassDetail } from "./hooks/useClassDetail"
 import { ClassInfoTab } from "./components/ClassInfoTab"
 import { ClassFormBuilderTab } from "./components/ClassFormBuilderTab"
@@ -20,6 +21,7 @@ import { checkHasUnsavedChanges, slugify } from "./class.utils"
 import { Badge } from "@/components/ui/badge"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
 import { uploadFileDirect } from "@/lib/direct-upload"
+import { getSavedRouteHref } from "@/hooks/usePersistedFilters"
 
 interface ClassDetailFeatureProps {
   classId: string
@@ -75,6 +77,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
       periodeId: kelas.periodeId || "global",
       deskripsi: kelas.deskripsi || "",
       instruksi: kelas.instruksi || "",
+      nomorAdmin: kelas.nomorAdmin || "",
       aktif: kelas.aktif,
       jadwal: Array.isArray(kelas.jadwal) ? kelas.jadwal : [],
       gambarUrls: kelas.gambarUrls || [],
@@ -127,12 +130,12 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
       triggerConfirm(
         msg.title,
         msg.description,
-        () => router.push("/classes"),
+        () => router.push(getSavedRouteHref("/classes")),
         msg.confirmText,
         "destructive"
       )
     } else {
-      router.push("/classes")
+      router.push(getSavedRouteHref("/classes"))
     }
   }
 
@@ -158,6 +161,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
             periodeId: kelas.periodeId || "global",
             deskripsi: kelas.deskripsi || "",
             instruksi: kelas.instruksi || "",
+            nomorAdmin: kelas.nomorAdmin || "",
             aktif: kelas.aktif,
             jadwal: Array.isArray(kelas.jadwal) ? kelas.jadwal : [],
             gambarUrls: kelas.gambarUrls || [],
@@ -280,6 +284,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
       setInfoState((prev) => ({
         ...prev,
         ...updatedData,
+        nomorAdmin: updatedData?.nomorAdmin || "",
         gambarUrls: finalGambarUrls,
         periodeId: cleanPeriodeId || "global"
       }))
@@ -312,7 +317,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
         try {
           await deleteKelas()
           toast.success("Kelas berhasil dihapus")
-          router.push("/classes")
+          router.push(getSavedRouteHref("/classes"))
         } catch (err: any) {
           toast.error("Gagal menghapus kelas", {
             description: err.response?.data?.detail || "Terjadi kesalahan saat menghapus kelas."
@@ -348,11 +353,8 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Loader2 className="w-10 h-10 text-primary animate-spin" />
-        <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
-          Memuat Detail Kelas
-        </div>
+      <div className="flex flex-col items-center justify-center py-32">
+        <LoadingSpinner label="Memuat Detail Kelas..." size="md" />
       </div>
     )
   }
@@ -361,7 +363,7 @@ export function ClassDetailFeature({ classId }: ClassDetailFeatureProps) {
     return (
       <div className="text-center py-16">
         <p className="text-sm font-semibold text-muted-foreground">Kelas tidak ditemukan.</p>
-        <Button variant="link" onClick={() => router.push("/classes")} className="text-primary font-black mt-2">
+        <Button variant="link" onClick={() => router.push(getSavedRouteHref("/classes"))} className="text-primary font-black mt-2">
           Kembali ke Daftar Kelas
         </Button>
       </div>

@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { Check, RefreshCw, ZoomIn, FileText, Image as ImageIcon } from "lucide-react"
 
 interface UploadedItemPreviewProps {
@@ -9,6 +10,7 @@ interface UploadedItemPreviewProps {
   fieldLabel?: string
   formatBytes: (bytes: number) => string
   disabled?: boolean
+  inputId?: string
   onOpenModal: () => void
   onReuploadClick: () => void
 }
@@ -20,9 +22,12 @@ export function UploadedItemPreview({
   fieldLabel,
   formatBytes,
   disabled = false,
+  inputId,
   onOpenModal,
   onReuploadClick
 }: UploadedItemPreviewProps) {
+  const [failedPreviewUrl, setFailedPreviewUrl] = React.useState<string | null>(null)
+  const imgFailed = Boolean(previewUrl && failedPreviewUrl === previewUrl)
   const fileNameDisplay = file?.name || initialFilename || (previewUrl ? previewUrl.split("/").pop()?.split("?")[0] : "Berkas Terunggah")
   const isPdf =
     (file && file.type === "application/pdf") ||
@@ -41,17 +46,28 @@ export function UploadedItemPreview({
         </span>
 
         {!disabled && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onReuploadClick()
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 active:scale-95 transition-all cursor-pointer shadow-xs"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Ganti Berkas</span>
-          </button>
+          inputId ? (
+            <label
+              htmlFor={inputId}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 active:scale-95 transition-all cursor-pointer shadow-xs"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Ganti Berkas</span>
+            </label>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onReuploadClick()
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 active:scale-95 transition-all cursor-pointer shadow-xs"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Ganti Berkas</span>
+            </button>
+          )
         )}
       </div>
 
@@ -73,7 +89,7 @@ export function UploadedItemPreview({
                 PDF
               </span>
             </div>
-          ) : (
+          ) : !imgFailed ? (
             <div
               className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl overflow-hidden border border-border bg-muted relative group cursor-zoom-in shadow-xs"
               onClick={(e) => {
@@ -86,13 +102,16 @@ export function UploadedItemPreview({
                 src={previewUrl}
                 alt={fileNameDisplay}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none"
-                }}
+                onError={() => setFailedPreviewUrl(previewUrl)}
               />
               <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                 <ZoomIn className="w-4 h-4" />
               </div>
+            </div>
+          ) : (
+            <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex flex-col items-center justify-center gap-1">
+              <ImageIcon className="h-5 w-5" />
+              <span className="text-[9px] font-bold uppercase tracking-wider">Siap</span>
             </div>
           )
         ) : (

@@ -53,6 +53,7 @@ model Kelas {
   bannerUrl         String?             @map("banner_url")
   instruksi         String?
   rekeningInfo      String?             @map("rekening_info")
+  nomorAdmin        String?             @map("nomor_admin")
   formSchema        Json                @default("[]") @map("form_schema")
   gambarUrls        Json                @default("[]") @map("gambar_urls")
   aktif             Boolean             @default(true)

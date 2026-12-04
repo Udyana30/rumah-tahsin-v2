@@ -3,7 +3,6 @@
 import * as React from "react"
 import { Check, ChevronsUpDown, X, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
 export interface MultiSelectOption {
@@ -36,9 +35,23 @@ export function MultiSelect({
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const [dropdownPosition, setDropdownPosition] = React.useState<"bottom" | "top">("bottom")
+  const [trackWidth, setTrackWidth] = React.useState(0)
   const containerRef = React.useRef<HTMLDivElement>(null)
+  const trackRef = React.useRef<HTMLDivElement>(null)
 
   const showSearch = options.length > searchThreshold
+
+  React.useLayoutEffect(() => {
+    const el = trackRef.current
+    if (!el) return
+    const updateWidth = () => setTrackWidth(el.clientWidth)
+    updateWidth()
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(updateWidth)
+      ro.observe(el)
+      return () => ro.disconnect()
+    }
+  }, [])
 
   // Dynamically calculate dropdown direction based on container position relative to viewport midpoint
   const calculatePosition = React.useCallback(() => {
@@ -96,14 +109,52 @@ export function MultiSelect({
     onChange(value.filter((v) => v !== optionValue))
   }
 
-  const clearAll = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    onChange([])
-  }
-
   const selectedLabels = React.useMemo(() => {
     return options.filter((opt) => value.includes(opt.value))
   }, [options, value])
+
+  // Hitung secara dinamis berapa badge yang muat utuh dalam 1 baris tanpa terpotong paksa
+  const visibleBadgeCount = React.useMemo(() => {
+    if (selectedLabels.length === 0) return 0
+    if (trackWidth <= 0) return Math.min(maxDisplayedBadges, selectedLabels.length)
+
+    const gap = 6
+    const reserveForOverflow = 72
+    let used = 0
+    let fitAll = 0
+
+    for (let i = 0; i < selectedLabels.length; i++) {
+      const estWidth = Math.min(selectedLabels[i].label.length * 6.5 + 38, 190)
+      const nextUsed = used + (i > 0 ? gap : 0) + estWidth
+      if (nextUsed <= trackWidth) {
+        used = nextUsed
+        fitAll++
+      } else {
+        break
+      }
+    }
+
+    if (fitAll === selectedLabels.length) return fitAll
+
+    // Sisakan ruang untuk badge "+N lagi" di kanan
+    const budgetWithOverflow = Math.max(80, trackWidth - reserveForOverflow)
+    let usedWithReserve = 0
+    let fitWithReserve = 0
+    for (let i = 0; i < selectedLabels.length; i++) {
+      const estWidth = Math.min(selectedLabels[i].label.length * 6.5 + 38, 190)
+      const nextUsed = usedWithReserve + (i > 0 ? gap : 0) + estWidth
+      if (nextUsed <= budgetWithOverflow) {
+        usedWithReserve = nextUsed
+        fitWithReserve++
+      } else {
+        break
+      }
+    }
+
+    return Math.max(1, fitWithReserve)
+  }, [selectedLabels, trackWidth, maxDisplayedBadges])
+
+  const hiddenCount = Math.max(0, selectedLabels.length - visibleBadgeCount)
 
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
@@ -112,57 +163,47 @@ export function MultiSelect({
         disabled={disabled}
         onClick={() => !disabled && setOpen(!open)}
         className={cn(
-          "flex min-h-10 w-full items-center justify-between rounded-xl border border-border/15 bg-background px-3 py-1.5 text-xs text-foreground shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-primary/20",
+          "flex h-10 w-full items-center justify-between rounded-xl border border-border/15 bg-background px-3 py-1.5 text-xs text-foreground shadow-xs transition-all focus:outline-hidden focus:ring-2 focus:ring-primary/20 overflow-hidden",
           open && "ring-2 ring-primary/20 border-primary/30",
           disabled && "opacity-50 cursor-not-allowed bg-muted/20"
         )}
       >
-        <div className="flex flex-wrap items-center gap-1.5 overflow-hidden">
+        <div ref={trackRef} className="flex-1 min-w-0 flex flex-nowrap items-center gap-1.5 overflow-hidden">
           {selectedLabels.length === 0 ? (
-            <span className="text-muted-foreground">{placeholder}</span>
+            <span className="text-muted-foreground truncate">{placeholder}</span>
           ) : (
-            <>
-              {selectedLabels.slice(0, maxDisplayedBadges).map((opt) => (
-                <Badge
-                  key={opt.value}
-                  variant="default"
-                  className="rounded-lg bg-primary text-white border-transparent hover:bg-primary/90 px-2.5 py-0.5 text-[11px] font-bold flex items-center gap-1.5 shrink-0 shadow-2xs"
-                >
-                  <span className="truncate max-w-[130px]">{opt.label}</span>
-                  {!disabled && (
-                    <X
-                      className="w-3.5 h-3.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-0.5 transition-colors cursor-pointer"
-                      onClick={(e) => removeOption(e, opt.value)}
-                    />
-                  )}
-                </Badge>
-              ))}
-              {selectedLabels.length > maxDisplayedBadges && (
-                <Badge
-                  variant="outline"
-                  className="rounded-lg bg-muted text-muted-foreground text-[10px] font-bold border border-border/20 px-1.5 py-0.5"
-                >
-                  +{selectedLabels.length - maxDisplayedBadges} lagi
-                </Badge>
-              )}
-            </>
+            selectedLabels.slice(0, visibleBadgeCount).map((opt) => (
+              <Badge
+                key={opt.value}
+                variant="default"
+                className="rounded-lg bg-primary text-white border-transparent hover:bg-primary/90 px-2.5 py-0.5 text-[11px] font-bold flex items-center gap-1 shrink-0 shadow-2xs max-w-[190px]"
+              >
+                <span className="truncate">{opt.label}</span>
+                {!disabled && (
+                  <X
+                    className="w-3.5 h-3.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-0.5 transition-colors cursor-pointer shrink-0"
+                    onClick={(e) => removeOption(e, opt.value)}
+                  />
+                )}
+              </Badge>
+            ))
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 ml-2">
-          {value.length > 0 && !disabled && (
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={clearAll}
-              className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-              title="Hapus Semua"
+        {selectedLabels.length === 0 ? (
+          <div className="flex items-center shrink-0 ml-2">
+            <ChevronsUpDown className="w-3.5 h-3.5 text-muted-foreground" />
+          </div>
+        ) : (
+          hiddenCount > 0 && (
+            <Badge
+              variant="outline"
+              className="rounded-lg bg-muted text-muted-foreground text-[10px] font-bold border border-border/20 px-2 py-0.5 shrink-0 ml-2 whitespace-nowrap"
             >
-              <X className="w-3.5 h-3.5" />
-            </div>
-          )}
-          <ChevronsUpDown className="w-3.5 h-3.5 text-muted-foreground" />
-        </div>
+              +{hiddenCount} lagi
+            </Badge>
+          )
+        )}
       </button>
 
       {/* Popover Dropdown Panel */}

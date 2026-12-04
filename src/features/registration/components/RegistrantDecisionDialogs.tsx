@@ -168,21 +168,26 @@ interface DeleteDialogProps {
   onOpenChange: (open: boolean) => void
   onSubmit: () => void
   loading: boolean
+  status?: string
 }
 
 export function DeleteDialog({
   open,
   onOpenChange,
   onSubmit,
-  loading
+  loading,
+  status
 }: DeleteDialogProps) {
+  const isApproved = status === "Disetujui"
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md bg-[#f0f2f8] dark:bg-[#161b25] rounded-2xl p-6 text-foreground border-none">
         <DialogHeader>
           <DialogTitle className="text-sm font-black text-rose-600 dark:text-rose-400">Hapus Data Pendaftaran secara Permanen?</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Tindakan ini bersifat tidak dapat dibatalkan. Seluruh data formulir dinamis dan berkas bukti pembayaran pendaftar ini akan terhapus selamanya dari server database.
+            {isApproved
+              ? "Pendaftaran ini sudah berstatus Disetujui (belum masuk kelompok). Tindakan ini tidak dapat dibatalkan — seluruh data formulir dinamis dan bukti pembayaran pendaftar ini akan dihapus permanen dari sistem."
+              : "Tindakan ini bersifat tidak dapat dibatalkan. Seluruh data formulir dinamis dan berkas bukti pembayaran pendaftar ini akan terhapus selamanya dari server database."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 pt-2">

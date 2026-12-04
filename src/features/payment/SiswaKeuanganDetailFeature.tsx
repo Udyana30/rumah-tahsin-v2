@@ -17,6 +17,7 @@ import { InvoicePrintDialog, PaidMonthItem } from "./components/shared/InvoicePr
 import { INDO_MONTHS_LONG, parseMonthStr } from "@/utils/date-utils"
 import { Payment } from "./types"
 import { toast } from "sonner"
+import { getSavedRouteHref } from "@/hooks/usePersistedFilters"
 
 // =============================================================================
 // SiswaKeuanganDetailFeature — student SPP payment history with invoice print
@@ -75,7 +76,7 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
   React.useEffect(() => {
     if (error) {
       toast.error("Gagal memuat riwayat keuangan siswa.")
-      router.push("/payments")
+      router.push(getSavedRouteHref("/payments"))
     }
   }, [error, router])
 
@@ -137,7 +138,7 @@ export function SiswaKeuanganDetailFeature({ nis }: SiswaKeuanganDetailFeaturePr
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => router.push("/payments")}
+          onClick={() => router.push(getSavedRouteHref("/payments"))}
           className="text-muted-foreground hover:text-foreground hover:bg-transparent hover:shadow-none active:translate-y-0 active:scale-100 gap-1.5 -ml-2 text-xs font-bold transition-colors duration-150 mb-1"
           data-testid="btn-back-keuangan"
         >

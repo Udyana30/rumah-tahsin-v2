@@ -4,7 +4,7 @@ import * as React from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { DashboardFeature } from "@/features/dashboard"
-import { Loader2 } from "lucide-react"
+import { LoadingSpinner } from "@/components/loading-spinner"
 
 export default function Home() {
   const router = useRouter()
@@ -23,11 +23,8 @@ export default function Home() {
 
   if (!mounted || status === "loading" || status === "unauthenticated") {
     return (
-      <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Loader2 className="w-10 h-10 text-primary animate-spin" />
-        <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
-          Memuat Dashboard
-        </div>
+      <div className="flex flex-col items-center justify-center py-32">
+        <LoadingSpinner label="Memuat Dashboard..." size="md" />
       </div>
     )
   }

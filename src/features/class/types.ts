@@ -36,6 +36,7 @@ export interface Kelas {
   bannerUrl?: string | null
   instruksi?: string | null
   rekeningInfo?: string | null
+  nomorAdmin?: string | null
   formSchema: FormFieldSchema[] | any
   gambarUrls?: string[] | any
   aktif: boolean

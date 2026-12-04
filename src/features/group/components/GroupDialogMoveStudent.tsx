@@ -5,6 +5,7 @@ import axios from "axios"
 import { Loader2, AlertCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter, DialogHeader } from "@/components/ui/dialog"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -91,7 +92,7 @@ export function GroupDialogMoveStudent({
             <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Kelompok Belajar Tujuan *</Label>
             {loadingOtherGroups ? (
               <div className="flex justify-center py-4">
-                <Loader2 className="w-5 h-5 text-primary animate-spin" />
+                <LoadingSpinner label="Memuat Kelompok..." size="sm" />
               </div>
             ) : otherGroups.length === 0 ? (
               <div className="text-xs text-amber-600 bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl font-bold flex items-center gap-1.5">

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { BookOpen, Eye, FileText } from "lucide-react"
+import { BookOpen, Eye, FileText, Loader2, Pencil } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Registrant } from "../../types"
@@ -12,9 +12,15 @@ import { extractRegistrantName } from "../../utils/status-utils"
 
 interface RegistrantTableProps {
   registrants: Registrant[]
+  onEdit?: (registrant: Registrant) => void
+  editingRegistrantId?: string | null
 }
 
-export function RegistrantTable({ registrants }: RegistrantTableProps) {
+export function RegistrantTable({
+  registrants,
+  onEdit,
+  editingRegistrantId,
+}: RegistrantTableProps) {
   const router = useRouter()
 
   const formatRupiah = (val: number) => {
@@ -81,17 +87,41 @@ export function RegistrantTable({ registrants }: RegistrantTableProps) {
                     {new Date(p.created_at).toLocaleDateString("id-ID")}
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <Button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        router.push(`/registrants/${p.id}`)
-                      }}
-                      size="sm"
-                      variant="outline"
-                      className="rounded-xl border-border/15 hover:border-rose-300 hover:text-rose-600 dark:hover:text-rose-400 bg-card h-8 px-3 gap-1.5 text-xs font-bold"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> Detail
-                    </Button>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {onEdit && (
+                        <Button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onEdit(p)
+                          }}
+                          disabled={editingRegistrantId === p.id}
+                          size="icon"
+                          variant="outline"
+                          title="Edit Data Formulir"
+                          className="rounded-xl border-border/15 hover:border-primary/40 hover:text-primary bg-card h-8 w-8"
+                        >
+                          {editingRegistrantId === p.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Pencil className="w-3.5 h-3.5" />
+                          )}
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          router.push(`/registrants/${p.id}`)
+                        }}
+                        size="icon"
+                        variant="outline"
+                        title="Lihat Detail"
+                        className="rounded-xl border-border/15 hover:border-rose-300 hover:text-rose-600 dark:hover:text-rose-400 bg-card h-8 w-8"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               )

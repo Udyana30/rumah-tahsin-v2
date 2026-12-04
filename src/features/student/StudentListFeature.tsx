@@ -4,12 +4,13 @@ import * as React from "react"
 import { 
   Search, RefreshCw, BookOpen, Layers, 
   UserCheck, ArrowUpDown, LayoutGrid, List, 
-  ChevronLeft, ChevronRight, UserMinus, Filter
+  ChevronLeft, ChevronRight, UserMinus, Filter, Printer
 } from "lucide-react"
 import { useStudents } from "./hooks/useStudents"
 import { StudentListItem } from "./components/StudentListItem"
 import { StudentCard } from "./components/StudentCard"
 import { StudentDetailModal } from "./components/StudentDetailModal"
+import { StudentPrintDialog } from "./components/StudentPrintDialog"
 import { FilterSearchInput } from "@/components/ui/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -19,41 +20,76 @@ import { Student } from "./types"
 import { motion, AnimatePresence } from "framer-motion"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { Pagination } from "@/components/ui/pagination"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 
 export function StudentListFeature() {
-  // State Management
-  const [search, setSearch] = React.useState("")
-  const [submittedSearch, setSubmittedSearch] = React.useState("")
-  const [showFilters, setShowFilters] = React.useState(false)
-  const [selectedPeriod, setSelectedPeriod] = React.useState("all")
-  const [selectedClassId, setSelectedClassId] = React.useState("all")
-  const [selectedGroupId, setSelectedGroupId] = React.useState("all")
-  const [selectedStatus, setSelectedStatus] = React.useState("all")
-  const [sortBy, setSortBy] = React.useState("newest") // newest, oldest, name-asc, name-desc
-  const [viewMode, setViewMode] = React.useState<"list" | "card">("list")
-  const [selectedStudent, setSelectedStudent] = React.useState<Student | null>(null)
+  // Persisted State Management (F-02 SSOT)
+  const { filters, setFilter } = usePersistedFilters({
+    routeKey: "/students",
+    defaults: {
+      q: "",
+      filtersOpen: false,
+      period: "all",
+      classId: "all",
+      groupId: "all",
+      status: "all",
+      sort: "newest",
+      view: "list",
+      page: 1,
+      limit: 30,
+    },
+    pageKey: "page",
+    preservePageKeys: ["filtersOpen", "view"],
+  })
 
-  // Pagination states
-  const [page, setPage] = React.useState(1)
-  const [limit, setLimit] = React.useState(30)
+  const [draftSearch, setDraftSearch] = React.useState<string | null>(null)
+  const submittedSearch = filters.q
+  const search = draftSearch ?? submittedSearch
+  const setSearch = React.useCallback(
+    (val: string) => {
+      if (val === "" && submittedSearch !== "") {
+        setDraftSearch(null)
+        setFilter("q", "")
+      } else {
+        setDraftSearch(val)
+      }
+    },
+    [submittedSearch, setFilter]
+  )
+
+  const showFilters = Boolean(filters.filtersOpen)
+  const selectedPeriod = filters.period
+  const selectedClassId = filters.classId
+  const selectedGroupId = filters.groupId
+  const selectedStatus = filters.status
+  const sortBy = filters.sort
+  const viewMode: "list" | "card" = filters.view === "card" ? "card" : "list"
+  const [selectedStudent, setSelectedStudent] = React.useState<Student | null>(null)
+  const [showPrintModal, setShowPrintModal] = React.useState(false)
+
+  const page = filters.page
+  const limit = filters.limit
+
+  const setShowFilters = React.useCallback(
+    (val: React.SetStateAction<boolean>) => {
+      const nextVal = typeof val === "function" ? val(showFilters) : val
+      setFilter("filtersOpen", nextVal)
+    },
+    [setFilter, showFilters]
+  )
+  const setSelectedPeriod = React.useCallback((v: string) => setFilter("period", v), [setFilter])
+  const setSelectedClassId = React.useCallback((v: string) => setFilter("classId", v), [setFilter])
+  const setSelectedGroupId = React.useCallback((v: string) => setFilter("groupId", v), [setFilter])
+  const setSelectedStatus = React.useCallback((v: string) => setFilter("status", v), [setFilter])
+  const setSortBy = React.useCallback((v: string) => setFilter("sort", v), [setFilter])
+  const setViewMode = React.useCallback((v: "list" | "card") => setFilter("view", v), [setFilter])
+  const setPage = React.useCallback((v: number) => setFilter("page", v), [setFilter])
+  const setLimit = React.useCallback((v: number) => setFilter("limit", v), [setFilter])
 
   const handleSearchSubmit = (val: string) => {
-    setSubmittedSearch(val)
-    setPage(1)
+    setDraftSearch(null)
+    setFilter("q", val)
   }
-
-  // Reset submittedSearch if search text is cleared
-  React.useEffect(() => {
-    if (!search && submittedSearch) {
-      setSubmittedSearch("")
-      setPage(1)
-    }
-  }, [search, submittedSearch])
-
-  // Reset page to 1 when any filter changes
-  React.useEffect(() => {
-    setPage(1)
-  }, [submittedSearch, selectedPeriod, selectedClassId, selectedGroupId, selectedStatus, sortBy])
 
   // Fetch server-side paginated data using SWR
   const { 
@@ -220,6 +256,7 @@ export function StudentListFeature() {
                       <SelectItem value="all" className="text-xs">Semua Status</SelectItem>
                       <SelectItem value="Aktif" className="text-xs">Aktif</SelectItem>
                       <SelectItem value="Cuti" className="text-xs">Cuti</SelectItem>
+                      <SelectItem value="Lulus" className="text-xs">Lulus</SelectItem>
                       <SelectItem value="Keluar" className="text-xs">Keluar</SelectItem>
                     </SelectContent>
                   </Select>
@@ -271,14 +308,24 @@ export function StudentListFeature() {
           </p>
         </div>
 
-        {/* Header Right Tools: Refresh & Total Count Badge */}
-        <div className="flex flex-row items-center gap-2.5 w-full md:w-auto justify-between sm:justify-start">
+        {/* Header Right Tools: Refresh, Print Report & Total Count Badge */}
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-between sm:justify-end">
           <Button
             variant="outline"
             onClick={() => mutate()}
             className="rounded-xl border-border/15 bg-card/60 backdrop-blur-sm text-foreground hover:bg-foreground/5 gap-1.5 text-xs font-bold h-9.5 shadow-sm shrink-0"
           >
             <RefreshCw className="w-4 h-4" /> Segarkan
+          </Button>
+
+          <Button
+            onClick={() => setShowPrintModal(true)}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl gap-2 font-black text-xs h-9.5 px-4 shadow-md shrink-0 active:translate-y-[1px] cursor-pointer"
+          >
+            <div className="w-5 h-5 rounded-lg bg-white/20 flex items-center justify-center shrink-0 shadow-xs">
+              <Printer className="w-3.5 h-3.5 text-primary-foreground stroke-[2.5]" />
+            </div>
+            <span>Cetak Laporan</span>
           </Button>
 
           {/* Count Badge */}
@@ -441,6 +488,14 @@ export function StudentListFeature() {
           mutate()
         }}
         updateStudent={updateStudent}
+      />
+
+      {/* Print Report Modal (F-09) */}
+      <StudentPrintDialog
+        open={showPrintModal}
+        onOpenChange={setShowPrintModal}
+        classes={classes}
+        groups={groups}
       />
     </div>
   )

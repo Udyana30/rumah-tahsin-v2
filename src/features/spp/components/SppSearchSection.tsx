@@ -1,11 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { Search, GraduationCap, Layers, Check, Loader2, Info } from "lucide-react"
+import { Search, GraduationCap, Layers, Check, Loader2, Compass } from "lucide-react"
 import { PublicClassOption, PublicGroupOption, PublicStudentSearchResult } from "../types/spp.types"
 import { SearchInput } from "@/components/ui/input"
 import { SearchableSelect, SearchableSelectOption } from "@/components/ui/searchable-select"
 import { StudentAvatar } from "@/components/student-avatar"
+import { StudentStatusBadge } from "@/components/ui/student-status-badge"
 import { LoadingSpinner } from "@/components/loading-spinner"
 
 interface SppSearchSectionProps {
@@ -127,14 +128,22 @@ export function SppSearchSection({
       {/* Guidance Banners / Student List */}
       <div className="border-t border-border/40 pt-4">
         {!selectedKelasId ? (
-          <div className="py-6 text-center text-xs font-semibold text-muted-foreground/70 flex items-center justify-center gap-2 bg-muted/20 rounded-xl border border-dashed border-border/40">
-            <Info className="w-4 h-4 text-primary shrink-0" />
-            <span>Silakan pilih kelas terlebih dahulu untuk melanjutkan.</span>
+          <div className="px-4 py-3.5 rounded-xl border border-dashed border-border/60 bg-muted/25 flex items-center gap-3 text-left">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+              <GraduationCap className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-semibold text-muted-foreground leading-relaxed">
+              Silakan pilih <span className="text-foreground font-bold">Kelas Induk</span> terlebih dahulu untuk melanjutkan.
+            </p>
           </div>
         ) : !selectedKelompokId ? (
-          <div className="py-6 text-center text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center justify-center gap-2 bg-amber-500/10 rounded-xl border border-amber-500/20">
-            <Info className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>Silakan pilih kelompok belajar untuk memuat daftar siswa.</span>
+          <div className="px-4 py-3.5 rounded-xl border border-amber-500/25 bg-amber-500/10 flex items-center gap-3 text-left">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0">
+              <Compass className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-bold text-amber-700 dark:text-amber-300 leading-relaxed">
+              Silakan pilih <span className="underline decoration-amber-500/40 underline-offset-2">Kelompok Belajar</span> untuk memuat daftar siswa.
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -151,7 +160,7 @@ export function SppSearchSection({
               </div>
             ) : searchResults.length === 0 ? (
               <div className="py-8 text-center text-xs font-medium text-muted-foreground bg-muted/10 rounded-xl border border-border/20">
-                Tidak ada siswa aktif terdaftar pada kelompok dan kriteria pencarian ini.
+                Tidak ada siswa terdaftar pada kelompok dan kriteria pencarian ini.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[320px] overflow-y-auto pr-1 custom-scrollbar">
@@ -173,10 +182,8 @@ export function SppSearchSection({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="text-xs font-black text-foreground truncate">{student.nama}</span>
-                            {student.status === "Cuti" && (
-                              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 shrink-0">
-                                Cuti
-                              </span>
+                            {student.status && student.status !== "Aktif" && (
+                              <StudentStatusBadge status={student.status} size="sm" showDot={false} className="shrink-0" />
                             )}
                           </div>
                           <div className="text-[10px] font-mono font-medium text-muted-foreground mt-0.5 truncate">

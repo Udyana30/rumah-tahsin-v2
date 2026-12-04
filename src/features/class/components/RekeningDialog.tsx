@@ -3,6 +3,7 @@ import { Plus, Trash2, CreditCard, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import axios from "axios"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter, DialogHeader } from "@/components/ui/dialog"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -82,11 +83,8 @@ export function RekeningDialog({ open, onOpenChange }: RekeningDialogProps) {
         </DialogHeader>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-12 space-y-3">
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
-            <div className="text-[10px] font-black text-muted-foreground uppercase tracking-widest animate-pulse">
-              Memuat Data Rekening
-            </div>
+          <div className="flex flex-col items-center justify-center py-12">
+            <LoadingSpinner label="Memuat Data Rekening..." size="sm" />
           </div>
         ) : (
           <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">

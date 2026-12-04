@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Calendar, Plus, Edit2, Loader2, CheckCircle2, Circle, ArrowUp, ArrowDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { SearchInput } from "@/components/ui/input"
 import {
   Table,
@@ -176,7 +177,7 @@ export function PeriodeTab() {
       {/* Table Section */}
       {loading ? (
         <div className="flex items-center justify-center py-10">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          <LoadingSpinner label="Memuat Periode..." size="sm" />
         </div>
       ) : filteredAndSortedPeriodes.length === 0 ? (
         <div className="text-center py-10 text-xs text-muted-foreground border border-dashed border-border rounded-2xl">

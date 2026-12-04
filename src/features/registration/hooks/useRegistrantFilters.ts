@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Registrant } from "../types"
 import { extractRegistrantName } from "../utils/status-utils"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 
 interface UseRegistrantFiltersParams {
   registrants: Registrant[]
@@ -15,21 +16,36 @@ export function useRegistrantFilters({ registrants, classes, periodes }: UseRegi
   const safeClasses = React.useMemo(() => (Array.isArray(classes) ? classes : []), [classes])
   const safeRegistrants = React.useMemo(() => (Array.isArray(registrants) ? registrants : []), [registrants])
 
-  // Filter & Sorting States
-  const [search, setSearch] = React.useState("")
-  const [selectedStatus, setSelectedStatus] = React.useState("semua")
-  const [selectedClassId, setSelectedClassId] = React.useState("semua")
-  const [selectedPeriodId, setSelectedPeriodId] = React.useState("semua")
-  const [sortBy, setSortBy] = React.useState("newest") // newest, oldest, name-asc, name-desc
+  // Persisted Filter, Sorting & Pagination States (F-02 SSOT)
+  const { filters, setFilter, resetFilters, hasActiveFilters } = usePersistedFilters({
+    routeKey: "/registrants",
+    defaults: {
+      q: "",
+      status: "semua",
+      classId: "semua",
+      periodId: "semua",
+      sort: "newest",
+      page: 1,
+      limit: 30,
+    },
+    pageKey: "page",
+  })
 
-  // Pagination States
-  const [page, setPage] = React.useState(1)
-  const [limit, setLimit] = React.useState(30)
+  const search = filters.q
+  const selectedStatus = filters.status
+  const selectedClassId = filters.classId
+  const selectedPeriodId = filters.periodId
+  const sortBy = filters.sort
+  const page = filters.page
+  const limit = filters.limit
 
-  // Reset page to 1 when any filter changes
-  React.useEffect(() => {
-    setPage(1)
-  }, [search, selectedStatus, selectedClassId, selectedPeriodId, sortBy])
+  const setSearch = React.useCallback((v: string) => setFilter("q", v), [setFilter])
+  const setSelectedStatus = React.useCallback((v: string) => setFilter("status", v), [setFilter])
+  const setSelectedClassId = React.useCallback((v: string) => setFilter("classId", v), [setFilter])
+  const setSelectedPeriodId = React.useCallback((v: string) => setFilter("periodId", v), [setFilter])
+  const setSortBy = React.useCallback((v: string) => setFilter("sort", v), [setFilter])
+  const setPage = React.useCallback((v: number) => setFilter("page", v), [setFilter])
+  const setLimit = React.useCallback((v: number) => setFilter("limit", v), [setFilter])
 
   // Process filtering and sorting
   const filteredAndSortedRegistrants = React.useMemo(() => {
@@ -117,6 +133,8 @@ export function useRegistrantFilters({ registrants, classes, periodes }: UseRegi
     sortBy, setSortBy,
     page, setPage,
     limit, setLimit,
+    resetFilters,
+    hasActiveFilters,
     filteredAndSortedRegistrants,
     statsList,
     paginatedRegistrants

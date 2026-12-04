@@ -223,7 +223,7 @@ const uploadToCloudinary = (
 }
 
 export class UploadService {
-  static allowedExtensions = ["jpg", "jpeg", "png", "webp", "gif", "pdf"]
+  static allowedExtensions = ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "jfif", "pdf"]
 
   static isPublicUploadType(type?: string | null): boolean {
     return Boolean(type && PUBLIC_UPLOAD_TYPES.has(type))
@@ -233,7 +233,7 @@ export class UploadService {
     const ext = filename.split(".").pop()?.toLowerCase() || ""
     if (!this.allowedExtensions.includes(ext)) {
       throw new Error(
-        "Format file tidak diizinkan. Hanya menerima JPG, JPEG, PNG, WEBP, GIF, dan PDF."
+        "Format file tidak diizinkan. Hanya menerima JPG, JPEG, PNG, WEBP, GIF, HEIC, dan PDF."
       )
     }
     if (size > MAX_UPLOAD_SIZE_BYTES) {
@@ -294,7 +294,7 @@ export class UploadService {
     }
 
     if (target.resourceType === "image") {
-      paramsToSign.allowed_formats = "jpg,jpeg,png,webp,gif"
+      paramsToSign.allowed_formats = "jpg,jpeg,png,webp,gif,heic,heif,jfif"
     }
 
     const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret)
@@ -308,7 +308,7 @@ export class UploadService {
       folder: target.folder,
       publicId: target.publicId,
       resourceType: target.resourceType,
-      allowedFormats: target.resourceType === "image" ? "jpg,jpeg,png,webp,gif" : undefined,
+      allowedFormats: target.resourceType === "image" ? "jpg,jpeg,png,webp,gif,heic,heif,jfif" : undefined,
       expectedStoragePath: target.expectedStoragePath,
       viaPortal: target.viaPortal,
     }

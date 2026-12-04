@@ -264,7 +264,7 @@ export function PaymentStep({
 
         {!isAccepted && !buktiFile && !activePreview ? (
           <FileUpload
-            accept="image/png, image/jpeg, image/jpg, image/webp"
+            accept="image/*"
             autoCompress={true}
             maxSizeKB={300}
             maxSizeMB={5}
@@ -273,9 +273,14 @@ export function PaymentStep({
             showProgress={false}
             fieldLabel="Bukti Transfer"
             placeholder={
-              <>Tarik & Lepas Bukti Transfer di sini, atau <span className="text-primary hover:underline font-bold">Pilih Berkas</span></>
+              <>
+                Sentuh atau tarik foto ke sini untuk{" "}
+                <span className="inline-block whitespace-nowrap text-primary hover:underline font-bold">
+                  Pilih Bukti Transfer
+                </span>
+              </>
             }
-            description="Format yang didukung: Khusus gambar (JPG, JPEG, PNG, WebP) • Maksimal 5MB (otomatis dikompresi)"
+            description="Unggah foto atau tangkapan layar bukti transfer (maks. 5MB)"
             onFilesSelected={(files) => {
               if (files[0]) handleFileSelected(files[0])
             }}

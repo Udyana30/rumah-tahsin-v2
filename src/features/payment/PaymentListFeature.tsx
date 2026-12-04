@@ -10,14 +10,24 @@ import { StatusSppTab } from "./components/StatusSppTab"
 import { PembayaranTerbaruTab } from "./components/PembayaranTerbaruTab"
 import { RiwayatAuditTab } from "./components/RiwayatAuditTab"
 import { IconSppStatus, IconPaymentVerification, IconPaymentAudit } from "@/components/icons"
-import { usePersistedQueryState } from "@/hooks/usePersistedQueryState"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { cn } from "@/lib/utils"
 
 type TabId = "spp" | "verifikasi" | "audit"
 const VALID_TABS: readonly TabId[] = ["spp", "verifikasi", "audit"]
 
 export function PaymentListFeature() {
-  const [activeTab, setActiveTab] = usePersistedQueryState<TabId>("tab", "spp", VALID_TABS)
+  const { filters: tabFilters, setFilter: setTabFilter } = usePersistedFilters({
+    routeKey: "/payments",
+    defaults: { tab: "spp" },
+  })
+  const activeTab: TabId = VALID_TABS.includes(tabFilters.tab as TabId)
+    ? (tabFilters.tab as TabId)
+    : "spp"
+  const setActiveTab = React.useCallback(
+    (nextTab: TabId) => setTabFilter("tab", nextTab),
+    [setTabFilter]
+  )
   const [isRefreshing, setIsRefreshing] = React.useState(false)
   const { mutate: globalMutate } = useSWRConfig()
 

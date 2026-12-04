@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Eye, FileText } from "lucide-react"
+import { Eye, FileText, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { DocumentViewerModal } from "@/components/ui/document-viewer-modal"
@@ -11,6 +11,7 @@ import { RegistrantAvatar } from "../RegistrantAvatar"
 interface RegistrantProfileSectionProps {
   registrant: any
   classes?: any[]
+  onEditClick?: () => void
 }
 
 function slugifyKey(str: string): string {
@@ -62,7 +63,7 @@ function parseFileValue(val: any): { isFile: boolean; fileUrl?: string; filename
   return null
 }
 
-export function RegistrantProfileSection({ registrant, classes }: RegistrantProfileSectionProps) {
+export function RegistrantProfileSection({ registrant, classes, onEditClick }: RegistrantProfileSectionProps) {
   const [showAllModal, setShowAllModal] = React.useState(false)
   const [previewDoc, setPreviewDoc] = React.useState<{ url: string; filename: string; title: string } | null>(null)
 
@@ -216,15 +217,27 @@ export function RegistrantProfileSection({ registrant, classes }: RegistrantProf
             </div>
           </div>
 
-          {/* See All Button */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowAllModal(true)}
-            className="text-[10px] font-bold text-rose-500 hover:text-rose-600 hover:bg-rose-500/5 px-2.5 h-7 rounded-lg transition-colors border border-rose-500/10 shrink-0 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 dark:border-slate-800"
-          >
-            Lihat Semua
-          </Button>
+          {/* Action Buttons: Edit & See All (seragam gaya ghost rose/slate) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onEditClick && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onEditClick}
+                className="text-[10px] font-bold text-rose-500 hover:text-rose-600 hover:bg-rose-500/5 px-2.5 h-7 rounded-lg transition-colors border border-rose-500/10 shrink-0 gap-1 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 dark:border-slate-800"
+              >
+                <Pencil className="w-3 h-3" /> Edit
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowAllModal(true)}
+              className="text-[10px] font-bold text-rose-500 hover:text-rose-600 hover:bg-rose-500/5 px-2.5 h-7 rounded-lg transition-colors border border-rose-500/10 shrink-0 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 dark:border-slate-800"
+            >
+              Lihat Semua
+            </Button>
+          </div>
         </div>
 
         {/* Fields Grid */}

@@ -49,6 +49,7 @@ export function SppPublicFeature() {
     selectedMonths,
     buktiFile,
     buktiPath,
+    formResetNonce,
     pengirim,
     setPengirim,
     catatan,
@@ -60,6 +61,7 @@ export function SppPublicFeature() {
     waConfirmed,
     unpaidMonthsList,
     monthStatusDetails,
+    priorUnpaidInfo,
 
     handleSelectKelas,
     handleSelectKelompok,
@@ -257,11 +259,13 @@ export function SppPublicFeature() {
                       onPaymentYearChange={setPaymentYear}
                       unpaidMonthsList={unpaidMonthsList}
                       monthStatusDetails={monthStatusDetails}
+                      priorUnpaidInfo={priorUnpaidInfo}
                       onViewHistory={() => setActiveTab("history")}
                       selectedMonths={selectedMonths}
                       onToggleMonth={toggleMonthSelection}
                       buktiFile={buktiFile}
                       buktiPath={buktiPath}
+                      uploadResetKey={`${selectedStudent.nis}-${formResetNonce}`}
                       onUploadBukti={handleUploadBukti}
                       isUploading={isUploading}
                       uploadProgress={uploadProgress}

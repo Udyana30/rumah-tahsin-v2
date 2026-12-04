@@ -6,6 +6,8 @@
 
 import type { PublicKelas } from "./types"
 import { resolveImageUrl } from "@/lib/image-utils"
+import { resolveWhatsAppTargetPhone } from "@/utils/whatsapp-utils"
+import { extractRegistrantName } from "@/features/registration/utils/status-utils"
 
 // ─── Schedule ─────────────────────────────────────────────────────────────
 
@@ -142,8 +144,33 @@ Saya ingin mengonfirmasi bahwa saya akan menyelesaikan pembayaran pendaftaran pa
 
 Mohon berkas pendaftaran saya tidak dihapus terlebih dahulu. Terima kasih.`
 
-  const cleanPhone = adminPhone ? adminPhone.replace(/[^0-9]/g, "") : ""
+  const cleanPhone = resolveWhatsAppTargetPhone(kelas?.nomorAdmin, adminPhone)
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
+}
+
+function resolveEnrollmentParticipantName(
+  kelas: PublicKelas | null,
+  formData: Record<string, unknown>
+): string {
+  // Prioritize dynamic schema field labeled "Nama..." (excluding parents)
+  if (kelas?.formSchema && Array.isArray(kelas.formSchema)) {
+    for (const field of kelas.formSchema) {
+      const label = (field.label || "").toLowerCase()
+      if (
+        (label.includes("nama") || label === "name") &&
+        !label.includes("ayah") &&
+        !label.includes("ibu") &&
+        !label.includes("ortu")
+      ) {
+        const val = formData?.[field.id]
+        if (typeof val === "string" && val.trim()) {
+          return val.trim()
+        }
+      }
+    }
+  }
+  const fallback = extractRegistrantName({ formData })
+  return fallback && fallback !== "—" ? fallback : "-"
 }
 
 export function buildWhatsAppConfirmLink(params: {
@@ -151,18 +178,31 @@ export function buildWhatsAppConfirmLink(params: {
   kelas: PublicKelas | null
   formData: Record<string, unknown>
   pendaftarId: string | null
+  isAccepted?: boolean
 }): string {
-  const { adminPhone, kelas, formData, pendaftarId } = params
-  const formDetails = formatFormDataForWhatsApp(kelas, formData)
+  const { adminPhone, kelas, formData, pendaftarId, isAccepted = false } = params
+  const namaPeserta = resolveEnrollmentParticipantName(kelas, formData)
+  const namaKelas = kelas?.nama || "-"
+  const regId = pendaftarId || "-"
 
-  const text = `Assalamu'alaikum Admin Rumah Tahsin Al Fatih,
+  const text = isAccepted
+    ? `Assalamu'alaikum Admin Rumah Tahsin Al Fatih,
 
-Saya telah mengisi pendaftaran online dan mengunggah bukti transfer untuk kelas *${kelas?.nama ?? ""}*:
-- *ID Pendaftaran*: ${pendaftarId ?? "-"}
-${formDetails}
+Saya ingin mengonfirmasi pendaftaran yang telah disetujui:
+• *Nama Peserta*: ${namaPeserta}
+• *Kelas*: ${namaKelas}
+• *ID Pendaftaran*: ${regId}
 
-Mohon untuk mengecek bukti transfer yang telah saya kirimkan. Terima kasih.`
+Mohon informasi terkait jadwal dan penempatan kelompok belajar. Terima kasih.`
+    : `Assalamu'alaikum Admin Rumah Tahsin Al Fatih,
 
-  const cleanPhone = adminPhone ? adminPhone.replace(/[^0-9]/g, "") : ""
+Saya ingin mengonfirmasi pendaftaran dan pengecekan bukti pembayaran:
+• *Nama Peserta*: ${namaPeserta}
+• *Kelas*: ${namaKelas}
+• *ID Pendaftaran*: ${regId}
+
+Mohon berkenan untuk dicek dan diproses. Terima kasih.`
+
+  const cleanPhone = resolveWhatsAppTargetPhone(kelas?.nomorAdmin, adminPhone)
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
 }

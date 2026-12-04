@@ -7,7 +7,7 @@ export interface ScheduleSlot {
 export interface Siswa {
   nis: string
   nama: string
-  status: "Aktif" | "Cuti" | "Keluar"
+  status: "Aktif" | "Cuti" | "Lulus" | "Keluar"
   tanggalDaftar: string
   whatsapp: string
   jenisKelamin: "Laki_laki" | "Perempuan" | string
@@ -38,6 +38,7 @@ export interface Kelompok {
   createdAt: string
   updatedAt: string
   siswa_count?: number
+  lulus_count?: number
   siswa?: Siswa[]
 }
 

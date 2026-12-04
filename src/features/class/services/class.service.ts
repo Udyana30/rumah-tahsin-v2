@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { ESSENTIAL_STARTER_SCHEMA } from "../class.constants"
+import { sanitizeOptionalWhatsAppPhone } from "@/utils/whatsapp-utils"
 
 export class ClassService {
   static async listKelas() {
@@ -126,6 +127,8 @@ export class ClassService {
     bannerUrl?: string
     instruksi?: string
     rekeningInfo?: string
+    nomorAdmin?: string | null
+    nomor_admin?: string | null
     formSchema: any
     gambarUrls?: any
     aktif?: boolean
@@ -158,6 +161,10 @@ export class ClassService {
       }
     }
 
+    const cleanNomorAdmin = sanitizeOptionalWhatsAppPhone(
+      data.nomorAdmin !== undefined ? data.nomorAdmin : data.nomor_admin
+    )
+
     return prisma.kelas.create({
       data: {
         nama: data.nama,
@@ -170,6 +177,7 @@ export class ClassService {
         bannerUrl: data.bannerUrl || null,
         instruksi: data.instruksi || null,
         rekeningInfo: data.rekeningInfo || null,
+        nomorAdmin: cleanNomorAdmin,
         formSchema: data.formSchema !== undefined ? data.formSchema : ESSENTIAL_STARTER_SCHEMA,
         gambarUrls: data.gambarUrls ?? [],
         aktif: isAktif,
@@ -207,6 +215,8 @@ export class ClassService {
       bannerUrl?: string
       instruksi?: string
       rekeningInfo?: string
+      nomorAdmin?: string | null
+      nomor_admin?: string | null
       formSchema: any
       gambarUrls: any
       aktif?: boolean
@@ -254,6 +264,14 @@ export class ClassService {
         }))
       : []
 
+    const hasIncomingNomorAdmin =
+      data.nomorAdmin !== undefined || data.nomor_admin !== undefined
+    const resolvedNomorAdmin = hasIncomingNomorAdmin
+      ? sanitizeOptionalWhatsAppPhone(
+          data.nomorAdmin !== undefined ? data.nomorAdmin : data.nomor_admin
+        )
+      : oldKelas.nomorAdmin
+
     // Merge incoming data
     const merged = {
       nama: data.nama !== undefined ? data.nama : oldKelas.nama,
@@ -266,6 +284,7 @@ export class ClassService {
       bannerUrl: data.bannerUrl !== undefined ? data.bannerUrl : oldKelas.bannerUrl,
       instruksi: data.instruksi !== undefined ? data.instruksi : oldKelas.instruksi,
       rekeningInfo: data.rekeningInfo !== undefined ? data.rekeningInfo : oldKelas.rekeningInfo,
+      nomorAdmin: resolvedNomorAdmin,
       formSchema: normalizedFormSchema,
       gambarUrls: data.gambarUrls !== undefined ? data.gambarUrls : oldKelas.gambarUrls,
       // If hasPrerequisites is true, form pendaftaran is auto disabled (aktif = false)
@@ -310,6 +329,7 @@ export class ClassService {
         bannerUrl: merged.bannerUrl || null,
         instruksi: merged.instruksi || null,
         rekeningInfo: merged.rekeningInfo || null,
+        nomorAdmin: merged.nomorAdmin ?? null,
         formSchema: merged.formSchema ?? [],
         gambarUrls: merged.gambarUrls ?? [],
         aktif: merged.aktif,

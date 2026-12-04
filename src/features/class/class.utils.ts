@@ -1,4 +1,4 @@
-import { Kelas, FormFieldSchema } from "./types"
+import type { Kelas, FormFieldSchema } from "./types"
 
 export function slugify(str: string): string {
   return str
@@ -42,7 +42,7 @@ export function checkHasUnsavedChanges(
 
   // Check infoState changes
   let infoChanged = false
-  const fields: Array<keyof Kelas> = ["nama", "biaya", "kapasitas", "periodeId", "deskripsi", "instruksi", "aktif", "jadwal", "gambarUrls"]
+  const fields: Array<keyof Kelas> = ["nama", "biaya", "kapasitas", "periodeId", "deskripsi", "instruksi", "nomorAdmin", "aktif", "jadwal", "gambarUrls"]
   for (const field of fields) {
     const val1 = infoState[field]
     const val2 = kelas[field]

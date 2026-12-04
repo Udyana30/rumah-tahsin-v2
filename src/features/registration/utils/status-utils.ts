@@ -89,6 +89,34 @@ export const extractRegistrantName = (r: any, classes?: any[]): string => {
   return Object.values(fd)[0] ? String(Object.values(fd)[0]).trim() : "—"
 }
 
+function resolveClassFormSchema(r: any, classes?: any[]): any[] {
+  let rawSchema = r?.kelas?.formSchema
+  if (!rawSchema && classes?.length) {
+    const classId = r?.kelas_id || r?.kelasId
+    const matched = classes.find((c: any) => c.id === classId)
+    rawSchema = matched?.formSchema
+  }
+  if (Array.isArray(rawSchema)) return rawSchema
+  if (typeof rawSchema === "string" && rawSchema.trim()) {
+    try {
+      const parsed = JSON.parse(rawSchema)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+function readStringValue(val: unknown): string {
+  if (val === undefined || val === null || typeof val === "object") return ""
+  const str = String(val).trim()
+  if (!str) return ""
+  // Abaikan JSON file object atau path storage
+  if (str.startsWith("{") || str.startsWith("sim-rumah-tahsin/")) return ""
+  return str
+}
+
 export const extractRegistrantPhone = (r: any, classes?: any[]): string => {
   if (!r) return ""
   if (r.whatsapp && typeof r.whatsapp === "string" && r.whatsapp.trim()) return r.whatsapp.trim()
@@ -104,29 +132,12 @@ export const extractRegistrantPhone = (r: any, classes?: any[]): string => {
     "phone", "kontak"
   ]
   for (const k of directKeys) {
-    const val = fd[k]
-    if (val !== undefined && val !== null) {
-      const str = String(val).trim()
-      if (str) return str
-    }
+    const str = readStringValue(fd[k])
+    if (str) return str
   }
 
   // 2. Class formSchema matching
-  let schemaArr: any[] = []
-  const rawSchema = r.kelas?.formSchema
-  if (Array.isArray(rawSchema)) schemaArr = rawSchema
-  else if (typeof rawSchema === "string") {
-    try { schemaArr = JSON.parse(rawSchema) } catch {}
-  }
-  if (!schemaArr.length && classes?.length) {
-    const classId = r.kelas_id || r.kelasId
-    const matched = classes.find((c: any) => c.id === classId)
-    if (matched?.formSchema) {
-      schemaArr = Array.isArray(matched.formSchema)
-        ? matched.formSchema
-        : (typeof matched.formSchema === "string" ? JSON.parse(matched.formSchema || "[]") : [])
-    }
-  }
+  const schemaArr = resolveClassFormSchema(r, classes)
 
   for (const f of schemaArr) {
     const lbl = (f.label || "").toLowerCase()
@@ -135,30 +146,27 @@ export const extractRegistrantPhone = (r: any, classes?: any[]): string => {
       !lbl.includes("ayah") && !lbl.includes("ibu")
     ) {
       const val = fd[f.id] ?? (f.name ? fd[f.name] : undefined)
-      if (val !== undefined && val !== null) {
-        const str = String(val).trim()
-        if (str) return str
-      }
+      const str = readStringValue(val)
+      if (str) return str
     }
   }
 
   // 3. Scan formData key names
   for (const [key, val] of Object.entries(fd)) {
-    if (val === undefined || val === null) continue
     const k = key.toLowerCase()
     if (
       (k.includes("whatsapp") || k.includes("wa") || k.includes("telepon") || k.includes("telp") || k.includes("hp") || k.includes("phone") || k.includes("kontak")) &&
       !k.includes("ayah") && !k.includes("ibu")
     ) {
-      const str = String(val).trim()
+      const str = readStringValue(val)
       if (str) return str
     }
   }
 
   // 4. Regex fallback: format nomor Indonesia (08..., 628..., +628...)
   for (const val of Object.values(fd)) {
-    if (val === undefined || val === null) continue
-    const str = String(val).trim()
+    const str = readStringValue(val)
+    if (!str) continue
     const cleaned = str.replace(/[\s-]/g, "")
     if (/^(\+?62|08)[0-9]{8,13}$/.test(cleaned)) {
       return str
@@ -166,5 +174,128 @@ export const extractRegistrantPhone = (r: any, classes?: any[]): string => {
   }
 
   return ""
+}
+
+const ALAMAT_INCLUDE_RE = /(alamat|domisili|tempat\s*tinggal|address)/i
+const ALAMAT_EXCLUDE_RE = /(lahir|ttl|birth|e-?mail|surel|whatsapp|\bwa\b|\bhp\b|telepon|telp|foto|file|ktp|kk|bukti)/i
+const ALAMAT_OFFICE_RE = /(kantor|kerja|pekerjaan|instansi|perusahaan|sekolah|kampus)/i
+const EMAIL_LABEL_RE = /(e-?mail|surel)/i
+const EMAIL_VALUE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/**
+ * Ekstrak alamat domisili pendaftar/siswa secara cerdas dari formSchema (mendukung judul input panjang).
+ */
+export const extractRegistrantAlamat = (r: any, classes?: any[]): string => {
+  if (!r) return ""
+  if (r.alamat && typeof r.alamat === "string" && r.alamat.trim()) return r.alamat.trim()
+
+  const fd = r.formData || {}
+  if (!fd || typeof fd !== "object") return ""
+
+  // 1. Direct standard keys
+  const directKeys = [
+    "alamat", "alamat_lengkap", "alamatLengkap", "domisili",
+    "alamat_domisili", "alamatDomisili", "alamat_siswa", "alamatSiswa",
+    "address", "tempat_tinggal"
+  ]
+  for (const k of directKeys) {
+    const str = readStringValue(fd[k])
+    if (str) return str
+  }
+
+  // 2. Class formSchema matching (prioritas alamat tempat tinggal utama sebelum alamat kantor)
+  const schemaArr = resolveClassFormSchema(r, classes)
+  let secondaryAlamat = ""
+  for (const f of schemaArr) {
+    const lbl = String(f.label || "")
+    const fType = String(f.type || "").toLowerCase()
+    if (fType === "file" || fType === "email") continue
+    if (!ALAMAT_INCLUDE_RE.test(lbl) || ALAMAT_EXCLUDE_RE.test(lbl)) continue
+
+    const str = readStringValue(fd[f.id] ?? (f.name ? fd[f.name] : undefined))
+    if (!str) continue
+
+    if (!ALAMAT_OFFICE_RE.test(lbl)) return str
+    if (!secondaryAlamat) secondaryAlamat = str
+  }
+  if (secondaryAlamat) return secondaryAlamat
+
+  // 3. Fallback scan key formData
+  for (const [key, val] of Object.entries(fd)) {
+    if (!ALAMAT_INCLUDE_RE.test(key) || ALAMAT_EXCLUDE_RE.test(key)) continue
+    const str = readStringValue(val)
+    if (str) return str
+  }
+
+  return ""
+}
+
+/**
+ * Ekstrak email pendaftar secara cerdas melalui field type="email", label formSchema, atau pola '@'.
+ */
+export const extractRegistrantEmail = (r: any, classes?: any[]): string => {
+  if (!r) return ""
+  if (r.email && typeof r.email === "string" && r.email.trim()) return r.email.trim()
+
+  const fd = r.formData || {}
+  if (!fd || typeof fd !== "object") return ""
+
+  // 1. Direct standard keys
+  const directKeys = ["email", "e_mail", "email_aktif", "emailAktif", "email_siswa", "emailSiswa", "surel"]
+  for (const k of directKeys) {
+    const str = readStringValue(fd[k])
+    if (str) return str
+  }
+
+  // 2. Class formSchema matching (cek field.type === "email" terlebih dahulu)
+  const schemaArr = resolveClassFormSchema(r, classes)
+  let fallbackOrtuEmail = ""
+
+  for (const f of schemaArr) {
+    const lbl = String(f.label || "")
+    const fType = String(f.type || "").toLowerCase()
+    if (fType !== "email" && !EMAIL_LABEL_RE.test(lbl)) continue
+
+    const str = readStringValue(fd[f.id] ?? (f.name ? fd[f.name] : undefined))
+    if (!str) continue
+
+    if (!/(ayah|ibu|ortu|orang\s*tua|wali)/i.test(lbl)) return str
+    if (!fallbackOrtuEmail) fallbackOrtuEmail = str
+  }
+  if (fallbackOrtuEmail) return fallbackOrtuEmail
+
+  // 3. Scan key formData
+  for (const [key, val] of Object.entries(fd)) {
+    if (!EMAIL_LABEL_RE.test(key)) continue
+    const str = readStringValue(val)
+    if (str) return str
+  }
+
+  // 4. Value regex fallback
+  for (const val of Object.values(fd)) {
+    const str = readStringValue(val)
+    if (str && EMAIL_VALUE_RE.test(str)) return str
+  }
+
+  return ""
+}
+
+export interface CandidateThirdInfo {
+  type: "alamat" | "email"
+  value: string
+}
+
+/**
+ * Informasi pembeda ke-3 pada modal penempatan kelompok:
+ * Prioritas Alamat -> Email (jika tidak ada alamat) -> null (cukup Nama & No. Pendaftaran).
+ */
+export const extractCandidateThirdInfo = (r: any, classes?: any[]): CandidateThirdInfo | null => {
+  const alamat = extractRegistrantAlamat(r, classes)
+  if (alamat) return { type: "alamat", value: alamat }
+
+  const email = extractRegistrantEmail(r, classes)
+  if (email) return { type: "email", value: email }
+
+  return null
 }
 

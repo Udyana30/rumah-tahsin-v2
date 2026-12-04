@@ -8,10 +8,12 @@ import { useRegistrantDetailActions } from "../hooks/useRegistrantDetailActions"
 import { Button } from "@/components/ui/button"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { RejectDialog, RevisiDialog, FinalizeDialog, DeleteDialog, RevertDialog, FollowUpDialog } from "./RegistrantDecisionDialogs"
+import { getSavedRouteHref } from "@/hooks/usePersistedFilters"
 import { RegistrantDetailHeader } from "./details/RegistrantDetailHeader"
 import { RegistrantProfileSection } from "./details/RegistrantProfileSection"
 import { RegistrantPaymentSection } from "./details/RegistrantPaymentSection"
 import { RegistrantActionSection } from "./details/RegistrantActionSection"
+import { RegistrantEditDialog } from "./details/RegistrantEditDialog"
 
 interface RegistrantDetailFeatureProps {
   id: string
@@ -33,6 +35,8 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
     updateDeleteSettings,
     finalisasiKelompok,
     toggleFollowUp,
+    updateRegistrantFormData,
+    replaceRegistrantProof,
     mutate
   } = useRegistrants()
 
@@ -51,6 +55,8 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
     updateDeleteSettings,
     finalisasiKelompok,
     toggleFollowUp,
+    updateRegistrantFormData,
+    replaceRegistrantProof,
     mutate
   })
 
@@ -71,7 +77,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
           Maaf, data pendaftaran dengan ID <code className="font-mono text-rose-600 bg-rose-500/10 px-1 py-0.5 rounded">{id}</code> tidak ditemukan atau telah dihapus oleh sistem.
         </p>
         <Button 
-          onClick={() => router.push("/registrants")} 
+          onClick={() => router.push(getSavedRouteHref("/registrants"))} 
           className="rounded-xl mt-6 gap-2 font-bold text-xs shadow-sm h-10 active:translate-y-[1px]"
         >
           <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar
@@ -97,7 +103,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
       {/* 1. Header Section */}
       <RegistrantDetailHeader
         registrant={registrant}
-        onBackClick={() => router.push("/registrants")}
+        onBackClick={() => router.push(getSavedRouteHref("/registrants"))}
         onRefresh={actions.handleRefresh}
         isRefreshing={actions.isRefreshing}
       />
@@ -106,7 +112,11 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
         
         {/* 2. Left Column: Data Pendaftar & Actions */}
         <div className="flex flex-col gap-6 h-full">
-          <RegistrantProfileSection registrant={registrant} classes={classes} />
+          <RegistrantProfileSection
+            registrant={registrant}
+            classes={classes}
+            onEditClick={() => actions.setShowEditDialog(true)}
+          />
           
           <RegistrantActionSection
             registrant={registrant}
@@ -129,6 +139,9 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
           registrant={registrant} 
           adminLocalPreviewUrl={actions.adminLocalPreviewUrl}
           onTriggerFileSelect={actions.handleTriggerFileSelect}
+          onSaveLocalProof={actions.handleReplaceProofPreserveStatus}
+          onCancelLocalProof={actions.handleCancelAdminProof}
+          savingProof={actions.loadingAction}
         />
 
       </div>
@@ -168,6 +181,7 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
         onOpenChange={actions.setShowDeleteDialog}
         onSubmit={actions.handleDelete}
         loading={actions.loadingAction}
+        status={registrant.status}
       />
 
       <RevertDialog
@@ -183,6 +197,16 @@ export function RegistrantDetailFeature({ id }: RegistrantDetailFeatureProps) {
         onSubmit={actions.handleToggleFollowUp}
         loading={actions.loadingAction}
         isCurrentlyFollowUp={registrant.status === "Follow_Up"}
+      />
+
+      <RegistrantEditDialog
+        key={`${registrant.id}-${actions.showEditDialog ? "open" : "closed"}`}
+        open={actions.showEditDialog}
+        onOpenChange={actions.setShowEditDialog}
+        registrant={registrant}
+        classes={classes}
+        onSubmit={actions.handleSaveEditFormData}
+        loading={actions.loadingAction}
       />
 
     </div>

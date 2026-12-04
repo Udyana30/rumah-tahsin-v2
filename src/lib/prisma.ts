@@ -23,7 +23,7 @@ const createClient = () => {
 
 let prismaClientInstance: PrismaClient
 
-const SCHEMA_VERSION = '2026-09-25-follow-up-v1'
+const SCHEMA_VERSION = '2026-12-04-nomor-admin-v1'
 
 if (process.env.NODE_ENV === 'production') {
   prismaClientInstance = createClient()

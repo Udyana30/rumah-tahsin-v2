@@ -8,6 +8,7 @@ import {
   ArrowLeft, Plus, Edit, Calendar, Layers, Users as UsersIcon, 
   Loader2, RefreshCw, Trash2, AlertCircle, ArrowLeftRight 
 } from "lucide-react"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { useGroupDetail } from "./hooks/useGroupDetail"
 import { useGroups } from "./hooks/useGroups"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,9 @@ import { GroupDialogMoveStudent } from "./components/GroupDialogMoveStudent"
 import { parseScheduleArray } from "@/utils/date-utils"
 import { IconKelasInduk } from "@/components/icons"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { StudentStatusBadge } from "@/components/ui/student-status-badge"
+import { formatNisSequence } from "@/utils/nis-format"
+import { getSavedRouteHref } from "@/hooks/usePersistedFilters"
 
 interface GroupDetailFeatureProps {
   groupId: string
@@ -42,6 +46,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
   const [movingStudent, setMovingStudent] = React.useState<Siswa | null>(null)
   const [removingStudent, setRemovingStudent] = React.useState<Siswa | null>(null)
   const [removingLoading, setRemovingLoading] = React.useState(false)
+  const [statusFilter, setStatusFilter] = React.useState<"aktif" | "lulus">("aktif")
 
   // Active student mutations
   const handleRemoveStudent = (student: Siswa) => {
@@ -69,11 +74,8 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-48 space-y-4">
-        <Loader2 className="w-10 h-10 text-primary animate-spin" />
-        <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
-          Memuat Detail Kelompok Belajar
-        </div>
+      <div className="flex flex-col items-center justify-center py-48">
+        <LoadingSpinner label="Memuat Detail Kelompok Belajar..." size="md" />
       </div>
     )
   }
@@ -85,7 +87,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
         <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
           Kelompok tidak ditemukan
         </div>
-        <Button onClick={() => router.push("/groups")} size="sm" className="rounded-xl">
+        <Button onClick={() => router.push(getSavedRouteHref("/groups"))} size="sm" className="rounded-xl">
           Kembali ke Kelompok
         </Button>
       </div>
@@ -93,6 +95,17 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
   }
 
   const studentsList = group.siswa || []
+  const activeSeatsCount = studentsList.filter((s) => s.status === "Aktif" || s.status === "Cuti").length
+  const lulusCount = studentsList.filter((s) => s.status === "Lulus").length
+  const hasMultipleModes = activeSeatsCount > 0 && lulusCount > 0
+
+  const filteredStudentsList = hasMultipleModes
+    ? studentsList.filter((s) =>
+        statusFilter === "lulus"
+          ? s.status === "Lulus"
+          : s.status === "Aktif" || s.status === "Cuti"
+      )
+    : studentsList
 
   return (
     <div className="space-y-6" data-testid="kelompok-detail-page">
@@ -105,7 +118,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => router.push("/groups")}
+          onClick={() => router.push(getSavedRouteHref("/groups"))}
           className="text-muted-foreground hover:text-foreground hover:bg-transparent hover:shadow-none active:translate-y-0 active:scale-100 gap-1.5 -ml-2 rounded-xl text-xs font-bold transition-colors duration-150"
         >
           <ArrowLeft className="w-4 h-4" /> Kembali ke Kelompok Belajar
@@ -158,13 +171,26 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
           </h1>
         </div>
 
-        {/* Badge Periode aligned on the far right */}
-        {group.periode_nama && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border/15 bg-card/70 backdrop-blur-sm text-foreground text-xs font-bold shrink-0 shadow-sm">
-            <span className="text-[9px] text-muted-foreground font-black uppercase tracking-wider">Periode:</span>
-            <span className="font-extrabold text-foreground">{group.periode_nama}</span>
+        {/* Badges Total Anggota & Periode aligned on the far right */}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border/15 bg-card/70 backdrop-blur-sm text-foreground text-xs font-extrabold shadow-sm"
+            title="Total Anggota Kelompok"
+          >
+            <UsersIcon className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>{studentsList.length} Siswa</span>
           </div>
-        )}
+
+          {group.periode_nama && (
+            <div
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border/15 bg-card/70 backdrop-blur-sm text-foreground text-xs font-extrabold shadow-sm"
+              title="Periode Angkatan"
+            >
+              <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{group.periode_nama}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Columns: Info Left, Students Right */}
@@ -184,18 +210,26 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
                 <Label className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Kapasitas Slot</Label>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <UsersIcon className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-xs font-extrabold text-foreground">
-                    {studentsList.length} / {group.kapasitas || 30} Siswa Terdaftar
+                  <span className="text-xs font-extrabold text-foreground inline-flex items-center gap-1.5 flex-wrap">
+                    <span>{activeSeatsCount} / {group.kapasitas || 30} Kursi Aktif</span>
+                    {lulusCount > 0 && (
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                        +{lulusCount} Lulus
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>
 
               <div>
-                <Label className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Prefix Format NIS</Label>
-                <div className="flex items-center gap-1.5 mt-0.5">
+                <Label className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Prefix / Awalan NIS</Label>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                   <Layers className="w-4 h-4 text-muted-foreground" />
                   <span className="font-mono text-xs font-black text-amber-700 bg-amber-500/10 dark:bg-amber-500/15 px-2 py-0.5 rounded border border-amber-500/20">
                     {group.prefixNis || "(Tahun Berjalan)"}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground font-mono">
+                    → berikutnya: <strong className="text-foreground">{formatNisSequence(group.prefixNis, group.lastSeq || 1)}</strong>
                   </span>
                 </div>
               </div>
@@ -240,41 +274,69 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
 
         </div>
 
-        {/* Kolom Kanan: Tabel Daftar Siswa Aktif */}
+        {/* Kolom Kanan: Tabel Daftar Anggota Kelompok */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-[#f0f2f8] dark:bg-[#161b25] shadow-[6px_6px_12px_#cfd4df,-6px_-6px_12px_#ffffff] dark:shadow-[6px_6px_12px_#0a0d13,-6px_-6px_12px_#1e2433] border border-black/5 dark:border-white/5 p-5 rounded-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-border/10 pb-3">
-              <h3 className="text-sm font-black text-foreground">Daftar Siswa Aktif</h3>
-              <div className="text-[11px] text-muted-foreground font-extrabold uppercase">
-                Total: {studentsList.length} siswa
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/10 pb-3">
+              <h3 className="text-sm font-black text-foreground">Daftar Anggota Kelompok</h3>
+
+              {hasMultipleModes && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { key: "aktif", label: `Aktif (${activeSeatsCount})` },
+                      { key: "lulus", label: `Lulus (${lulusCount})` },
+                    ] as Array<{ key: "aktif" | "lulus"; label: string }>
+                  ).map((tab) => {
+                    const active = statusFilter === tab.key
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setStatusFilter(tab.key)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                          active
+                            ? "bg-primary text-white border-primary shadow-xs"
+                            : "bg-background/60 text-muted-foreground border-border/30 hover:text-foreground"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
-            <div className="border border-border/10 rounded-xl overflow-hidden shadow-sm bg-card">
+            <div className="border border-border/10 rounded-xl overflow-x-auto shadow-sm bg-card">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-[#e4e8f1] dark:bg-[#121620] border-b border-border/10 text-muted-foreground font-black uppercase tracking-wider">
                   <tr>
                     <th className="px-4 py-3">NIS</th>
                     <th className="px-4 py-3">Nama Siswa</th>
+                    <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Gender</th>
                     <th className="px-4 py-3">No. WhatsApp</th>
                     {canManageGroup && <th className="px-4 py-3 text-right">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/10">
-                  {studentsList.length === 0 ? (
+                  {filteredStudentsList.length === 0 ? (
                     <tr>
-                      <td colSpan={canManageGroup ? 5 : 4} className="px-4 py-12 text-center text-muted-foreground italic font-semibold">
-                        Belum ada siswa aktif terdaftar di kelompok ini.
+                      <td colSpan={canManageGroup ? 6 : 5} className="px-4 py-12 text-center text-muted-foreground italic font-semibold">
+                        Belum ada anggota terdaftar pada filter status ini.
                       </td>
                     </tr>
                   ) : (
-                    [...studentsList]
+                    [...filteredStudentsList]
                       .sort((a, b) => a.nis.localeCompare(b.nis, undefined, { numeric: true }))
                       .map((s) => (
                         <tr key={s.nis} className="hover:bg-foreground/5 transition-colors">
                           <td className="px-4 py-3 font-mono font-black text-primary">{s.nis}</td>
                           <td className="px-4 py-3 font-extrabold text-foreground">{s.nama}</td>
+                          <td className="px-4 py-3">
+                            <StudentStatusBadge status={s.status} size="sm" />
+                          </td>
                           <td className="px-4 py-3 text-muted-foreground">{s.jenisKelamin === "Laki_laki" ? "Laki-laki" : s.jenisKelamin === "Perempuan" ? "Perempuan" : s.jenisKelamin}</td>
                           <td className="px-4 py-3 text-muted-foreground font-mono">{s.whatsapp || "-"}</td>
                           {canManageGroup && (
@@ -322,7 +384,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
             classes={classes}
             groups={groups}
             onSuccess={mutate}
-            onDeleteSuccess={() => router.push("/groups")}
+            onDeleteSuccess={() => router.push(getSavedRouteHref("/groups"))}
           />
 
           {/* Place Candidate Dialog */}
@@ -333,6 +395,7 @@ export function GroupDetailFeature({ groupId }: GroupDetailFeatureProps) {
             kelasId={group.kelasId}
             kelasNama={group.kelas_nama || "—"}
             prefixNis={group.prefixNis || undefined}
+            lastSeq={group.lastSeq}
             onSuccess={mutate}
           />
 

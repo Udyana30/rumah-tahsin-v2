@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma"
 import { NotificationService } from "@/services/notification.service"
+import type { StatusSiswa } from "@prisma/client"
+
+const PORTAL_SPP_VISIBLE_STATUSES: StatusSiswa[] = ["Aktif", "Cuti", "Lulus"]
 import {
   PublicClassOption,
   PublicStudentSearchResult,
@@ -21,7 +24,11 @@ export class SppService {
           include: {
             _count: {
               select: {
-                siswaKelompok: true
+                siswaKelompok: {
+                  where: {
+                    siswa: { status: { in: PORTAL_SPP_VISIBLE_STATUSES } }
+                  }
+                }
               }
             }
           },
@@ -61,7 +68,7 @@ export class SppService {
     }
 
     const whereCondition: any = {
-      status: { in: ["Aktif", "Cuti"] },
+      status: { in: PORTAL_SPP_VISIBLE_STATUSES },
       siswaKelas: {
         some: { kelasId }
       },

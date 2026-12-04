@@ -14,11 +14,18 @@ interface GroupCardProps {
 
 export function GroupCard({ kelompok }: GroupCardProps) {
   const router = useRouter()
-  const studentCount = kelompok.siswa_count ?? kelompok.siswa?.length ?? 0
+  const activeSeatCount =
+    kelompok.siswa_count ??
+    kelompok.siswa?.filter((s) => s.status === "Aktif" || s.status === "Cuti").length ??
+    0
+  const lulusCount =
+    kelompok.lulus_count ??
+    kelompok.siswa?.filter((s) => s.status === "Lulus").length ??
+    0
   const kapasitas = kelompok.kapasitas || 30
-  const isFull = studentCount >= kapasitas
+  const isFull = activeSeatCount >= kapasitas
   
-  const fillPercentage = Math.min(100, Math.max(0, (studentCount / kapasitas) * 100))
+  const fillPercentage = Math.min(100, Math.max(0, (activeSeatCount / kapasitas) * 100))
 
   return (
     <Card
@@ -71,8 +78,13 @@ export function GroupCard({ kelompok }: GroupCardProps) {
               <Users className="w-3.5 h-3.5 text-primary" />
               Ketersediaan Kuota
             </span>
-            <span className="font-extrabold text-foreground">
-              {studentCount} / {kapasitas} Siswa
+            <span className="font-extrabold text-foreground inline-flex items-center gap-1.5">
+              <span>{activeSeatCount} / {kapasitas} Siswa</span>
+              {lulusCount > 0 && (
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                  {lulusCount} Lulus
+                </span>
+              )}
             </span>
           </div>
           <div className="w-full h-1.5 bg-muted/40 rounded-full overflow-hidden border border-border/5">

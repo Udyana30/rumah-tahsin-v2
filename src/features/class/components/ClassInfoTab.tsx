@@ -20,6 +20,8 @@ import { ImageCard } from "@/components/ui/image-card"
 import { resolveImageUrl } from "@/lib/image-utils"
 import { formatRupiah } from "@/utils/currency-utils"
 import { DatePicker } from "@/components/ui/date-picker"
+import { InfoTooltip } from "@/components/ui/tooltip"
+import { IconWhatsApp } from "@/components/icons"
 
 function ddmmyyyyToYmd(ddmmyyyy: string): string {
   if (!ddmmyyyy) return ""
@@ -111,6 +113,7 @@ export function ClassInfoTab({
   const periodeId = (infoState.periodeId !== undefined ? infoState.periodeId : (kelas?.periodeId || "global")) || "global"
   const deskripsi = (infoState.deskripsi !== undefined ? infoState.deskripsi : (kelas?.deskripsi ?? "")) || ""
   const instruksi = (infoState.instruksi !== undefined ? infoState.instruksi : (kelas?.instruksi ?? "")) || ""
+  const nomorAdmin = (infoState.nomorAdmin !== undefined ? infoState.nomorAdmin : (kelas?.nomorAdmin ?? "")) || ""
   const aktif = infoState.aktif !== undefined ? infoState.aktif : (kelas?.aktif ?? false)
   const gambarUrls = infoState.gambarUrls !== undefined ? infoState.gambarUrls : (kelas?.gambarUrls ?? [])
   const jadwal = infoState.jadwal !== undefined ? infoState.jadwal : (Array.isArray(kelas?.jadwal) ? kelas.jadwal : [])
@@ -337,6 +340,30 @@ export function ClassInfoTab({
               className="rounded-xl bg-[#e4e8f1] dark:bg-[#131722] border-black/5 dark:border-white/5 shadow-[inset_1px_1px_2.5px_rgba(0,0,0,0.06),inset_-1px_-1px_2.5px_rgba(255,255,255,0.7)] dark:shadow-[inset_1.5px_1.5px_3px_rgba(0,0,0,0.4),inset_-1.5px_-1.5px_3px_rgba(255,255,255,0.05)] h-10 text-xs font-bold focus-visible:ring-primary/20"
             />
           </div>
+        </div>
+
+        {/* Nomor WhatsApp Admin Kelas */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5">
+            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+              Nomor WhatsApp Admin Kelas
+            </Label>
+            <InfoTooltip
+              content="Penerima konfirmasi pendaftaran kelas ini (awali kode 62 tanpa spasi/simbol). Jika dikosongkan, otomatis beralih ke nomor pusat di Pengaturan."
+            />
+          </div>
+          <Input
+            data-testid="input-edit-nomor-admin-kelas"
+            type="tel"
+            inputMode="tel"
+            leftIcon={<IconWhatsApp variant="colored" className="w-4 h-4 shrink-0" />}
+            value={nomorAdmin}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setInfoState((prev) => ({ ...prev, nomorAdmin: e.target.value }))
+            }
+            placeholder="Masukkan nomor admin..."
+            className="rounded-xl bg-[#e4e8f1] dark:bg-[#131722] border-black/5 dark:border-white/5 shadow-[inset_1px_1px_2.5px_rgba(0,0,0,0.06),inset_-1px_-1px_2.5px_rgba(255,255,255,0.7)] dark:shadow-[inset_1.5px_1.5px_3px_rgba(0,0,0,0.4),inset_-1.5px_-1.5px_3px_rgba(255,255,255,0.05)] h-10 text-xs font-bold font-mono placeholder:font-sans placeholder:font-medium focus-visible:ring-primary/20"
+          />
         </div>
 
         {/* Schedule Picker - Full row */}

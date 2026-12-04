@@ -4,6 +4,8 @@ import * as React from "react"
 import { CheckCircle2, Copy, Clock } from "lucide-react"
 import { toast } from "sonner"
 import type { PublicKelas } from "../types"
+import { buildWhatsAppConfirmLink } from "../enrollment.utils"
+import { IconWhatsApp } from "@/components/icons"
 
 interface SuccessStepProps {
   kelas: PublicKelas | null
@@ -16,9 +18,22 @@ interface SuccessStepProps {
 
 export function SuccessStep({
   kelas,
+  formData,
   pendaftarId,
+  adminPhone,
   isAccepted = false,
 }: SuccessStepProps) {
+  const waConfirmUrl = React.useMemo(
+    () =>
+      buildWhatsAppConfirmLink({
+        adminPhone,
+        kelas,
+        formData,
+        pendaftarId,
+        isAccepted,
+      }),
+    [adminPhone, kelas, formData, pendaftarId, isAccepted]
+  )
   // Fire client-side Meta Pixel Purchase event on Step 3 (Confirmation/Thank You page)
   React.useEffect(() => {
     if (typeof window === "undefined" || !pendaftarId) return
@@ -28,8 +43,9 @@ export function SuccessStep({
     if (sessionStorage.getItem(storageKey)) return
 
     const firePurchase = () => {
-      if (typeof (window as any).fbq === "function") {
-        (window as any).fbq(
+      const fbqFn = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq
+      if (typeof fbqFn === "function") {
+        fbqFn(
           "track",
           "Purchase",
           {
@@ -124,21 +140,47 @@ export function SuccessStep({
         </div>
       )}
 
-      {/* Info */}
-      <div className="pt-4 border-t border-border/50">
-        <div className="flex items-start justify-center gap-2 text-muted-foreground max-w-lg mx-auto text-left sm:text-center">
-          <Clock className="w-4 h-4 shrink-0 text-emerald-500 mt-0.5" />
-          <p className="text-xs leading-relaxed">
-            {isAccepted ? (
-              <span>
-                Status pendaftaran Anda telah aktif. Panitia akan memberikan informasi jadwal belajar lebih lanjut.
-              </span>
-            ) : (
-              <span>
-                Pembayaran Anda sedang diproses oleh admin. Anda akan dihubungi dalam{" "}
-                <span className="font-bold text-foreground">1×24 jam</span> setelah verifikasi selesai.
-              </span>
-            )}
+      {/* Divider + Animated WhatsApp Confirmation & Responsive 1-Line Info */}
+      <div className="pt-5 border-t border-border/50 flex flex-col items-center gap-3.5">
+        <div className="relative inline-flex group">
+          {/* Subtle ambient halo for gentle stationary focus */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-0.5 rounded-xl bg-emerald-500/15 blur-xs animate-pulse"
+          />
+          <a
+            href={waConfirmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative overflow-hidden inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm hover:shadow-md active:translate-y-[1px] active:scale-[0.98] transition-all"
+            data-testid="btn-wa-confirm-step3"
+          >
+            {/* Subtle stationary light sweep */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
+            >
+              <span className="absolute -top-[50%] -left-[50%] w-[200%] h-[200%] bg-[linear-gradient(120deg,transparent_30%,rgba(255,255,255,0.14)_48%,rgba(255,255,255,0.22)_52%,transparent_70%)] animate-card-light-sweep" />
+            </span>
+
+            <span className="relative flex items-center justify-center">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-white/30 animate-ping opacity-25" />
+              <IconWhatsApp className="relative w-4 h-4 shrink-0 fill-current" />
+            </span>
+            <span className="relative">
+              {isAccepted
+                ? "Konfirmasi Pendaftaran via WhatsApp"
+                : "Konfirmasi Pembayaran via WhatsApp"}
+            </span>
+          </a>
+        </div>
+
+        <div className="inline-flex items-center justify-center gap-1.5 text-muted-foreground max-w-full px-1">
+          <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-emerald-500" />
+          <p className="text-[clamp(9.5px,2.55vw,12px)] leading-none whitespace-nowrap tracking-tight sm:tracking-normal">
+            {isAccepted
+              ? "Kirim konfirmasi agar informasi jadwal segera diproses."
+              : "Kirim konfirmasi agar verifikasi diproses lebih cepat."}
           </p>
         </div>
       </div>

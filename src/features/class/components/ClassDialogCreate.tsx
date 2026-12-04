@@ -8,6 +8,8 @@ import { Input, NumberInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { MultiSelect, MultiSelectOption } from "@/components/ui/multi-select"
+import { InfoTooltip } from "@/components/ui/tooltip"
+import { IconWhatsApp } from "@/components/icons"
 import { useClassList } from "../hooks/useClassList"
 import { WEEKDAYS, ESSENTIAL_STARTER_SCHEMA } from "../class.constants"
 import { slugify } from "../class.utils"
@@ -24,6 +26,7 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
   const [deskripsi, setDeskripsi] = React.useState("")
   const [biaya, setBiaya] = React.useState(150000)
   const [kapasitas, setKapasitas] = React.useState(30)
+  const [nomorAdmin, setNomorAdmin] = React.useState("")
   const [jadwal, setJadwal] = React.useState<string[]>([])
   const [prerequisiteIds, setPrerequisiteIds] = React.useState<string[]>([])
   const [saving, setSaving] = React.useState(false)
@@ -62,6 +65,7 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
         deskripsi,
         biaya,
         kapasitas,
+        nomorAdmin: nomorAdmin.trim() || null,
         jadwal,
         formSchema: ESSENTIAL_STARTER_SCHEMA,
         aktif: prerequisiteIds.length === 0, // Auto nonaktif jika kelas tingkat lanjut/inherit
@@ -74,6 +78,7 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
       setDeskripsi("")
       setBiaya(150000)
       setKapasitas(30)
+      setNomorAdmin("")
       setJadwal([])
       setPrerequisiteIds([])
       
@@ -88,7 +93,7 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl rounded-2xl border-border/15 bg-card/95 backdrop-blur-md">
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border-border/15 bg-card/95 backdrop-blur-md">
         <form onSubmit={handleSubmit} className="space-y-6">
           <DialogHeader>
             <DialogTitle className="text-foreground font-black text-xl">Buat Kelas Baru</DialogTitle>
@@ -155,6 +160,28 @@ export function ClassDialogCreate({ open, onOpenChange, onSuccess }: ClassDialog
                   min={1}
                 />
               </div>
+            </div>
+
+            {/* Class Admin WhatsApp */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  Nomor WhatsApp Admin Kelas
+                </Label>
+                <InfoTooltip
+                  content="Penerima konfirmasi pendaftaran kelas ini (awali kode 62 tanpa spasi/simbol). Jika dikosongkan, otomatis beralih ke nomor pusat di Pengaturan."
+                />
+              </div>
+              <Input
+                data-testid="input-nomor-admin-kelas"
+                type="tel"
+                inputMode="tel"
+                leftIcon={<IconWhatsApp variant="colored" className="w-4 h-4 shrink-0" />}
+                value={nomorAdmin}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNomorAdmin(e.target.value)}
+                placeholder="Masukkan nomor admin..."
+                className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10 font-mono text-xs font-bold placeholder:font-sans placeholder:font-medium"
+              />
             </div>
 
             {/* Schedule picker */}

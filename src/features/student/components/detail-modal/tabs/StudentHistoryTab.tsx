@@ -5,6 +5,7 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { TabsContent } from "@/components/ui/tabs"
 import { StudentStatusBadge } from "@/components/ui/student-status-badge"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { LoadingSpinner } from "@/components/loading-spinner"
 
 interface StudentHistoryTabProps {
   siswaNis?: string
@@ -104,9 +105,8 @@ export function StudentHistoryTab({
         </div>
 
         {loadingHistory ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-            <span className="text-xs font-semibold">Memuat riwayat studi...</span>
+          <div className="py-12 flex flex-col items-center justify-center">
+            <LoadingSpinner label="Memuat riwayat studi..." size="sm" />
           </div>
         ) : statusHistory.length === 0 ? (
           <div className="p-8 rounded-2xl bg-muted/20 border border-dashed border-border/30 text-center space-y-2">

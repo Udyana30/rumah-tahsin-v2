@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useSession } from "next-auth/react"
 import { Plus, Loader2, Search, FolderGit2, RefreshCw, BookOpen, ArrowUpDown, LayoutGrid, List, Calendar } from "lucide-react"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { useGroups } from "./hooks/useGroups"
 import { GroupCard } from "./components/GroupCard"
 import { GroupListItem } from "./components/GroupListItem"
@@ -14,27 +15,48 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatSchedule } from "@/utils/date-utils"
 import { TactileTabs } from "@/components/ui/tactile-tabs"
 import { Pagination } from "@/components/ui/pagination"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 
 export function GroupListFeature() {
   const { data: session } = useSession()
   const { groups, classes, isLoading, mutate } = useGroups()
   
-  const [search, setSearch] = React.useState("")
-  const [selectedClassId, setSelectedClassId] = React.useState("all")
-  const [selectedPeriodId, setSelectedPeriodId] = React.useState("all")
-  const [quotaFilter, setQuotaFilter] = React.useState("all") // all, available, full
-  const [sortBy, setSortBy] = React.useState("newest") // newest, oldest, most-students, fewest-students, name-asc
   const [createOpen, setCreateOpen] = React.useState(false)
-  const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid")
 
-  // Pagination state (limit options: 30, 60, 90, 120)
-  const [page, setPage] = React.useState(1)
-  const [limit, setLimit] = React.useState(30)
+  // Persisted Filter, Sorting & Pagination States (F-02 SSOT)
+  const { filters, setFilter } = usePersistedFilters({
+    routeKey: "/groups",
+    defaults: {
+      q: "",
+      classId: "all",
+      periodId: "all",
+      quota: "all",
+      sort: "newest",
+      view: "grid",
+      page: 1,
+      limit: 30,
+    },
+    pageKey: "page",
+    preservePageKeys: ["view"],
+  })
 
-  // Reset page to 1 when filters or sorting change
-  React.useEffect(() => {
-    setPage(1)
-  }, [search, selectedClassId, selectedPeriodId, quotaFilter, sortBy])
+  const search = filters.q
+  const selectedClassId = filters.classId
+  const selectedPeriodId = filters.periodId
+  const quotaFilter = filters.quota
+  const sortBy = filters.sort
+  const viewMode: "grid" | "list" = filters.view === "list" ? "list" : "grid"
+  const page = filters.page
+  const limit = filters.limit
+
+  const setSearch = React.useCallback((v: string) => setFilter("q", v), [setFilter])
+  const setSelectedClassId = React.useCallback((v: string) => setFilter("classId", v), [setFilter])
+  const setSelectedPeriodId = React.useCallback((v: string) => setFilter("periodId", v), [setFilter])
+  const setQuotaFilter = React.useCallback((v: string) => setFilter("quota", v), [setFilter])
+  const setSortBy = React.useCallback((v: string) => setFilter("sort", v), [setFilter])
+  const setViewMode = React.useCallback((v: "grid" | "list") => setFilter("view", v), [setFilter])
+  const setPage = React.useCallback((v: number) => setFilter("page", v), [setFilter])
+  const setLimit = React.useCallback((v: number) => setFilter("limit", v), [setFilter])
 
   const user = session?.user
   const canManageGroup = user?.role === "master_admin" || user?.role === "admin"
@@ -287,11 +309,8 @@ export function GroupListFeature() {
 
       {/* Grid List */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-32 space-y-4">
-          <Loader2 className="w-10 h-10 text-primary animate-spin" />
-          <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
-            Memuat Kelompok Belajar
-          </div>
+        <div className="flex flex-col items-center justify-center py-32">
+          <LoadingSpinner label="Memuat Kelompok Belajar..." size="md" />
         </div>
       ) : (
         <>

@@ -14,6 +14,7 @@ export function useFileUpload({
   loading = false,
   showProgress = true,
   initialUrl,
+  resetKey,
   onFilesSelected
 }: FileUploadProps) {
   const [dragActive, setDragActive] = React.useState(false)
@@ -25,6 +26,27 @@ export function useFileUpload({
   const [isCompressing, setIsCompressing] = React.useState(false)
   const [uploadComplete, setUploadComplete] = React.useState(false)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
+  const uploadIntervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (uploadIntervalRef.current) {
+        clearInterval(uploadIntervalRef.current)
+      }
+    }
+  }, [])
+
+  // Reset internal selection state when parent switches entity (e.g., student/payment reset)
+  React.useEffect(() => {
+    if (resetKey === undefined) return
+    setFiles([])
+    setUploadComplete(false)
+    setUploadProgress(0)
+    setUploading(false)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+  }, [resetKey])
 
   // Generate object URL safely for thumbnail preview or use initialUrl
   React.useEffect(() => {
@@ -59,9 +81,16 @@ export function useFileUpload({
     try {
       for (let i = 0; i < newFiles.length; i++) {
         const file = newFiles[i]
-        
+        const lowerName = file.name.toLowerCase()
+        const ext = lowerName.split(".").pop() || ""
+        const imageExtensions = ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "jfif", "bmp"]
+
         const isPdfAllowed = accept ? (accept.includes("pdf") || accept.includes("application/pdf")) : false
-        const isValidType = file.type.startsWith("image/") || (isPdfAllowed && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")))
+        const isImageByMime = file.type.startsWith("image/")
+        // Android file managers / iOS share sheets sometimes omit MIME type (file.type === "")
+        const isImageByExt = !file.type && imageExtensions.includes(ext)
+        const isValidPdf = isPdfAllowed && (file.type === "application/pdf" || lowerName.endsWith(".pdf"))
+        const isValidType = isImageByMime || isImageByExt || isValidPdf
         if (!isValidType) {
           toast.error(`Format berkas ${file.name} tidak sesuai. Hanya ${isPdfAllowed ? "gambar (JPG, PNG, WebP) atau berkas PDF" : "gambar (JPG, PNG, WebP)"} yang diperbolehkan.`)
           continue
@@ -98,14 +127,20 @@ export function useFileUpload({
   }
 
   const simulateUpload = () => {
+    if (uploadIntervalRef.current) {
+      clearInterval(uploadIntervalRef.current)
+    }
     setUploading(true)
     setUploadComplete(false)
     setUploadProgress(0)
     
-    const interval = setInterval(() => {
+    uploadIntervalRef.current = setInterval(() => {
       setUploadProgress((prev) => {
         if (prev >= 100) {
-          clearInterval(interval)
+          if (uploadIntervalRef.current) {
+            clearInterval(uploadIntervalRef.current)
+            uploadIntervalRef.current = null
+          }
           setUploading(false)
           setUploadComplete(true)
           return 100

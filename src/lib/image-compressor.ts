@@ -17,7 +17,7 @@ function replaceFileExtension(filename: string, mimeType: string): string {
 }
 
 function renderAndCompress(
-  img: HTMLImageElement,
+  img: CanvasImageSource,
   targetWidth: number,
   targetHeight: number,
   mimeType: string,
@@ -89,7 +89,14 @@ export async function compressImageFile(
   maxSizeBytes: number,
   options?: CompressImageOptions
 ): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") {
+  const isImageByMime = file.type.startsWith("image/")
+  const isImageByExt =
+    !file.type && /\.(jpe?g|png|webp|bmp|heic|heif|jfif)$/i.test(file.name)
+  if (
+    (!isImageByMime && !isImageByExt) ||
+    file.type === "image/gif" ||
+    file.type === "image/svg+xml"
+  ) {
     return file
   }
   if (file.size <= maxSizeBytes) {
@@ -99,17 +106,27 @@ export async function compressImageFile(
   const maxDimension = options?.maxDimension ?? 1280
   const initialQuality = options?.initialQuality ?? 0.84
   const minQuality = options?.minQuality ?? 0.38
-  const timeoutMs = options?.timeoutMs ?? 15_000
+  const timeoutMs = options?.timeoutMs ?? 8_000
 
   return new Promise((resolve) => {
     let settled = false
-    const objectUrl = URL.createObjectURL(file)
+    let objectUrl: string | null = null
+    let activeBitmap: ImageBitmap | null = null
 
     const finish = (result: File) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      URL.revokeObjectURL(objectUrl)
+      if (activeBitmap) {
+        try {
+          activeBitmap.close()
+        } catch {}
+        activeBitmap = null
+      }
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl)
+        objectUrl = null
+      }
       resolve(result)
     }
 
@@ -117,77 +134,110 @@ export async function compressImageFile(
       finish(file)
     }, timeoutMs)
 
-    const img = new Image()
+    const compressSource = async (
+      source: CanvasImageSource,
+      srcWidth: number,
+      srcHeight: number
+    ) => {
+      let width = srcWidth
+      let height = srcHeight
 
-    img.onload = async () => {
-      try {
-        let width = img.naturalWidth || img.width
-        let height = img.naturalHeight || img.height
+      if (width <= 0 || height <= 0) {
+        finish(file)
+        return
+      }
 
-        if (width <= 0 || height <= 0) {
-          finish(file)
-          return
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width)
+          width = maxDimension
+        } else {
+          width = Math.round((width * maxDimension) / height)
+          height = maxDimension
         }
+      }
 
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width)
-            width = maxDimension
-          } else {
-            width = Math.round((width * maxDimension) / height)
-            height = maxDimension
-          }
-        }
+      // Convert PNG/BMP/HEIC-decoded images to JPEG for strong compression
+      const mimeType =
+        file.type === "image/webp" ? "image/webp" : "image/jpeg"
 
-        // Convert PNG/BMP/HEIC-decoded images to JPEG for strong compression
-        const mimeType =
-          file.type === "image/webp" ? "image/webp" : "image/jpeg"
+      let result = await renderAndCompress(
+        source,
+        width,
+        height,
+        mimeType,
+        initialQuality,
+        minQuality,
+        maxSizeBytes,
+        file.name
+      )
 
-        let result = await renderAndCompress(
-          img,
-          width,
-          height,
+      // Second pass downscale if image is still noticeably above target size
+      if (
+        result &&
+        result.size > maxSizeBytes &&
+        (width > 960 || height > 960)
+      ) {
+        const fallbackMax = 960
+        const scale = fallbackMax / Math.max(width, height)
+        const smaller = await renderAndCompress(
+          source,
+          Math.round(width * scale),
+          Math.round(height * scale),
           mimeType,
-          initialQuality,
-          minQuality,
+          0.72,
+          0.35,
           maxSizeBytes,
           file.name
         )
-
-        // Second pass downscale if image is still noticeably above target size
-        if (
-          result &&
-          result.size > maxSizeBytes &&
-          (width > 960 || height > 960)
-        ) {
-          const fallbackMax = 960
-          const scale = fallbackMax / Math.max(width, height)
-          const smaller = await renderAndCompress(
-            img,
-            Math.round(width * scale),
-            Math.round(height * scale),
-            mimeType,
-            0.72,
-            0.35,
-            maxSizeBytes,
-            file.name
-          )
-          if (smaller && smaller.size < result.size) {
-            result = smaller
-          }
+        if (smaller && smaller.size < result.size) {
+          result = smaller
         }
+      }
 
-        if (result && result.size < file.size) {
-          finish(result)
-        } else {
-          finish(file)
-        }
-      } catch {
+      if (result && result.size < file.size) {
+        finish(result)
+      } else {
         finish(file)
       }
     }
 
-    img.onerror = () => finish(file)
-    img.src = objectUrl
+    const runWithHtmlImage = () => {
+      objectUrl = URL.createObjectURL(file)
+      const img = new Image()
+      img.onload = async () => {
+        try {
+          await compressSource(
+            img,
+            img.naturalWidth || img.width,
+            img.naturalHeight || img.height
+          )
+        } catch {
+          finish(file)
+        }
+      }
+      img.onerror = () => finish(file)
+      img.src = objectUrl
+    }
+
+    // Prefer createImageBitmap (memory-safe & EXIF-aware on modern Android/iOS browsers)
+    if (typeof createImageBitmap === "function") {
+      createImageBitmap(file)
+        .then(async (bitmap) => {
+          if (settled) {
+            try {
+              bitmap.close()
+            } catch {}
+            return
+          }
+          activeBitmap = bitmap
+          await compressSource(bitmap, bitmap.width, bitmap.height)
+        })
+        .catch(() => {
+          if (!settled) runWithHtmlImage()
+        })
+    } else {
+      runWithHtmlImage()
+    }
   })
 }

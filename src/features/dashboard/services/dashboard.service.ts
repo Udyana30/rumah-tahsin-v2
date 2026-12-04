@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { getMonthIndex, INDO_MONTHS_SHORT } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
+import { computeMonthlyGraduationDropoutStats } from "../utils/retention-stats"
 
 export class DashboardService {
   private static getMonthIndex(bulanStr: string): number {
@@ -56,7 +57,7 @@ export class DashboardService {
             }
           },
           riwayatStudi: {
-            orderBy: { tanggalMulai: "desc" }
+            orderBy: [{ tanggalMulai: "desc" }, { createdAt: "desc" }]
           }
         }
       }),
@@ -427,6 +428,9 @@ export class DashboardService {
       }
     })
 
+    // Admin Specific: Monthly Graduation (Lulus) & Dropout (Keluar) by effective event date in targetYear
+    const rekapKelulusanPeriode = computeMonthlyGraduationDropoutStats(allSiswa, targetYear, now)
+
     // Admin Specific: 10 Newest registrants
     const pendaftarTerbaruList = rawPendaftarTerbaru.map((p) => {
       const fData = (p.formData as any) || {}
@@ -488,6 +492,7 @@ export class DashboardService {
       pendaftarBelumKelompokTotal,
       pendaftarBelumKelompokClasses,
       rekapPendaftaranPeriode,
+      rekapKelulusanPeriode,
       pendaftarTerbaruList,
       marketingAttribution,
       verifikasiSPP: verifikasiSppCount,

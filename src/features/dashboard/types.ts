@@ -46,6 +46,15 @@ export interface RekapPendaftaranPeriode {
   trendPercent: number // percentage change compared to previous period (+/-)
 }
 
+export interface RekapKelulusanPeriode {
+  bulanIndex: number
+  bulan: string
+  bulanNama: string
+  tahun: number
+  lulus: number
+  keluar: number
+}
+
 export interface PendaftarTerbaru {
   id: string
   nama: string
@@ -77,6 +86,7 @@ export interface DashboardStats {
   pendaftarBelumKelompokTotal?: number
   pendaftarBelumKelompokClasses?: PendaftarBelumKelompokClass[]
   rekapPendaftaranPeriode?: RekapPendaftaranPeriode[]
+  rekapKelulusanPeriode?: RekapKelulusanPeriode[]
   pendaftarTerbaruList?: PendaftarTerbaru[]
   marketingAttribution?: MarketingAttributionItem[]
   verifikasiSPP: number

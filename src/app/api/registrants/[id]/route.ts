@@ -46,3 +46,32 @@ export async function DELETE(
     return NextResponse.json({ detail: error.message || "Internal server error" }, { status: 400 })
   }
 }
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session || !session.user) {
+      return NextResponse.json({ detail: "Sesi habis, silakan login ulang" }, { status: 401 })
+    }
+
+    if (session.user.role !== "admin" && session.user.role !== "bendahara" && session.user.role !== "master_admin") {
+      return NextResponse.json({ detail: "Akses ditolak" }, { status: 403 })
+    }
+
+    const { id } = await params
+    const body = await req.json()
+    const nextFormData = body?.formData
+    if (!nextFormData || typeof nextFormData !== "object" || Array.isArray(nextFormData)) {
+      return NextResponse.json({ detail: "Payload formData tidak valid" }, { status: 400 })
+    }
+
+    const updated = await RegistrationService.updatePendaftarFormData(id, nextFormData)
+    return NextResponse.json({ ok: true, data: updated })
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Internal server error"
+    return NextResponse.json({ detail: message }, { status: 400 })
+  }
+}

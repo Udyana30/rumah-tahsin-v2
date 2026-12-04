@@ -5,7 +5,7 @@ import { Calendar, UserRoundX, Info } from "lucide-react"
 import { StudentPaymentStatusResponse } from "../types/spp.types"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { INDO_MONTHS_SHORT } from "@/utils/date-utils"
+import { INDO_MONTHS_SHORT, parseFlexibleDate } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 
 const currentYear = new Date().getFullYear()
@@ -24,9 +24,8 @@ function isBeforeRegistration(
   targetYear: number,
   monthIndex: number
 ): boolean {
-  if (!tanggalDaftarInput) return false
-  const d = new Date(tanggalDaftarInput)
-  if (isNaN(d.getTime())) return false
+  const d = parseFlexibleDate(tanggalDaftarInput)
+  if (!d) return false
 
   const regYear = d.getFullYear()
   const regMonth = d.getMonth()
@@ -37,9 +36,8 @@ function isBeforeRegistration(
 }
 
 function formatRegisterMonthYear(tanggalDaftarInput: string | null | undefined): string {
-  if (!tanggalDaftarInput) return "—"
-  const d = new Date(tanggalDaftarInput)
-  if (isNaN(d.getTime())) return "—"
+  const d = parseFlexibleDate(tanggalDaftarInput)
+  if (!d) return "—"
   const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
   return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }

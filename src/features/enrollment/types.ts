@@ -28,6 +28,7 @@ export interface PublicKelas {
   jadwal: string[]
   bannerUrl: string
   instruksi: string
+  nomorAdmin?: string | null
   formSchema: FormFieldSchema[]
   gambarUrls: string[]
   rekening: PublicRekening[]

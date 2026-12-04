@@ -3,17 +3,24 @@
 import * as React from "react"
 import { useSession } from "next-auth/react"
 import { Plus, Loader2, Search, GraduationCap } from "lucide-react"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { useClassList } from "./hooks/useClassList"
 import { ClassCard } from "./components/ClassCard"
 import { ClassDialogCreate } from "./components/ClassDialogCreate"
 import { RekeningDialog } from "./components/RekeningDialog"
 import { FilterSearchInput } from "@/components/ui/filter-controls"
 import { Button } from "@/components/ui/button"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 
 export function ClassListFeature() {
   const { data: session } = useSession()
   const { classes, isLoading, mutate } = useClassList()
-  const [search, setSearch] = React.useState("")
+  const { filters, setFilter } = usePersistedFilters({
+    routeKey: "/classes",
+    defaults: { q: "" },
+  })
+  const search = filters.q
+  const setSearch = React.useCallback((v: string) => setFilter("q", v), [setFilter])
   const [createOpen, setCreateOpen] = React.useState(false)
   const [rekeningOpen, setRekeningOpen] = React.useState(false)
 
@@ -65,11 +72,8 @@ export function ClassListFeature() {
 
       {/* Grid Content */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-32 space-y-4">
-          <Loader2 className="w-10 h-10 text-primary animate-spin" />
-          <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
-            Memuat Daftar Kelas
-          </div>
+        <div className="flex flex-col items-center justify-center py-32">
+          <LoadingSpinner label="Memuat Daftar Kelas..." size="md" />
         </div>
       ) : (
         <>

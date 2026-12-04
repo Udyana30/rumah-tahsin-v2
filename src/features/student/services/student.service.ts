@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { StatusSiswa, Gender, Role } from "@prisma/client"
 import bcrypt from "bcryptjs"
 import { getMonthIndex, formatDateIndo } from "@/utils/date-utils"
+import { StudentStatusService } from "./student-status.service"
 
 export class StudentService {
   private static parseTanggalDaftar(dateStr: string | null | undefined): Date {
@@ -39,9 +40,14 @@ export class StudentService {
 
     const whereClause: any = {}
 
-    // Status filter
+    // Status filter (validasi terhadap enum StatusSiswa agar tidak melempar Prisma error 500)
     if (filters.status && filters.status !== "all" && filters.status !== "semua") {
-      whereClause.status = filters.status as StatusSiswa
+      const validStatuses = Object.values(StatusSiswa) as string[]
+      if (validStatuses.includes(filters.status)) {
+        whereClause.status = filters.status as StatusSiswa
+      } else {
+        whereClause.nis = "__invalid_status__"
+      }
     }
 
     // Kelas filter (supports kelasId or legacy kelas name)
@@ -464,10 +470,15 @@ export class StudentService {
       throw new Error("Status tidak valid")
     }
 
-    await prisma.siswa.update({
-      where: { nis },
-      data: { status: status as StatusSiswa }
-    })
+    if (student.status !== status) {
+      await StudentStatusService.createStatusTransition({
+        siswaNis: nis,
+        status: status as StatusSiswa,
+        tanggalMulai: new Date(),
+        alasan: "Pembaruan status santri",
+        approvedBy: "Admin Sistem"
+      })
+    }
 
     return { ok: true }
   }

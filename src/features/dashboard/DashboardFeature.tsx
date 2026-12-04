@@ -11,6 +11,7 @@ import { FinancialRecapChart } from "./components/FinancialRecapChart"
 import { SppStatusChart } from "./components/SppStatusChart"
 import { PemantauanSppTable } from "./components/PemantauanSppTable"
 import { RegistrationPeriodChart } from "./components/RegistrationPeriodChart"
+import { GraduationDropoutChart } from "./components/GraduationDropoutChart"
 import { RecentRegistrantsCard } from "./components/RecentRegistrantsCard"
 import { MarketingSummaryCard } from "./components/MarketingSummaryCard"
 import { INDO_MONTHS_SHORT } from "@/utils/date-utils"
@@ -100,8 +101,14 @@ export function DashboardFeature() {
               <MarketingSummaryCard data={stats.marketingAttribution} />
             </div>
 
-            {/* Row 2: 10 Pendaftar Terbaru di bawah dalam 1 kolom penuh */}
-            <RecentRegistrantsCard data={stats.pendaftarTerbaruList} />
+            {/* Row 2: Rekapitulasi Kelulusan & Santri Keluar di kiri, 10 Pendaftar Terbaru di kanan */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+              <GraduationDropoutChart
+                data={stats.rekapKelulusanPeriode}
+                selectedYear={selectedYear}
+              />
+              <RecentRegistrantsCard data={stats.pendaftarTerbaruList} />
+            </div>
           </div>
         )}
 

@@ -2,14 +2,16 @@
 
 import * as React from "react"
 import axios from "axios"
-import { Loader2, AlertCircle, Search, CheckCircle2, GitFork } from "lucide-react"
+import { Loader2, AlertCircle, CheckCircle2, GitFork, MapPin, Mail } from "lucide-react"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter, DialogHeader } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { FilterSearchInput } from "@/components/ui/filter-controls"
 import { Label } from "@/components/ui/label"
+import { LoadingSpinner } from "@/components/loading-spinner"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
+import { previewNisSequence } from "@/utils/nis-format"
+import { extractCandidateThirdInfo, extractRegistrantName } from "@/features/registration/utils/status-utils"
 
 interface GroupDialogAssignCandidateProps {
   open: boolean
@@ -18,6 +20,7 @@ interface GroupDialogAssignCandidateProps {
   kelasId: string
   kelasNama: string
   prefixNis?: string
+  lastSeq?: number
   onSuccess: () => void
 }
 
@@ -28,6 +31,7 @@ export function GroupDialogAssignCandidate({
   kelasId,
   kelasNama,
   prefixNis,
+  lastSeq = 1,
   onSuccess
 }: GroupDialogAssignCandidateProps) {
   const [candidates, setCandidates] = React.useState<any[]>([])
@@ -53,8 +57,10 @@ export function GroupDialogAssignCandidate({
         const prereqIds = prereqs.map((p: any) => p.id)
 
         // Fetch all active & graduated students
-        const studentsRes = await axios.get<any[]>("/api/students")
-        const allStudents = studentsRes.data || []
+        const studentsRes = await axios.get<any>("/api/students?limit=5000")
+        const allStudents: any[] = Array.isArray(studentsRes.data)
+          ? studentsRes.data
+          : (studentsRes.data?.data || [])
 
         // Filter eligible students: status Aktif or Lulus, belongs to at least one prerequisite class, and not already in this group
         const eligible = allStudents.filter((s) => {
@@ -68,11 +74,18 @@ export function GroupDialogAssignCandidate({
           eligible.map((s) => ({
             id: s.nis,
             nis: s.nis,
+            nomor_pendaftaran: s.nis,
             nama: s.nama,
             jenisKelamin: s.jenisKelamin,
             kelasNama: s.kelas,
             status: s.status,
-            formData: { nama: s.nama, jenisKelamin: s.jenisKelamin }
+            alamat: s.alamat || "",
+            formData: {
+              ...(s.formData && typeof s.formData === "object" ? s.formData : {}),
+              nama: s.nama,
+              jenisKelamin: s.jenisKelamin,
+              alamat: s.alamat || ""
+            }
           }))
         )
       } else {
@@ -134,12 +147,17 @@ export function GroupDialogAssignCandidate({
     }
   }
 
-  // Filter candidates based on search
+  // Filter candidates based on search (nama, nomor pendaftaran / NIS, dan alamat / email)
   const filteredCandidates = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return candidates
+
     return candidates.filter((c) => {
-      const name = c.nama || (c.formData && Object.entries(c.formData).find(([k]) => k.toLowerCase().includes("nama"))?.[1]) || ""
-      const candName = String(name).toLowerCase()
-      return candName.includes(searchQuery.toLowerCase()) || String(c.id).toLowerCase().includes(searchQuery.toLowerCase())
+      const candName = extractRegistrantName(c).toLowerCase()
+      const candCode = String(c.nomor_pendaftaran || c.nis || c.id || "").toLowerCase()
+      const thirdInfo = extractCandidateThirdInfo(c)
+      const thirdVal = thirdInfo ? thirdInfo.value.toLowerCase() : ""
+      return candName.includes(q) || candCode.includes(q) || thirdVal.includes(q)
     })
   }, [candidates, searchQuery])
 
@@ -198,7 +216,7 @@ export function GroupDialogAssignCandidate({
 
             {loadingCandidates ? (
               <div className="flex justify-center py-6">
-                <Loader2 className="w-6 h-6 text-primary animate-spin" />
+                <LoadingSpinner label="Memuat Calon Siswa..." size="sm" />
               </div>
             ) : candidates.length === 0 ? (
               <div className="text-xs text-amber-600 bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-xl font-bold flex items-start gap-2">
@@ -214,7 +232,7 @@ export function GroupDialogAssignCandidate({
                 <FilterSearchInput
                   value={searchQuery}
                   onValueChange={setSearchQuery}
-                  placeholder={isAdvancedClass ? "Cari nama atau NIS siswa..." : "Cari nama calon siswa..."}
+                  placeholder={isAdvancedClass ? "Cari nama, NIS, atau alamat..." : "Cari nama, no. pendaftaran, atau alamat..."}
                   containerClassName="w-full"
                 />
 
@@ -238,16 +256,19 @@ export function GroupDialogAssignCandidate({
                     <p className="text-xs text-muted-foreground italic text-center py-4">Tidak ada siswa yang cocok.</p>
                   ) : (
                     filteredCandidates.map((c) => {
-                      const nameField = c.nama || (c.formData && Object.entries(c.formData).find(([k]) => k.toLowerCase().includes("nama"))?.[1])
-                      const candName = nameField ? String(nameField) : `Siswa ${c.id}`
+                      const rawName = extractRegistrantName(c)
+                      const candName = rawName !== "—" ? rawName : `Siswa ${c.id}`
+                      const candCode = String(c.nis || c.nomor_pendaftaran || c.id)
+                      const thirdInfo = extractCandidateThirdInfo(c)
                       const genderField = c.jenisKelamin || (c.formData && Object.entries(c.formData).find(([k]) => k.toLowerCase().includes("kelamin") || k.toLowerCase().includes("gender"))?.[1])
                       const candGender = genderField ? String(genderField) : ""
 
                       return (
-                        <div key={c.id} className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-foreground/5 transition-colors">
+                        <div key={c.id} className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-foreground/5 transition-colors">
                           <Checkbox
                             id={`cand-${c.id}`}
                             checked={selectedPids.includes(c.id)}
+                            className="mt-0.5 shrink-0"
                             onCheckedChange={() => {
                               if (selectedPids.includes(c.id)) {
                                 setSelectedPids(selectedPids.filter((id) => id !== c.id))
@@ -256,18 +277,26 @@ export function GroupDialogAssignCandidate({
                               }
                             }}
                           />
-                          <Label htmlFor={`cand-${c.id}`} className="flex-1 flex justify-between items-center text-xs cursor-pointer select-none">
-                            <div className="flex flex-col">
-                              <span className="font-extrabold text-foreground">{candName}</span>
-                              {c.status && (
-                                <span className="text-[10px] text-muted-foreground">
-                                  Status: <span className="font-bold text-primary">{c.status}</span>
+                          <Label htmlFor={`cand-${c.id}`} className="flex-1 flex justify-between items-center gap-3 text-xs cursor-pointer select-none min-w-0">
+                            <div className="flex flex-col min-w-0 space-y-0.5">
+                              <span className="font-extrabold text-foreground leading-snug break-words">{candName}</span>
+                              <span className="text-[11px] font-mono font-semibold text-muted-foreground leading-tight">
+                                {candCode}
+                              </span>
+                              {thirdInfo && (
+                                <span className="inline-flex items-start gap-1 text-[10px] text-muted-foreground/85 leading-tight pt-0.5">
+                                  {thirdInfo.type === "alamat" ? (
+                                    <MapPin className="w-3 h-3 shrink-0 mt-[1px] text-primary/70" />
+                                  ) : (
+                                    <Mail className="w-3 h-3 shrink-0 mt-[1px] text-primary/70" />
+                                  )}
+                                  <span className="break-words line-clamp-2">{thirdInfo.value}</span>
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center shrink-0">
                               {candGender && (
-                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                                <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
                                   candGender.toLowerCase().startsWith("p") 
                                     ? "bg-pink-500/10 text-pink-500 border border-pink-500/20" 
                                     : "bg-blue-500/10 text-blue-500 border border-blue-500/20"
@@ -275,7 +304,6 @@ export function GroupDialogAssignCandidate({
                                   {candGender.toLowerCase().startsWith("p") ? "Perempuan" : "Laki-laki"}
                                 </span>
                               )}
-                              <span className="text-[10px] font-mono text-muted-foreground font-bold">{c.nis || c.id.split("-").pop()}</span>
                             </div>
                           </Label>
                         </div>
@@ -293,9 +321,16 @@ export function GroupDialogAssignCandidate({
                 <CheckCircle2 className="w-4 h-4 text-green-600" />
                 <span>Informasi Rilis NIS</span>
               </div>
-              <p className="text-[11px] leading-relaxed">
-                Setiap siswa yang dipilih akan otomatis dibuat aktif dan mendapatkan NIS baru berdasarkan sequence terakhir kelompok: <strong>{prefixNis || `RT-${new Date().getFullYear()}-`}</strong>.
-              </p>
+              {(() => {
+                const nisPreview = previewNisSequence(prefixNis, lastSeq)
+                return (
+                  <p className="text-[11px] leading-relaxed">
+                    Setiap siswa yang dipilih akan otomatis dibuat aktif dan mendapatkan NIS baru secara berurutan mulai dari:{" "}
+                    <strong className="font-mono text-foreground">{nisPreview.current}</strong>,{" "}
+                    <strong className="font-mono text-foreground">{nisPreview.next}</strong>, ...
+                  </p>
+                )
+              })()}
             </div>
           )}
         </div>

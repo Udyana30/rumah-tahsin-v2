@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Progress } from "@/components/ui/progress"
@@ -31,9 +32,11 @@ export function FileUpload({
   initialFilename,
   disabled = false,
   fieldLabel,
+  resetKey,
   onFilesSelected,
   ...props
 }: FileUploadProps) {
+  const inputId = React.useId()
   const {
     dragActive,
     files,
@@ -59,6 +62,7 @@ export function FileUpload({
     loading: loading || disabled,
     showProgress,
     initialUrl,
+    resetKey,
     onFilesSelected
   })
 
@@ -72,47 +76,61 @@ export function FileUpload({
   }
 
   const hasUploadedFile = (files.length > 0 || !!previewUrl) && !multiple
+  const isBlocked = loading || disabled || isCompressing
 
   return (
-    <div className={cn("flex flex-col gap-4 w-full", className)} {...props}>
+    <div className={cn("relative flex flex-col gap-4 w-full", className)} {...props}>
       <input
+        id={inputId}
         ref={fileInputRef}
         type="file"
-        className="hidden"
+        className="sr-only"
         multiple={multiple}
         accept={accept}
         onChange={handleChange}
-        disabled={loading || disabled || isCompressing}
+        disabled={isBlocked}
       />
       
-      {/* Drop Zone / Preview Card Container */}
-      <div
-        onDragEnter={handleDrag}
-        onDragOver={handleDrag}
-        onDragLeave={handleDrag}
-        onDrop={handleDrop}
-        onClick={hasUploadedFile || disabled ? undefined : onButtonClick}
-        className={cn(
-          hasUploadedFile
-            ? "border border-emerald-500/40 bg-card rounded-2xl p-4 sm:p-5 shadow-xs transition-all w-full text-left min-h-0 cursor-default"
-            : "border-2 border-dashed border-border/80 bg-input/40 shadow-inset rounded-2xl p-6 flex flex-col items-center justify-center transition-all duration-200 text-center select-none min-h-[245px]",
-          dragActive ? "border-primary bg-input/80 scale-[1.01]" : hasUploadedFile ? "hover:border-emerald-500/60" : "hover:bg-input/60 cursor-pointer",
-          (loading || disabled || isCompressing) && "opacity-60 cursor-not-allowed",
-          dropzoneClassName
-        )}
-      >
-        {hasUploadedFile ? (
+      {/* Drop Zone / Preview Card Container (Native label for reliable mobile & WebView trigger) */}
+      {hasUploadedFile ? (
+        <div
+          onDragEnter={handleDrag}
+          onDragOver={handleDrag}
+          onDragLeave={handleDrag}
+          onDrop={handleDrop}
+          className={cn(
+            "border border-emerald-500/40 bg-card rounded-2xl p-4 sm:p-5 shadow-xs transition-all w-full text-left min-h-0 cursor-default",
+            dragActive ? "border-primary bg-input/80 scale-[1.01]" : "hover:border-emerald-500/60",
+            isBlocked && "opacity-60 cursor-not-allowed",
+            dropzoneClassName
+          )}
+        >
           <UploadedItemPreview
             file={files[0]}
             previewUrl={previewUrl}
             initialFilename={initialFilename}
             fieldLabel={fieldLabel}
             formatBytes={formatBytes}
-            disabled={disabled}
+            disabled={isBlocked}
+            inputId={inputId}
             onOpenModal={() => setIsModalOpen(true)}
             onReuploadClick={onButtonClick}
           />
-        ) : (
+        </div>
+      ) : (
+        <label
+          htmlFor={isBlocked ? undefined : inputId}
+          onDragEnter={handleDrag}
+          onDragOver={handleDrag}
+          onDragLeave={handleDrag}
+          onDrop={handleDrop}
+          className={cn(
+            "border-2 border-dashed border-border/80 bg-input/40 shadow-inset rounded-2xl p-6 flex flex-col items-center justify-center transition-all duration-200 text-center select-none min-h-[245px]",
+            dragActive ? "border-primary bg-input/80 scale-[1.01]" : "hover:bg-input/60 cursor-pointer",
+            isBlocked && "opacity-60 cursor-not-allowed",
+            dropzoneClassName
+          )}
+        >
           <FileDropzonePlaceholder
             loading={loading}
             isCompressing={isCompressing}
@@ -122,8 +140,8 @@ export function FileUpload({
             labelClassName={labelClassName}
             descriptionClassName={descriptionClassName}
           />
-        )}
-      </div>
+        </label>
+      )}
 
       {/* Progress & Uploading State */}
       {showProgress && uploading && (

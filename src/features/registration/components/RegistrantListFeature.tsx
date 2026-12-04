@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
+import axios from "axios"
 import { RefreshCw, Printer } from "lucide-react"
+import { toast } from "sonner"
 import { useRegistrants } from "../hooks/useRegistrants"
 import { useRegistrantFilters } from "../hooks/useRegistrantFilters"
 import { Button } from "@/components/ui/button"
@@ -10,10 +12,12 @@ import { RegistrantStatsCards } from "./RegistrantStatsCards"
 import { RegistrantPrintDialog } from "./RegistrantPrintDialog"
 import { RegistrantFilterToolbar } from "./list/RegistrantFilterToolbar"
 import { RegistrantTable } from "./list/RegistrantTable"
+import { RegistrantEditDialog } from "./details/RegistrantEditDialog"
 import { Pagination } from "@/components/ui/pagination"
+import { Registrant } from "../types"
 
 export function RegistrantListFeature() {
-  const { registrants, classes, periodes, isLoading, mutate } = useRegistrants()
+  const { registrants, classes, periodes, isLoading, updateRegistrantFormData, mutate } = useRegistrants()
 
   const filterProps = useRegistrantFilters({
     registrants,
@@ -23,6 +27,41 @@ export function RegistrantListFeature() {
 
   // Print modal state
   const [showPrintModal, setShowPrintModal] = React.useState(false)
+
+  // Lazy edit modal state (hanya fetch detail satu pendaftar saat tombol Edit diklik)
+  const [editingTarget, setEditingTarget] = React.useState<Registrant | null>(null)
+  const [loadingEditId, setLoadingEditId] = React.useState<string | null>(null)
+  const [savingEdit, setSavingEdit] = React.useState(false)
+
+  const handleOpenEdit = React.useCallback(async (row: Registrant) => {
+    setLoadingEditId(row.id)
+    try {
+      const res = await axios.get<Registrant>(`/api/registrants/${row.id}`)
+      setEditingTarget(res.data)
+    } catch {
+      toast.error("Gagal memuat data formulir pendaftar")
+    } finally {
+      setLoadingEditId(null)
+    }
+  }, [])
+
+  const handleSaveEdit = React.useCallback(
+    async (nextFormData: Record<string, unknown>) => {
+      if (!editingTarget) return
+      setSavingEdit(true)
+      try {
+        await updateRegistrantFormData(editingTarget.id, nextFormData)
+        toast.success("Data formulir pendaftar berhasil diperbarui!")
+        setEditingTarget(null)
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Gagal memperbarui data formulir"
+        toast.error(message)
+      } finally {
+        setSavingEdit(false)
+      }
+    },
+    [editingTarget, updateRegistrantFormData]
+  )
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -99,7 +138,11 @@ export function RegistrantListFeature() {
             </div>
 
             {/* Registrants Table */}
-            <RegistrantTable registrants={filterProps.paginatedRegistrants} />
+            <RegistrantTable
+              registrants={filterProps.paginatedRegistrants}
+              onEdit={handleOpenEdit}
+              editingRegistrantId={loadingEditId}
+            />
 
             {/* Pagination Controls */}
             {filterProps.filteredAndSortedRegistrants.length > 0 && (
@@ -127,6 +170,21 @@ export function RegistrantListFeature() {
         periodes={filterProps.safePeriodes}
         mutate={mutate}
       />
+
+      {/* Lazy Edit Formulir Modal (F-10) */}
+      {editingTarget && (
+        <RegistrantEditDialog
+          key={editingTarget.id}
+          open={!!editingTarget}
+          onOpenChange={(open) => {
+            if (!open) setEditingTarget(null)
+          }}
+          registrant={editingTarget}
+          classes={filterProps.safeClasses}
+          onSubmit={handleSaveEdit}
+          loading={savingEdit}
+        />
+      )}
     </div>
   )
 }

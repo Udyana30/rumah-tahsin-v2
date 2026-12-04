@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Trash2, ImageOff, AlertCircle, ZoomIn } from "lucide-react"
+import { Trash2, ImageOff, AlertCircle, ZoomIn, RefreshCw } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { resolveImageUrl } from "@/lib/image-utils"
+import { resolveImageUrl, stripApiFilesPrefix } from "@/lib/image-utils"
 import { ImagePreviewModal } from "./image-preview-modal"
 
 type ImageStatus = "loading" | "loaded" | "error"
@@ -35,31 +35,78 @@ export function ImageCard({
   enablePreview = false,
   imageFit = "cover",
 }: ImageCardProps) {
-  const [status, setStatus] = React.useState<ImageStatus>("loading")
+  const sourceKey = `${src}|${timestamp ?? ""}`
+  const [retryState, setRetryState] = React.useState<{ key: string; step: number; nonce: number }>({
+    key: sourceKey,
+    step: 0,
+    nonce: 0,
+  })
+  const [loadState, setLoadState] = React.useState<{ url: string; status: ImageStatus } | null>(null)
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false)
   const imgRef = React.useRef<HTMLImageElement>(null)
 
-  const resolvedSrc = React.useMemo(
-    () => resolveImageUrl(src, { timestamp, width: 700 }),
-    [src, timestamp]
-  )
-  const resolvedPreviewSrc = React.useMemo(
-    () => (enablePreview ? resolveImageUrl(src, { timestamp, width: 1400 }) : resolvedSrc),
-    [enablePreview, src, timestamp, resolvedSrc]
-  )
+  const retryStep = retryState.key === sourceKey ? retryState.step : 0
+  const manualReloadNonce = retryState.key === sourceKey ? retryState.nonce : 0
+  const effectiveTimestamp = manualReloadNonce > 0 ? `${timestamp || "r"}-${manualReloadNonce}` : timestamp
 
-  React.useEffect(() => {
-    setStatus("loading")
-    if (imgRef.current) {
-      if (imgRef.current.complete) {
-        if (imgRef.current.naturalWidth > 0) {
-          setStatus("loaded")
-        } else {
-          setStatus("error")
-        }
+  const candidateUrls = React.useMemo(() => {
+    const urls: string[] = []
+    const primary = resolveImageUrl(src, { timestamp: effectiveTimestamp, width: 700 })
+    if (primary) urls.push(primary)
+
+    const rawCdn = resolveImageUrl(src, { timestamp: effectiveTimestamp, rawOriginal: true })
+    if (rawCdn && !urls.includes(rawCdn)) urls.push(rawCdn)
+
+    // Local proxy fallback if direct Cloudinary CDN is blocked/flaky on client ISP
+    if (src && !src.startsWith("blob:") && !src.startsWith("data:") && !src.startsWith("http://") && !src.startsWith("https://")) {
+      const cleanRel = stripApiFilesPrefix(src)
+      if (cleanRel && !src.startsWith("/")) {
+        const proxyUrl = `/api/files/${cleanRel}`
+        if (!urls.includes(proxyUrl)) urls.push(proxyUrl)
       }
     }
-  }, [resolvedSrc])
+    return urls
+  }, [src, effectiveTimestamp])
+
+  const resolvedSrc = candidateUrls[retryStep] || ""
+  const resolvedPreviewSrc = React.useMemo(
+    () => (enablePreview ? resolveImageUrl(src, { timestamp: effectiveTimestamp, width: 1400 }) : resolvedSrc),
+    [enablePreview, src, effectiveTimestamp, resolvedSrc]
+  )
+
+  const status: ImageStatus = !resolvedSrc
+    ? "error"
+    : loadState?.url === resolvedSrc
+      ? loadState.status
+      : "loading"
+
+  const handleImgRef = React.useCallback(
+    (node: HTMLImageElement | null) => {
+      imgRef.current = node
+      if (node && resolvedSrc && node.complete && node.naturalWidth > 0) {
+        setLoadState((prev) =>
+          prev?.url === resolvedSrc && prev.status === "loaded"
+            ? prev
+            : { url: resolvedSrc, status: "loaded" }
+        )
+      }
+    },
+    [resolvedSrc]
+  )
+
+  const handleImageError = () => {
+    if (retryStep + 1 < candidateUrls.length) {
+      setRetryState({ key: sourceKey, step: retryStep + 1, nonce: manualReloadNonce })
+    } else {
+      setLoadState({ url: resolvedSrc, status: "error" })
+    }
+  }
+
+  const handleManualRetry = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setLoadState(null)
+    setRetryState({ key: sourceKey, step: 0, nonce: manualReloadNonce + 1 })
+  }
 
   const widthStyle = typeof width === "number" ? `${width}px` : width
   const heightStyle = typeof height === "number" ? `${height}px` : height
@@ -72,11 +119,6 @@ export function ImageCard({
     if (onClick) onClick()
     if (enablePreview) setIsPreviewOpen(true)
   }
-
-  const [mounted, setMounted] = React.useState(false)
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
 
   return (
     <>
@@ -120,11 +162,16 @@ export function ImageCard({
             </div>
             <div className="space-y-0.5">
               <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider leading-none">
-                Gambar tidak tersedia
+                Gambar gagal dimuat
               </p>
-              <p className="text-[8px] text-muted-foreground/60 leading-tight">
-                File mungkin telah dihapus
-              </p>
+              <button
+                type="button"
+                onClick={handleManualRetry}
+                className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[9px] font-bold bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-2.5 h-2.5" />
+                <span>Muat Ulang</span>
+              </button>
             </div>
             <div className="absolute bottom-1.5 right-1.5">
               <AlertCircle className="w-3 h-3 text-amber-500/70" />
@@ -135,7 +182,7 @@ export function ImageCard({
         {/* Actual Image — always rendered in DOM but invisible while loading/error */}
         {resolvedSrc && (
           <img
-            ref={imgRef}
+            ref={handleImgRef}
             key={resolvedSrc}
             src={resolvedSrc}
             alt={alt}
@@ -145,8 +192,8 @@ export function ImageCard({
               "group-hover:scale-[1.02]",
               status === "loaded" ? "opacity-100" : "opacity-0 absolute inset-0"
             )}
-            onLoad={() => setStatus("loaded")}
-            onError={() => setStatus("error")}
+            onLoad={() => setLoadState({ url: resolvedSrc, status: "loaded" })}
+            onError={handleImageError}
           />
         )}
 

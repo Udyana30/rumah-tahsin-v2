@@ -26,6 +26,7 @@ import { SelectItem } from "@/components/ui/select"
 import { IconKelasInduk } from "@/components/icons"
 import { StudentAvatar } from "@/components/student-avatar"
 import { Pagination } from "@/components/ui/pagination"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 
 function CorruptImagePlaceholder() {
   return (
@@ -62,32 +63,58 @@ export function PembayaranTerbaruTab() {
   const [imageError, setImageError] = React.useState(false)
   const [processing, setProcessing] = React.useState(false)
 
-  // Filter & Sort States
-  const [searchQuery, setSearchQuery] = React.useState("")
-  const [submittedSearch, setSubmittedSearch] = React.useState("")
-  const [selectedClass, setSelectedClass] = React.useState("all")
-  const [selectedGroup, setSelectedGroup] = React.useState("all")
-  const [sortOrder, setSortOrder] = React.useState<"desc" | "asc">("desc")
-  const [page, setPage] = React.useState(1)
-  const [limit, setLimit] = React.useState(30)
+  // Filter & Sort States (F-02 Persisted SSOT)
+  const { filters, setFilter } = usePersistedFilters({
+    routeKey: "/payments",
+    defaults: {
+      rec_q: "",
+      rec_kelas: "all",
+      rec_kelompok: "all",
+      rec_sort: "desc",
+      rec_page: 1,
+      rec_limit: 30,
+    },
+    pageKey: "rec_page",
+  })
+
+  const [draftSearch, setDraftSearch] = React.useState<string | null>(null)
+  const submittedSearch = filters.rec_q
+  const searchQuery = draftSearch ?? submittedSearch
+
+  const setSearchQuery = React.useCallback(
+    (val: string) => {
+      if (val === "" && submittedSearch !== "") {
+        setDraftSearch(null)
+        setFilter("rec_q", "")
+      } else {
+        setDraftSearch(val)
+      }
+    },
+    [submittedSearch, setFilter]
+  )
+
+  const selectedClass = filters.rec_kelas
+  const selectedGroup = filters.rec_kelompok
+  const sortOrder: "desc" | "asc" = filters.rec_sort === "asc" ? "asc" : "desc"
+  const page = filters.rec_page
+  const limit = filters.rec_limit
+
+  const setSelectedClass = React.useCallback((v: string) => setFilter("rec_kelas", v), [setFilter])
+  const setSelectedGroup = React.useCallback((v: string) => setFilter("rec_kelompok", v), [setFilter])
+  const setSortOrder = React.useCallback(
+    (v: React.SetStateAction<"desc" | "asc">) => {
+      const next = typeof v === "function" ? v(sortOrder) : v
+      setFilter("rec_sort", next)
+    },
+    [setFilter, sortOrder]
+  )
+  const setPage = React.useCallback((v: number) => setFilter("rec_page", v), [setFilter])
+  const setLimit = React.useCallback((v: number) => setFilter("rec_limit", v), [setFilter])
 
   const handleSearchSubmit = (val: string) => {
-    setSubmittedSearch(val)
-    setPage(1)
+    setDraftSearch(null)
+    setFilter("rec_q", val)
   }
-
-  // Auto reset when input cleared
-  React.useEffect(() => {
-    if (!searchQuery && submittedSearch) {
-      setSubmittedSearch("")
-      setPage(1)
-    }
-  }, [searchQuery, submittedSearch])
-
-  // Reset page when filters change
-  React.useEffect(() => {
-    setPage(1)
-  }, [submittedSearch, selectedClass, selectedGroup, sortOrder])
 
   const { payments, total, isLoading, mutate, validatePayment, rejectPayment } = usePayments({
     page,

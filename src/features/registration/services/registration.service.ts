@@ -5,6 +5,7 @@ import { formatDateIndo, INDO_MONTHS_LONG } from "@/utils/date-utils"
 import { NotificationService } from "@/services/notification.service"
 import { MetaCapiService } from "@/features/marketing/services/meta-capi.service"
 import { UploadService } from "@/services/upload.service"
+import { formatNisSequence } from "@/utils/nis-format"
 
 function formatNomorPendaftaran(nomorPendaftaran?: string | null, id?: string, createdAt?: Date | string | null): string {
   if (nomorPendaftaran && nomorPendaftaran.trim()) {
@@ -39,15 +40,93 @@ function extractFormFilePaths(formData: unknown): string[] {
   return paths
 }
 
+async function deleteFileIfUnreferenced(filePath: string, excludeRegistrantId?: string) {
+  if (!filePath) return
+  try {
+    const [usedInPayment, usedInOtherRegistrant] = await Promise.all([
+      prisma.pembayaran.count({ where: { buktiPath: filePath } }),
+      prisma.pendaftarDinamis.count({
+        where: {
+          buktiPath: filePath,
+          ...(excludeRegistrantId ? { id: { not: excludeRegistrantId } } : {})
+        }
+      })
+    ])
+    if (usedInPayment === 0 && usedInOtherRegistrant === 0) {
+      await UploadService.deleteFile(filePath)
+    }
+  } catch (err) {
+    console.error(`[RegistrationService] Gagal menghapus file Cloudinary '${filePath}':`, err)
+  }
+}
+
 function cleanupReplacedFiles(oldPaths: string[], newPaths: string[]) {
   const nextSet = new Set(newPaths)
   for (const oldPath of oldPaths) {
     if (oldPath && !nextSet.has(oldPath)) {
-      UploadService.deleteFile(oldPath).catch((err) =>
+      deleteFileIfUnreferenced(oldPath).catch((err) =>
         console.error(`[RegistrationService] Gagal hapus file lama '${oldPath}':`, err)
       )
     }
   }
+}
+
+function extractStudentProfileFromFormData(formSchema: any[], rawData: Record<string, any>) {
+  let nama = ""
+  let whatsapp = ""
+  let alamat = ""
+  let ttl = ""
+  let namaAyah = ""
+  let hpAyah = ""
+  let namaIbu = ""
+  let hpIbu = ""
+  let jenisKelamin = rawData?.jenisKelamin || "Laki-laki"
+
+  for (const f of formSchema) {
+    const fid = f.id
+    const lbl = (f.label || "").toLowerCase()
+    const val = rawData[fid] ?? (f.name ? rawData[f.name] : undefined)
+    if (!val || typeof val === "object") continue
+    const valStr = String(val).trim()
+    if (!valStr) continue
+
+    if (lbl.includes("nama") && !lbl.includes("ayah") && !lbl.includes("ibu") && !lbl.includes("ortu") && !nama) {
+      nama = valStr
+    } else if (
+      (lbl.includes("whatsapp") || lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp")) &&
+      !whatsapp &&
+      !lbl.includes("ayah") &&
+      !lbl.includes("ibu")
+    ) {
+      whatsapp = valStr
+    } else if ((lbl.includes("alamat") || lbl.includes("address") || lbl.includes("tempat tinggal") || lbl.includes("domisili")) && !lbl.includes("lahir")) {
+      if (!alamat) alamat = valStr
+    } else if (lbl.includes("ttl") || lbl.includes("lahir") || lbl.includes("birth")) {
+      ttl = valStr
+    } else if (lbl.includes("nama") && (lbl.includes("ayah") || lbl.includes("father") || lbl.includes("ortu") || lbl.includes("orang tua"))) {
+      if (!namaAyah) namaAyah = valStr
+    } else if (
+      (lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp") || lbl.includes("wa") || lbl.includes("whatsapp")) &&
+      (lbl.includes("ayah") || lbl.includes("father") || lbl.includes("ortu") || lbl.includes("orang tua"))
+    ) {
+      if (!hpAyah) hpAyah = valStr
+    } else if (lbl.includes("nama") && (lbl.includes("ibu") || lbl.includes("mother"))) {
+      namaIbu = valStr
+    } else if (
+      (lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp") || lbl.includes("wa") || lbl.includes("whatsapp")) &&
+      (lbl.includes("ibu") || lbl.includes("mother"))
+    ) {
+      hpIbu = valStr
+    } else if (lbl.includes("kelamin") || lbl.includes("gender")) {
+      if (valStr.toLowerCase().includes("perempuan") || valStr.toLowerCase().includes("wanita") || valStr.toLowerCase().startsWith("p")) {
+        jenisKelamin = "Perempuan"
+      } else {
+        jenisKelamin = "Laki-laki"
+      }
+    }
+  }
+
+  return { nama, whatsapp, alamat, ttl, namaAyah, hpAyah, namaIbu, hpIbu, jenisKelamin }
 }
 
 export class RegistrationService {
@@ -510,13 +589,9 @@ export class RegistrationService {
       ...extractFormFilePaths(existing.formData),
     ]
 
-    // Clean up files from Cloudinary & mediaFile table
+    // Clean up files from Cloudinary & mediaFile table only if not referenced by payment or another registrant
     for (const filePath of filePathsToDelete) {
-      try {
-        await UploadService.deleteFile(filePath)
-      } catch (err) {
-        console.error(`[RegistrationService] Gagal menghapus file Cloudinary '${filePath}':`, err)
-      }
+      await deleteFileIfUnreferenced(filePath, id)
     }
 
     await prisma.pendaftarDinamis.delete({
@@ -524,6 +599,108 @@ export class RegistrationService {
     })
 
     return { ok: true }
+  }
+
+  /**
+   * Memperbarui isian formulir dinamis pendaftar oleh admin/bendahara kapan saja (F-10),
+   * beserta sinkronisasi otomatis ke profil Siswa jika status sudah Siswa_Aktif.
+   */
+  static async updatePendaftarFormData(id: string, nextFormData: Record<string, unknown>) {
+    const existing = await prisma.pendaftarDinamis.findUnique({
+      where: { id },
+      include: { kelas: true }
+    })
+    if (!existing) {
+      throw new Error("Pendaftar tidak ditemukan")
+    }
+
+    const oldFormPaths = extractFormFilePaths(existing.formData)
+    const newFormPaths = extractFormFilePaths(nextFormData)
+    const formSchema = Array.isArray(existing.kelas?.formSchema) ? (existing.kelas.formSchema as any[]) : []
+
+    await prisma.$transaction(async (tx) => {
+      await tx.pendaftarDinamis.update({
+        where: { id },
+        data: {
+          formData: (nextFormData ?? {}) as any
+        }
+      })
+
+      if (existing.status === StatusPendaftar.Siswa_Aktif && existing.siswaNis) {
+        const extracted = extractStudentProfileFromFormData(formSchema, (nextFormData ?? {}) as Record<string, any>)
+        const genderEnum = extracted.jenisKelamin === "Perempuan" ? Gender.Perempuan : Gender.Laki_laki
+
+        await tx.siswa.update({
+          where: { nis: existing.siswaNis },
+          data: {
+            ...(extracted.nama ? { nama: extracted.nama } : {}),
+            whatsapp: extracted.whatsapp,
+            alamat: extracted.alamat,
+            ttl: extracted.ttl,
+            jenisKelamin: genderEnum,
+            namaAyah: extracted.namaAyah || null,
+            hpAyah: extracted.hpAyah || null,
+            namaIbu: extracted.namaIbu || null,
+            hpIbu: extracted.hpIbu || null,
+            formData: (nextFormData ?? {}) as any
+          }
+        })
+      }
+    })
+
+    cleanupReplacedFiles(oldFormPaths, newFormPaths)
+    return this.getPendaftarDetail(id)
+  }
+
+  /**
+   * Mengganti bukti transfer pendaftar oleh admin/bendahara kapan saja (F-10)
+   * sambil mempertahankan status bila sudah melewati tahap pembayaran dan menyinkronkan Pembayaran Siswa_Aktif.
+   */
+  static async replaceBuktiPendaftarAdmin(id: string, buktiPath: string, preserveStatus: boolean = true) {
+    const cleanedPath = (buktiPath || "").trim()
+    if (!cleanedPath) {
+      throw new Error("Path bukti pembayaran tidak boleh kosong")
+    }
+
+    const existing = await prisma.pendaftarDinamis.findUnique({
+      where: { id }
+    })
+    if (!existing) {
+      throw new Error("Pendaftaran tidak ditemukan")
+    }
+
+    const shouldAdvanceToVerification =
+      !preserveStatus &&
+      (existing.status === StatusPendaftar.Menunggu_Pembayaran || existing.status === StatusPendaftar.Follow_Up)
+
+    await prisma.$transaction(async (tx) => {
+      await tx.pendaftarDinamis.update({
+        where: { id },
+        data: {
+          buktiPath: cleanedPath,
+          submittedAt: existing.submittedAt || new Date(),
+          ...(shouldAdvanceToVerification ? { status: StatusPendaftar.Menunggu_Verifikasi } : {})
+        }
+      })
+
+      if (existing.status === StatusPendaftar.Siswa_Aktif && existing.siswaNis && existing.buktiPath) {
+        await tx.pembayaran.updateMany({
+          where: {
+            nis: existing.siswaNis,
+            buktiPath: existing.buktiPath
+          },
+          data: {
+            buktiPath: cleanedPath
+          }
+        })
+      }
+    })
+
+    if (existing.buktiPath && existing.buktiPath !== cleanedPath) {
+      await deleteFileIfUnreferenced(existing.buktiPath)
+    }
+
+    return this.getPendaftarDetail(id)
   }
 
   static async finalisasiKelompok(id: string, kelompokId: string) {
@@ -553,17 +730,13 @@ export class RegistrationService {
       throw new Error("Kelas pendaftar tidak ditemukan")
     }
 
-    let prefix = kelompok.prefixNis || ""
-    if (!prefix) {
-      const year = new Date().getFullYear()
-      prefix = `RT-${year}-`
-    }
+    const generationYear = new Date().getFullYear()
 
-    // Find unique NIS
-    let seq = kelompok.lastSeq || 1
+    // Find unique NIS using flexible SSOT NIS formatter
+    let seq = Math.max(1, kelompok.lastSeq || 1)
     let nis = ""
     while (true) {
-      nis = `${prefix}${String(seq).padStart(4, "0")}`
+      nis = formatNisSequence(kelompok.prefixNis, seq, generationYear)
       const duplicate = await prisma.siswa.findUnique({
         where: { nis }
       })
@@ -573,64 +746,19 @@ export class RegistrationService {
       seq++
     }
 
-    // Heuristics: extract student fields from formData
-    let nama = ""
-    let whatsapp = ""
-    let alamat = ""
-    let ttl = ""
-    let namaAyah = ""
-    let hpAyah = ""
-    let namaIbu = ""
-    let hpIbu = ""
-    let jenisKelamin = pendaftar.formData ? (pendaftar.formData as any).jenisKelamin || "Laki-laki" : "Laki-laki"
-
     const formSchema = (kelas.formSchema as any[]) || []
     const rawData = (pendaftar.formData as any) || {}
 
-    for (const f of formSchema) {
-      const fid = f.id
-      const lbl = (f.label || "").toLowerCase()
-      const val = rawData[fid]
-      if (!val) continue
-      const valStr = String(val).trim()
-
-      if (lbl.includes("nama") && !nama) {
-        nama = valStr
-      }
-      if (
-        (lbl.includes("whatsapp") || lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp")) &&
-        !whatsapp &&
-        !lbl.includes("ayah") &&
-        !lbl.includes("ibu")
-      ) {
-        whatsapp = valStr
-      }
-      if (lbl.includes("alamat") || lbl.includes("address") || lbl.includes("tempat tinggal")) {
-        alamat = valStr
-      } else if (lbl.includes("ttl") || lbl.includes("lahir") || lbl.includes("birth")) {
-        ttl = valStr
-      } else if (lbl.includes("nama") && (lbl.includes("ayah") || lbl.includes("father") || lbl.includes("ortu") || lbl.includes("orang tua"))) {
-        if (!namaAyah) namaAyah = valStr
-      } else if (
-        (lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp") || lbl.includes("wa") || lbl.includes("whatsapp")) &&
-        (lbl.includes("ayah") || lbl.includes("father") || lbl.includes("ortu") || lbl.includes("orang tua"))
-      ) {
-        if (!hpAyah) hpAyah = valStr
-      } else if (lbl.includes("nama") && (lbl.includes("ibu") || lbl.includes("mother"))) {
-        namaIbu = valStr
-      } else if (
-        (lbl.includes("hp") || lbl.includes("telepon") || lbl.includes("telp") || lbl.includes("wa") || lbl.includes("whatsapp")) &&
-        (lbl.includes("ibu") || lbl.includes("mother"))
-      ) {
-        hpIbu = valStr
-      } else if (lbl.includes("kelamin") || lbl.includes("gender")) {
-        if (valStr.toLowerCase().includes("perempuan") || valStr.toLowerCase().includes("wanita") || valStr.toLowerCase().startsWith("p")) {
-          jenisKelamin = "Perempuan"
-        } else {
-          jenisKelamin = "Laki-laki"
-        }
-      }
-    }
+    const extracted = extractStudentProfileFromFormData(formSchema, rawData)
+    let nama = extracted.nama
+    const whatsapp = extracted.whatsapp
+    const alamat = extracted.alamat
+    const ttl = extracted.ttl
+    const namaAyah = extracted.namaAyah
+    const hpAyah = extracted.hpAyah
+    const namaIbu = extracted.namaIbu
+    const hpIbu = extracted.hpIbu
+    const jenisKelamin = extracted.jenisKelamin
 
     if (!nama) {
       nama = `Siswa ${nis}`

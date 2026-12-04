@@ -238,6 +238,18 @@ export function RegistrantActionSection({
                 <Phone className="w-4 h-4 mr-1.5 shrink-0" /> {registrant.status === "Siswa_Aktif" ? "Kontak Siswa WA" : "Konfirmasi WA"}
               </Button>
             )}
+
+            {registrant.status === "Disetujui" && (
+              <Button
+                variant="ghost"
+                onClick={() => onShowDelete(true)}
+                disabled={loadingAction}
+                className="btn-ghost-to-destructive rounded-xl text-xs h-10 px-3 gap-1.5 font-bold flex-1 min-w-[150px] whitespace-nowrap"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span className="truncate">Hapus Pendaftaran</span>
+              </Button>
+            )}
           </div>
         )}
 

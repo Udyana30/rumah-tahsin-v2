@@ -137,35 +137,20 @@ async function uploadToCloudinaryWithRetry(
   onProgress?: (percent: number) => void
 ): Promise<CloudinaryUploadResponse> {
   const uploadUrl = `https://api.cloudinary.com/v1_1/${sig.cloudName}/${sig.resourceType}/upload`
-  const maxAttempts = 2
-  let lastError: unknown
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const fd = new FormData()
-    fd.append("file", file)
-    fd.append("api_key", sig.apiKey)
-    fd.append("timestamp", String(sig.timestamp))
-    fd.append("signature", sig.signature)
-    fd.append("folder", sig.folder)
-    fd.append("public_id", sig.publicId)
-    if (sig.allowedFormats) {
-      fd.append("allowed_formats", sig.allowedFormats)
-    }
-
-    try {
-      return await uploadViaXhr(uploadUrl, fd, timeoutMs, onProgress)
-    } catch (err) {
-      lastError = err
-      if (err instanceof ClientValidationError) {
-        throw err
-      }
-      if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 500))
-      }
-    }
+  const fd = new FormData()
+  fd.append("file", file)
+  fd.append("api_key", sig.apiKey)
+  fd.append("timestamp", String(sig.timestamp))
+  fd.append("signature", sig.signature)
+  fd.append("folder", sig.folder)
+  fd.append("public_id", sig.publicId)
+  if (sig.allowedFormats) {
+    fd.append("allowed_formats", sig.allowedFormats)
   }
 
-  throw lastError instanceof Error ? lastError : new Error("Gagal mengunggah ke cloud storage")
+  // Cap single direct attempt so blocked/slow mobile networks fall back fast to VPS upload
+  const directTimeout = Math.min(timeoutMs, 14_000)
+  return uploadViaXhr(uploadUrl, fd, directTimeout, onProgress)
 }
 
 async function fallbackServerUpload(
@@ -232,7 +217,7 @@ export async function uploadFileDirect(
           nomorPendaftaran: params.nomorPendaftaran,
         }),
       },
-      12_000
+      8_000
     )
 
     const sigData = await sigRes.json()

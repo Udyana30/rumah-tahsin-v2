@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AlertTriangle, Clock, Calendar, CheckCircle2, RefreshCw, Upload, Eye } from "lucide-react"
+import { AlertTriangle, Clock, Calendar, CheckCircle2, RefreshCw, Upload, Eye, X } from "lucide-react"
 import { formatDateIndo } from "@/utils/date-utils"
 import { ImageCard } from "@/components/ui/image-card"
 import { Button } from "@/components/ui/button"
@@ -12,12 +12,18 @@ interface RegistrantPaymentSectionProps {
   registrant: any
   adminLocalPreviewUrl?: string | null
   onTriggerFileSelect?: () => void
+  onSaveLocalProof?: () => void
+  onCancelLocalProof?: () => void
+  savingProof?: boolean
 }
 
 export function RegistrantPaymentSection({ 
   registrant,
   adminLocalPreviewUrl,
-  onTriggerFileSelect
+  onTriggerFileSelect,
+  onSaveLocalProof,
+  onCancelLocalProof,
+  savingProof = false,
 }: RegistrantPaymentSectionProps) {
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false)
   const [mounted, setMounted] = React.useState(false)
@@ -103,6 +109,43 @@ export function RegistrantPaymentSection({
                 </Button>
               )}
             </div>
+
+            {/* Action bar untuk menyimpan atau membatalkan bukti baru di status apa pun */}
+            {(onSaveLocalProof || onCancelLocalProof) && (
+              <div className="flex items-center justify-end gap-2 w-full pt-2.5 px-1 z-30">
+                {onCancelLocalProof && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onCancelLocalProof}
+                    disabled={savingProof}
+                    className="rounded-xl text-xs h-8 px-3 font-bold gap-1"
+                  >
+                    <X className="w-3.5 h-3.5" /> Batal
+                  </Button>
+                )}
+                {onSaveLocalProof &&
+                  registrant.status !== "Menunggu_Pembayaran" &&
+                  registrant.status !== "Follow_Up" && (
+                    <Button
+                      type="button"
+                      variant="success"
+                      size="sm"
+                      onClick={onSaveLocalProof}
+                      disabled={savingProof}
+                      className="rounded-xl text-xs h-8 px-3.5 font-bold gap-1.5 shadow-sm"
+                    >
+                      {savingProof ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{savingProof ? "Menyimpan..." : "Simpan Bukti Baru"}</span>
+                    </Button>
+                  )}
+              </div>
+            )}
           </div>
         ) : registrant.buktiPath ? (
           <div className="w-full h-full min-h-[320px] flex-1 flex items-center justify-center relative group">
@@ -116,7 +159,7 @@ export function RegistrantPaymentSection({
               className="w-full h-full min-h-[320px] max-h-96 rounded-2xl border border-border/25 shadow-sm"
             />
 
-            {/* Centered Hover Overlay Buttons: 1. Lihat Gambar (Modal), 2. Ganti Berkas */}
+            {/* Centered Hover Overlay Buttons: 1. Lihat Gambar (Modal), 2. Ganti Berkas (Kapan saja - F-10) */}
             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl select-none z-20 pointer-events-auto">
               <Button
                 type="button"
@@ -128,7 +171,7 @@ export function RegistrantPaymentSection({
                 <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Lihat Gambar
               </Button>
 
-              {registrant.status === "Menunggu_Pembayaran" && onTriggerFileSelect && (
+              {onTriggerFileSelect && (
                 <Button
                   type="button"
                   variant="imageOverlay"
@@ -136,15 +179,26 @@ export function RegistrantPaymentSection({
                   onClick={onTriggerFileSelect}
                   className="rounded-xl text-xs font-extrabold w-36"
                 >
-                  <RefreshCw className="w-4 h-4 text-primary" /> Ganti Berkas
+                  <RefreshCw className="w-4 h-4 text-primary" /> Ganti Bukti
                 </Button>
               )}
             </div>
           </div>
         ) : (
-          <div className="border-2 border-dashed border-border/40 rounded-2xl p-10 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2 bg-card/40 w-full min-h-[320px] flex-1">
+          <div className="border-2 border-dashed border-border/40 rounded-2xl p-10 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-3 bg-card/40 w-full min-h-[320px] flex-1">
             <AlertTriangle className="w-8 h-8 text-amber-500" />
             <span>Belum mengunggah bukti pembayaran transfer bank.</span>
+            {onTriggerFileSelect && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onTriggerFileSelect}
+                className="rounded-xl text-xs font-bold gap-1.5 border-primary/30 text-primary hover:bg-primary hover:text-white"
+              >
+                <Upload className="w-3.5 h-3.5" /> Unggah Bukti Transfer
+              </Button>
+            )}
           </div>
         )}
       </div>

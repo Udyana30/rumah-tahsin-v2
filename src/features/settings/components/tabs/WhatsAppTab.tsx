@@ -1,5 +1,7 @@
 "use client"
 
+import { LoadingSpinner } from "@/components/loading-spinner"
+
 import * as React from "react"
 import useSWR from "swr"
 import { Phone, Save, Loader2, Info, Code, Tag, Sparkles, RotateCcw, HelpCircle } from "lucide-react"
@@ -307,37 +309,36 @@ export function WhatsAppTab() {
 
       {fetching ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          <LoadingSpinner label="Memuat Template WhatsApp..." size="sm" />
         </div>
       ) : config ? (
         <div className="space-y-6">
           {/* TOP ROW: Nomor WhatsApp Admin (Left) & Pilih Template Pesan Options (Right) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
             
-            {/* TOP LEFT (col-span-5): Nomor WhatsApp Admin Card */}
+            {/* TOP LEFT (col-span-5): Nomor WhatsApp Bendahara Card */}
             <div className="xl:col-span-5 flex flex-col">
-              <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 space-y-3.5 shadow-sm h-full flex flex-col justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-foreground">Nomor WhatsApp Admin</h3>
+              <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-sm h-full flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <h3 className="text-sm font-bold text-foreground tracking-tight">
+                    Nomor WhatsApp Bendahara
+                  </h3>
 
-                  <div className="space-y-1.5 mt-3.5">
-                    <label className="text-xs font-medium text-foreground/80">
-                      Nomor Penerima Konfirmasi
-                    </label>
-                    <Input
-                      leftIcon={<IconWhatsApp variant="colored" className="w-4.5 h-4.5 shrink-0" />}
-                      value={config.admin_phone || ""}
-                      onChange={(e) => handlePhoneChange(e.target.value)}
-                      placeholder="6285857831087"
-                      className="font-mono font-bold rounded-xl text-sm h-10"
-                    />
-                  </div>
+                  <Input
+                    type="tel"
+                    inputMode="tel"
+                    leftIcon={<IconWhatsApp variant="colored" className="w-4.5 h-4.5 shrink-0" />}
+                    value={config.admin_phone || ""}
+                    onChange={(e) => handlePhoneChange(e.target.value)}
+                    placeholder="Masukkan nomor WhatsApp berawalan 62"
+                    className="font-mono font-bold placeholder:font-sans placeholder:font-medium rounded-xl text-sm h-11"
+                  />
                 </div>
 
-                <div className="flex items-start gap-2 text-[11px] text-amber-600 dark:text-amber-400 font-medium leading-relaxed bg-amber-500/10 p-2.5 rounded-xl border border-amber-500/20 mt-3">
-                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2.5 rounded-xl bg-muted/40 dark:bg-white/[0.03] border border-border/60 px-3.5 py-2.5 text-[11px] text-muted-foreground leading-relaxed">
+                  <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
                   <span>
-                    Gunakan kode negara (62). Jangan menggunakan spasi, tanda hubung (-), atau angka 0 di depan.
+                    Awali kode <b className="text-foreground font-semibold">62</b> tanpa spasi atau tanda hubung. Tujuan utama konfirmasi SPP sekaligus nomor cadangan kelas.
                   </span>
                 </div>
               </div>

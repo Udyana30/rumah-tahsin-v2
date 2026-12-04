@@ -63,6 +63,7 @@ export async function GET(
       jadwal: kelas.jadwal || [],
       bannerUrl: kelas.bannerUrl || "",
       instruksi: kelas.instruksi || "",
+      nomorAdmin: kelas.nomorAdmin || null,
       formSchema: kelas.formSchema || [],
       gambarUrls: kelas.gambarUrls || [],
       rekening: rekeningList,

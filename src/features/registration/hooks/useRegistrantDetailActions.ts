@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { uploadProofFile, submitProofPath } from "@/features/enrollment/services/enrollment.api"
 import { compressImageFile } from "@/lib/image-compressor"
 import { extractRegistrantName, extractRegistrantPhone } from "../utils/status-utils"
+import { getSavedRouteHref } from "@/hooks/usePersistedFilters"
 
 interface UseRegistrantDetailActionsParams {
   registrant: any
@@ -18,6 +19,8 @@ interface UseRegistrantDetailActionsParams {
   updateDeleteSettings: (id: string, data: any) => Promise<any>
   finalisasiKelompok: (id: string, groupId: string) => Promise<any>
   toggleFollowUp?: (id: string, isCancel: boolean) => Promise<any>
+  updateRegistrantFormData?: (id: string, formData: Record<string, unknown>) => Promise<any>
+  replaceRegistrantProof?: (id: string, buktiPath: string) => Promise<any>
   mutate: () => Promise<any>
 }
 
@@ -32,6 +35,8 @@ export function useRegistrantDetailActions({
   updateDeleteSettings,
   finalisasiKelompok,
   toggleFollowUp,
+  updateRegistrantFormData,
+  replaceRegistrantProof,
   mutate
 }: UseRegistrantDetailActionsParams) {
   const router = useRouter()
@@ -48,6 +53,7 @@ export function useRegistrantDetailActions({
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false)
   const [showRevertDialog, setShowRevertDialog] = React.useState(false)
   const [showFollowUpDialog, setShowFollowUpDialog] = React.useState(false)
+  const [showEditDialog, setShowEditDialog] = React.useState(false)
 
   // Dialog Form Input States
   const [rejectReason, setRejectReason] = React.useState("")
@@ -135,9 +141,81 @@ export function useRegistrantDetailActions({
     setAdminLocalPreviewUrl(url)
 
     const sizeKB = Math.round(processedFile.size / 1024)
+    const isPendingFlow =
+      registrant?.status === "Menunggu_Pembayaran" || registrant?.status === "Follow_Up"
     toast.success(`Bukti transfer dipilih (${sizeKB} KB)!`, {
-      description: "Klik tombol 'Simpan Bukti' di bagian Aksi Keputusan untuk mengunggah & menyetujui pendaftaran."
+      description: isPendingFlow
+        ? "Klik tombol 'Simpan Bukti' di bagian Aksi Keputusan untuk mengunggah & menyetujui pendaftaran."
+        : "Klik tombol 'Simpan Bukti Baru' pada panel Informasi Pembayaran untuk mengganti bukti transfer."
     })
+  }
+
+  const handleCancelAdminProof = () => {
+    if (adminLocalPreviewUrl) {
+      URL.revokeObjectURL(adminLocalPreviewUrl)
+    }
+    setAdminSelectedFile(null)
+    setAdminLocalPreviewUrl(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  const handleReplaceProofPreserveStatus = async () => {
+    if (!adminSelectedFile || !registrant) return
+    setLoadingAction(true)
+    try {
+      const uploadRes = await uploadProofFile(
+        adminSelectedFile,
+        registrant.kelas_nama,
+        registrant.periode_nama,
+        registrant.id,
+        (registrant as any).nomorPendaftaran || registrant.nomor_pendaftaran
+      )
+
+      if (replaceRegistrantProof) {
+        await replaceRegistrantProof(registrant.id, uploadRes.path)
+      } else {
+        const res = await fetch(`/api/registrants/${registrant.id}/bukti`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ buktiPath: uploadRes.path, preserveStatus: true })
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.detail || "Gagal mengganti bukti transfer")
+        await mutate()
+      }
+
+      handleCancelAdminProof()
+      toast.success("Bukti transfer pendaftar berhasil diperbarui!")
+    } catch (err: any) {
+      toast.error(err.message || err.response?.data?.detail || "Gagal mengganti bukti transfer")
+    } finally {
+      setLoadingAction(false)
+    }
+  }
+
+  const handleSaveEditFormData = async (nextFormData: Record<string, unknown>) => {
+    if (!registrant) return
+    setLoadingAction(true)
+    try {
+      if (updateRegistrantFormData) {
+        await updateRegistrantFormData(registrant.id, nextFormData)
+      } else {
+        const res = await fetch(`/api/registrants/${registrant.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ formData: nextFormData })
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.detail || "Gagal menyimpan perubahan data")
+        await mutate()
+      }
+      setShowEditDialog(false)
+      toast.success("Data formulir pendaftar berhasil diperbarui!")
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || err.message || "Gagal memperbarui data formulir")
+    } finally {
+      setLoadingAction(false)
+    }
   }
 
   const handleSaveAdminProof = async () => {
@@ -290,7 +368,7 @@ export function useRegistrantDetailActions({
       await deleteRegistrant(registrant.id)
       toast.success("Pendaftaran berhasil dihapus")
       setShowDeleteDialog(false)
-      router.push("/registrants")
+      router.push(getSavedRouteHref("/registrants"))
     } catch (err: any) {
       toast.error(err.response?.data?.detail || "Gagal menghapus pendaftaran")
       setIsDeleting(false)
@@ -393,6 +471,7 @@ export function useRegistrantDetailActions({
     showDeleteDialog, setShowDeleteDialog,
     showRevertDialog, setShowRevertDialog,
     showFollowUpDialog, setShowFollowUpDialog,
+    showEditDialog, setShowEditDialog,
     rejectReason, setRejectReason,
     revisiCatatan, setRevisiCatatan,
     selectedKelompokId, setSelectedKelompokId,
@@ -406,7 +485,10 @@ export function useRegistrantDetailActions({
     handleRefresh,
     handleTriggerFileSelect,
     handleAdminFileChange,
+    handleCancelAdminProof,
     handleSaveAdminProof,
+    handleReplaceProofPreserveStatus,
+    handleSaveEditFormData,
     handleApprove,
     handleReject,
     handleRequestRevisi,

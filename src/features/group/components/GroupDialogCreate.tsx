@@ -13,6 +13,7 @@ import { TimePicker } from "@/components/ui/time-picker"
 import { useGroups } from "../hooks/useGroups"
 import { ScheduleSlot } from "../types"
 import { parseDaysArray } from "@/utils/date-utils"
+import { previewNisSequence } from "@/utils/nis-format"
 
 interface GroupDialogCreateProps {
   open: boolean
@@ -260,16 +261,22 @@ export function GroupDialogCreate({ open, onOpenChange, onSuccess }: GroupDialog
 
               {/* Prefix NIS */}
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Prefix Format NIS (Opsional)</Label>
+                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Prefix / Awalan NIS (Opsional)</Label>
                 <Input
                   value={prefixNis}
                   onChange={(e) => setPrefixNis(e.target.value)}
-                  placeholder="Contoh: RT-T4- (NIS: RT-T4-0001)"
-                  className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10 font-mono"
+                  placeholder="Format atau nomor awal NIS"
+                  className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10 font-mono placeholder:font-sans"
                 />
-                <p className="text-[9px] text-muted-foreground leading-tight">
-                  Kosongkan untuk menggunakan format tahun bawaan (RT-YYYY-).
-                </p>
+                {(() => {
+                  const preview = previewNisSequence(prefixNis, 1)
+                  return (
+                    <p className="text-[10px] text-muted-foreground leading-tight mt-1">
+                      Preview NIS: <span className="font-mono font-bold text-foreground">{preview.current}</span>,{" "}
+                      <span className="font-mono font-bold text-foreground">{preview.next}</span>, ...
+                    </p>
+                  )
+                })()}
               </div>
 
               {/* Schedule Slot Builder Section */}

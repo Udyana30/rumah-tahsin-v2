@@ -12,6 +12,7 @@ import { LoadingSpinner } from "@/components/loading-spinner"
 import { cn } from "@/lib/utils"
 
 import { MENU_ITEMS } from "@/config/navigation"
+import { usePersistedFilterScopeGuard } from "@/hooks/usePersistedFilters"
 
 const getLoadingLabel = (pathname: string): string => {
   const match = MENU_ITEMS.find((item) =>
@@ -28,6 +29,9 @@ export default function DashboardLayout({
   const { status } = useSession()
   const router = useRouter()
   const pathname = usePathname()
+
+  // Bersihkan filter tersimpan milik halaman lain ketika berpindah modul (F-02)
+  usePersistedFilterScopeGuard(pathname)
 
   const [isCollapsed, setIsCollapsed] = React.useState(false)
   const [isLayoutVisible, setIsLayoutVisible] = React.useState(false)

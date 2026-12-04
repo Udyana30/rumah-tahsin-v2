@@ -15,6 +15,7 @@ import { useGroups } from "../hooks/useGroups"
 import { Kelompok, Kelas, ScheduleSlot } from "../types"
 import { parseDaysArray, parseScheduleArray } from "@/utils/date-utils"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { previewNisSequence } from "@/utils/nis-format"
 
 interface GroupDialogEditProps {
   open: boolean
@@ -153,7 +154,7 @@ export function GroupDialogEdit({
         periode_id: editPeriodeId || undefined,
         jadwal: editSlots,
         kapasitas: editKapasitas,
-        prefix_nis: editPrefixNis || undefined
+        prefix_nis: editPrefixNis.trim()
       })
       toast.success("Kelompok belajar berhasil diperbarui")
       onOpenChange(false)
@@ -260,13 +261,27 @@ export function GroupDialogEdit({
               </div>
 
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Prefix Format NIS (Opsional)</Label>
+                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Prefix / Awalan NIS (Opsional)</Label>
                 <Input
                   value={editPrefixNis}
                   onChange={(e) => setEditPrefixNis(e.target.value)}
-                  placeholder="Contoh: RT-T4- (NIS: RT-T4-0001)"
-                  className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10 font-mono"
+                  placeholder="Format atau nomor awal NIS"
+                  className="rounded-xl border-border/15 bg-background focus:ring-primary/20 h-10 font-mono placeholder:font-sans"
                 />
+                {(() => {
+                  const prefixChanged = editPrefixNis.trim() !== (group.prefixNis ?? "").trim()
+                  const nextStep = prefixChanged ? 1 : Math.max(1, group.lastSeq || 1)
+                  const preview = previewNisSequence(editPrefixNis, nextStep)
+                  return (
+                    <p className="text-[10px] text-muted-foreground leading-tight mt-1">
+                      Preview NIS: <span className="font-mono font-bold text-foreground">{preview.current}</span>,{" "}
+                      <span className="font-mono font-bold text-foreground">{preview.next}</span>, ...
+                      {prefixChanged && (
+                        <span className="ml-1 text-amber-600 dark:text-amber-400 font-semibold">(urutan direset)</span>
+                      )}
+                    </p>
+                  )
+                })()}
               </div>
 
               <div className="md:col-span-2 border-t border-border/10 pt-4 space-y-3">
