@@ -1,9 +1,14 @@
 import { Payment } from "../types"
-import { parseMonthStr, parseFlexibleDate } from "@/utils/date-utils"
+import { parseMonthStr } from "@/utils/date-utils"
+import {
+  isBeforeSppStartPeriod,
+  isEffectiveSppStartMonth,
+} from "@/utils/spp-start-utils"
 
 /**
- * Checks if a month index (0..11) in selectedYear is before the student's registration/enrolment.
- * If the student has any setoran (lunas or verif) in that month, it is NEVER considered before registration.
+ * Checks if a month index (0..11) in selectedYear is before the student's effective SPP start month.
+ * Prioritizes `bulanMulaiSpp` (e.g. Jan 2027) over `tanggalDaftar` (e.g. Nov 2026).
+ * If the student has any setoran (lunas or verif) in that month, it is NEVER considered before start.
  */
 export function isBeforeRegistration(
   monthIndex: number,
@@ -12,29 +17,13 @@ export function isBeforeRegistration(
   bulanMulaiSpp?: string | null,
   monthStatus?: number[]
 ): boolean {
-  // If student has a recorded payment (lunas or waiting) in this month, it is active
-  if (monthStatus && monthStatus[monthIndex] > 0) {
-    return false
-  }
-
-  // Preference order for start date:
-  // 1. If tanggalDaftar exists, use it.
-  // 2. If bulanMulaiSpp exists and is earlier than tanggalDaftar (or if no tanggalDaftar), use it.
-  let startDate: Date | null = parseFlexibleDate(tanggalDaftar)
-
-  const sppStart = parseFlexibleDate(bulanMulaiSpp)
-  if (sppStart && (!startDate || sppStart < startDate)) {
-    startDate = sppStart
-  }
-
-  if (!startDate) return false
-
-  const startYear = startDate.getFullYear()
-  const startMonth = startDate.getMonth() // 0-indexed
-
-  if (selectedYear < startYear) return true
-  if (selectedYear === startYear && monthIndex < startMonth) return true
-  return false
+  return isBeforeSppStartPeriod(
+    monthIndex,
+    selectedYear,
+    tanggalDaftar,
+    bulanMulaiSpp,
+    monthStatus
+  )
 }
 
 export function isRegistrationMonth(
@@ -43,9 +32,12 @@ export function isRegistrationMonth(
   tanggalDaftar: string | null,
   bulanMulaiSpp?: string | null
 ): boolean {
-  const startDate = parseFlexibleDate(tanggalDaftar) || parseFlexibleDate(bulanMulaiSpp)
-  if (!startDate) return false
-  return startDate.getFullYear() === selectedYear && startDate.getMonth() === monthIndex
+  return isEffectiveSppStartMonth(
+    monthIndex,
+    selectedYear,
+    tanggalDaftar,
+    bulanMulaiSpp
+  )
 }
 
 // Build monthly status array (0 = belum, 1 = lunas, 2 = menunggu)

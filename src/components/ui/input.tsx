@@ -6,10 +6,11 @@ export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
+  variant?: "default" | "surface"
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, leftIcon, rightIcon, ...props }, ref) => {
+  ({ className, type, leftIcon, rightIcon, variant = "default", ...props }, ref) => {
     const [showPassword, setShowPassword] = React.useState(false)
     const isPassword = type === "password"
     const actualType = isPassword ? (showPassword ? "text" : "password") : type
@@ -22,9 +23,12 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <input
           type={actualType}
           className={cn(
-            "peer flex h-11 w-full rounded-lg border border-border bg-input py-2 text-base text-input-foreground shadow-inset placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&::-ms-reveal]:hidden [&::-ms-clear]:hidden [&::-webkit-contacts-auto-fill-button]:hidden [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
-            hasLeftIcon ? "pl-10" : "px-4",
-            hasRightIcon ? "pr-10" : "pr-4",
+            "peer flex w-full py-2 text-base placeholder:text-muted-foreground transition-all duration-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm [&::-ms-reveal]:hidden [&::-ms-clear]:hidden [&::-webkit-contacts-auto-fill-button]:hidden [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
+            variant === "surface"
+              ? "h-10 rounded-xl border border-black/10 dark:border-white/10 border-t-white/80 dark:border-t-white/20 bg-card/90 dark:bg-[#161c28]/90 text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05),_inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),_inset_0_1px_0_rgba(255,255,255,0.1)] focus-visible:ring-1 focus-visible:ring-primary/40"
+              : "h-11 rounded-lg border border-border bg-input text-input-foreground shadow-inset focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-transparent",
+            hasLeftIcon ? "pl-10" : variant === "surface" ? "px-3.5" : "px-4",
+            hasRightIcon ? "pr-10" : variant === "surface" ? "pr-3.5" : "pr-4",
             className
           )}
           ref={ref}
@@ -158,13 +162,16 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
 )
 SearchInput.displayName = "SearchInput"
 
-export interface NumberInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> {
+export interface NumberInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   value: number
   onChange: (val: number) => void
   min?: number
   max?: number
   step?: number
   className?: string
+  variant?: InputProps["variant"]
+  leftIcon?: React.ReactNode
 }
 
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(

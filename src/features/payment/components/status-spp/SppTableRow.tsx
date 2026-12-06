@@ -8,6 +8,11 @@ import { SppPerKelasRow } from "../../types"
 import { ArrearEntry, formatDynamicArrearMonths, formatDynamicArrearMonthsWithYear } from "../../utils/spp-arrears"
 import { INDO_MONTHS_LONG, INDO_MONTHS_SHORT } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
+import {
+  getEffectiveSppStartParts,
+  isBeforeSppStartPeriod,
+  isEffectiveSppStartMonth,
+} from "@/utils/spp-start-utils"
 
 export interface SppTableRowProps {
   mode?: "rekap" | "tunggakan"
@@ -23,35 +28,29 @@ export interface SppTableRowProps {
 const isBeforeRegistration = (
   monthIndex: number,
   year: number,
-  tanggalDaftar: string | null
+  tanggalDaftar: string | null,
+  bulanMulaiSpp?: string | Date | null
 ) => {
-  if (!tanggalDaftar) return false
-  const regDate = new Date(tanggalDaftar)
-  if (isNaN(regDate.getTime())) return false
-  const regYear = regDate.getFullYear()
-  const regMonth = regDate.getMonth()
-  if (year < regYear) return true
-  if (year === regYear && monthIndex < regMonth) return true
-  return false
+  return isBeforeSppStartPeriod(monthIndex, year, tanggalDaftar, bulanMulaiSpp)
 }
 
 const isRegistrationMonth = (
   monthIndex: number,
   year: number,
-  tanggalDaftar: string | null
+  tanggalDaftar: string | null,
+  bulanMulaiSpp?: string | Date | null
 ) => {
-  if (!tanggalDaftar) return false
-  const regDate = new Date(tanggalDaftar)
-  if (isNaN(regDate.getTime())) return false
-  return regDate.getFullYear() === year && regDate.getMonth() === monthIndex
+  return isEffectiveSppStartMonth(monthIndex, year, tanggalDaftar, bulanMulaiSpp)
 }
 
-const formatRegisterMonthYear = (dateStr: string | null) => {
-  if (!dateStr) return "-"
-  const d = new Date(dateStr)
-  if (isNaN(d.getTime())) return "-"
-  const monthName = INDO_MONTHS_LONG[d.getMonth()]
-  return `${monthName} ${d.getFullYear()}`
+const formatRegisterMonthYear = (
+  dateStr: string | null,
+  bulanMulaiSpp?: string | Date | null
+) => {
+  const parts = getEffectiveSppStartParts(dateStr, bulanMulaiSpp)
+  if (!parts) return "-"
+  const monthName = INDO_MONTHS_LONG[parts.month - 1]
+  return `${monthName} ${parts.year}`
 }
 
 interface BeforeRegContent {
@@ -69,21 +68,30 @@ const isMonthOverdue = (monthIndex: number, year: number) => {
   return false
 }
 
-const getBeforeRegContent = (colSpan: number, tanggalDaftar: string | null): BeforeRegContent => {
-  if (!tanggalDaftar) return { showIcon: true, label: null }
-  const d = new Date(tanggalDaftar)
-  if (isNaN(d.getTime())) return { showIcon: true, label: null }
+const getBeforeRegContent = (
+  colSpan: number,
+  tanggalDaftar: string | null,
+  bulanMulaiSpp?: string | Date | null
+): BeforeRegContent => {
+  const parts = getEffectiveSppStartParts(tanggalDaftar, bulanMulaiSpp)
+  if (!parts) return { showIcon: true, label: null }
 
   if (colSpan === 1) {
     return { showIcon: true, label: null }
   }
+  const monthIdx = parts.month - 1
   if (colSpan === 2) {
-    const yearShort = String(d.getFullYear()).substring(2)
-    const monthShort = INDO_MONTHS_SHORT[d.getMonth()]
+    const yearShort = String(parts.year).substring(2)
+    const monthShort = INDO_MONTHS_SHORT[monthIdx]
     return { showIcon: true, label: `${monthShort} '${yearShort}` }
   }
-  const monthName = INDO_MONTHS_LONG[d.getMonth()]
-  return { showIcon: true, label: `Terdaftar ${monthName} ${d.getFullYear()}` }
+  const monthName = INDO_MONTHS_LONG[monthIdx]
+  return {
+    showIcon: true,
+    label: bulanMulaiSpp
+      ? `Mulai SPP ${monthName} ${parts.year}`
+      : `Terdaftar ${monthName} ${parts.year}`,
+  }
 }
 
 const getStatusBadgeStyle = (count: number) => {
@@ -132,6 +140,7 @@ export const SppTableRow = React.memo(function SppTableRow({
         kelompok: entry.kelompok,
         whatsapp: entry.whatsapp,
         tanggalDaftar: entry.tanggalDaftar,
+        bulanMulaiSpp: entry.row?.bulanMulaiSpp ?? row?.bulanMulaiSpp ?? null,
         status: (entry.row as any)?.status || row?.status || "Aktif",
         pembayaran: entry.row?.pembayaran || row?.pembayaran || [],
         riwayatKelas: entry.row?.riwayatKelas || row?.riwayatKelas || [],
@@ -145,6 +154,7 @@ export const SppTableRow = React.memo(function SppTableRow({
       kelompok: row?.kelompok ?? "",
       whatsapp: row?.whatsapp ?? null,
       tanggalDaftar: row?.tanggalDaftar ?? null,
+      bulanMulaiSpp: row?.bulanMulaiSpp ?? null,
       status: row?.status || "Aktif",
       pembayaran: row?.pembayaran || [],
       riwayatKelas: row?.riwayatKelas || [],
@@ -156,27 +166,38 @@ export const SppTableRow = React.memo(function SppTableRow({
     if (!studentData.pembayaran || studentData.pembayaran.length === 0) return []
     return Array.from({ length: 12 }, (_, i) => i).filter((index) => {
       const status = studentData.pembayaran[index]
-      const isBeforeReg = isBeforeRegistration(index, selectedYear, studentData.tanggalDaftar)
-      const isReg = isRegistrationMonth(index, selectedYear, studentData.tanggalDaftar)
+      const isBeforeReg = isBeforeRegistration(
+        index,
+        selectedYear,
+        studentData.tanggalDaftar,
+        studentData.bulanMulaiSpp
+      )
+      const isReg = isRegistrationMonth(
+        index,
+        selectedYear,
+        studentData.tanggalDaftar,
+        studentData.bulanMulaiSpp
+      )
       return status === 0 && !isBeforeReg && !isReg
     })
-  }, [studentData.pembayaran, studentData.tanggalDaftar, selectedYear])
+  }, [studentData.pembayaran, studentData.tanggalDaftar, studentData.bulanMulaiSpp, selectedYear])
 
   const totalPaidCount = React.useMemo(() => {
     if (!studentData.pembayaran || studentData.pembayaran.length === 0) return 0
     const paidSpp = studentData.pembayaran.filter((status) => status === 1).length
-    
-    if (studentData.tanggalDaftar) {
-      const d = new Date(studentData.tanggalDaftar)
-      if (!isNaN(d.getTime()) && d.getFullYear() === selectedYear) {
-        const regMonth = d.getMonth()
-        if (studentData.pembayaran[regMonth] !== 1) {
-          return paidSpp + 1
-        }
+
+    const startParts = getEffectiveSppStartParts(
+      studentData.tanggalDaftar,
+      studentData.bulanMulaiSpp
+    )
+    if (startParts && startParts.year === selectedYear) {
+      const startMonthIdx = startParts.month - 1
+      if (studentData.pembayaran[startMonthIdx] !== 1) {
+        return paidSpp + 1
       }
     }
     return paidSpp
-  }, [studentData.pembayaran, studentData.tanggalDaftar, selectedYear])
+  }, [studentData.pembayaran, studentData.tanggalDaftar, studentData.bulanMulaiSpp, selectedYear])
 
   const initials = React.useMemo(() => {
     if (!studentData.nama) return "ST"
@@ -202,7 +223,7 @@ export const SppTableRow = React.memo(function SppTableRow({
     const active: typeof displayedMonths = []
     
     for (const m of displayedMonths) {
-      if (isBeforeRegistration(m.index, selectedYear, studentData.tanggalDaftar)) {
+      if (isBeforeRegistration(m.index, selectedYear, studentData.tanggalDaftar, studentData.bulanMulaiSpp)) {
         beforeReg.push(m)
       } else {
         active.push(m)
@@ -210,7 +231,7 @@ export const SppTableRow = React.memo(function SppTableRow({
     }
     
     return { beforeRegMonths: beforeReg, activeMonths: active }
-  }, [displayedMonths, selectedYear, studentData.tanggalDaftar])
+  }, [displayedMonths, selectedYear, studentData.tanggalDaftar, studentData.bulanMulaiSpp])
 
   return (
     <tr
@@ -262,14 +283,18 @@ export const SppTableRow = React.memo(function SppTableRow({
       {mode === "rekap" && (
         <>
           {beforeRegMonths.length > 0 && (() => {
-            const content = getBeforeRegContent(beforeRegMonths.length, studentData.tanggalDaftar)
+            const content = getBeforeRegContent(
+              beforeRegMonths.length,
+              studentData.tanggalDaftar,
+              studentData.bulanMulaiSpp
+            )
             return (
               <td
                 colSpan={beforeRegMonths.length}
                 className="px-1 py-3 text-center align-middle whitespace-nowrap"
               >
                 <div
-                  title={`Belum Terdaftar (Terdaftar mulai ${formatRegisterMonthYear(studentData.tanggalDaftar)})`}
+                  title={`Belum Masuk Periode SPP (Mulai ${formatRegisterMonthYear(studentData.tanggalDaftar, studentData.bulanMulaiSpp)})`}
                   className="mx-auto h-6 rounded-lg bg-gradient-to-b from-slate-100/70 to-slate-200/80 dark:from-slate-900/40 dark:to-slate-950/40 border border-dashed border-slate-300/60 dark:border-slate-700/50 flex items-center justify-center gap-1 px-1.5 select-none shadow-[inset_0_1px_2px_rgba(0,0,0,0.07),inset_0_-0.5px_0_rgba(255,255,255,0.6)] dark:shadow-[inset_1.5px_1.5px_3.5px_rgba(0,0,0,0.45)] hover:scale-[1.005] transition-transform w-full overflow-hidden"
                 >
                   {content.showIcon && (
@@ -287,7 +312,12 @@ export const SppTableRow = React.memo(function SppTableRow({
 
           {activeMonths.map(({ index }) => {
             const classStatus = getStudentClassStatusInMonth(studentData, selectedYear, index, studentData.kelas)
-            const isReg = isRegistrationMonth(index, selectedYear, studentData.tanggalDaftar)
+            const isReg = isRegistrationMonth(
+              index,
+              selectedYear,
+              studentData.tanggalDaftar,
+              studentData.bulanMulaiSpp
+            )
             const isLunas = studentData.pembayaran[index] === 1 || isReg
             const isOverdue = !isLunas && isMonthOverdue(index, selectedYear)
 

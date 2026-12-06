@@ -1,14 +1,16 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useSession } from "next-auth/react"
-import { Plus, Loader2, Search, FolderGit2, RefreshCw, BookOpen, ArrowUpDown, LayoutGrid, List, Calendar } from "lucide-react"
+import { Plus, FolderGit2, RefreshCw, BookOpen, ArrowUpDown, LayoutGrid, List, Calendar, FileSpreadsheet, Layers } from "lucide-react"
 import { LoadingSpinner } from "@/components/loading-spinner"
+import { PageLayout } from "@/components/page-layout"
+import { Badge } from "@/components/ui/badge"
 import { useGroups } from "./hooks/useGroups"
 import { GroupCard } from "./components/GroupCard"
 import { GroupListItem } from "./components/GroupListItem"
 import { GroupDialogCreate } from "./components/GroupDialogCreate"
-import { Input } from "@/components/ui/input"
 import { FilterSearchInput } from "@/components/ui/filter-controls"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -146,50 +148,61 @@ export function GroupListFeature() {
   }, [filteredAndSortedGroups, page, limit])
 
   return (
-    <div className="relative w-full space-y-6" data-testid="kelompok-page">
+    <div className="relative w-full" data-testid="kelompok-page">
       {/* Decorative gradient blur rings */}
       <div className="absolute -top-24 right-10 w-96 h-96 rounded-full bg-amber-500/5 blur-3xl pointer-events-none -z-10" />
       <div className="absolute bottom-10 left-10 w-96 h-96 rounded-full bg-primary/5 blur-3xl pointer-events-none -z-10" />
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-border/10">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-foreground animate-in fade-in" data-testid="kelompok-title">
-            Kelompok Belajar
-          </h1>
-          <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-            Kelola kelompok belajar kelas, batasi kapasitas kelas, dan tempatkan calon siswa baru secara manual.
-          </p>
-        </div>
-
-        <div className="flex flex-row items-center gap-2.5 w-full md:w-auto">
-          <Button
+      <PageLayout
+        title="Kelompok Belajar"
+        titleTestId="kelompok-title"
+        titleBadge={
+          <Badge
             variant="outline"
-            onClick={() => mutate()}
-            className="rounded-xl border-border/15 bg-card/60 backdrop-blur-sm text-foreground hover:bg-foreground/5 gap-1.5 text-xs font-bold h-9.5 shadow-sm cursor-pointer"
+            title="Total kelompok belajar"
+            className="gap-1.5 px-2.5 py-0.5 text-xs font-mono font-black bg-card/70 border-border/40 text-foreground shadow-xs"
           >
-            <RefreshCw className="w-4 h-4" /> Segarkan
-          </Button>
-
-          {/* Count Badge */}
-          <div className="flex items-center gap-1.5 bg-[#ebedf3] dark:bg-[#131722] px-3 h-9.5 rounded-xl border border-black/5 dark:border-white/5 shadow-[inset_1px_1px_2.5px_#cfd4df,inset_-1px_-1px_2.5px_#ffffff] dark:shadow-[inset_1px_1px_2.5px_#0a0d13,inset_-1px_-1px_2.5px_#1e2433] text-xs font-black shrink-0 whitespace-nowrap select-none">
-            <span className="bg-amber-500 text-white font-mono text-[11px] h-5 px-1.5 flex items-center justify-center rounded-lg shadow-sm border border-amber-500/20">
-              {filteredAndSortedGroups.length}
-            </span>
-            <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-extrabold">Kelompok</span>
-          </div>
-
-          {canManageGroup && (
+            <Layers className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>{filteredAndSortedGroups.length}</span>
+          </Badge>
+        }
+        subtitle="Kelola kelompok belajar kelas, batasi kapasitas kelas, dan tempatkan calon siswa baru secara otomatis maupun manual."
+        actions={
+          <>
             <Button
-              onClick={() => setCreateOpen(true)}
-              data-testid="btn-create-kelompok"
-              className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-sm text-xs font-bold h-9.5 shrink-0 cursor-pointer"
+              variant="outline"
+              onClick={() => mutate()}
+              className="rounded-xl border-border/15 bg-card/60 backdrop-blur-sm text-foreground hover:bg-foreground/5 gap-1.5 text-xs font-bold h-9.5 shadow-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> Tambah Kelompok
+              <RefreshCw className="w-4 h-4" /> Segarkan
             </Button>
-          )}
-        </div>
-      </div>
+
+            {canManageGroup && (
+              <>
+                <Button
+                  asChild
+                  variant="outline"
+                  data-testid="btn-import-placement-kelompok"
+                  className="rounded-xl border-primary/25 bg-primary/5 hover:bg-primary/10 text-primary gap-1.5 text-xs font-bold h-9.5 shrink-0 cursor-pointer"
+                >
+                  <Link href="/groups/import-placement">
+                    <FileSpreadsheet className="w-4 h-4" />
+                    <span className="hidden sm:inline">Impor Penempatan</span>
+                    <span className="sm:hidden">Impor</span>
+                  </Link>
+                </Button>
+                <Button
+                  onClick={() => setCreateOpen(true)}
+                  data-testid="btn-create-kelompok"
+                  className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-sm text-xs font-bold h-9.5 shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Tambah Kelompok
+                </Button>
+              </>
+            )}
+          </>
+        }
+      >
 
       {/* Filters and Control panel */}
       <div className="bg-card text-card-foreground border-0 shadow-sm rounded-2xl p-4 flex flex-col lg:flex-row gap-3 items-center justify-between">
@@ -364,6 +377,8 @@ export function GroupListFeature() {
           )}
         </>
       )}
+
+      </PageLayout>
 
       {/* dialog create kelompok */}
       <GroupDialogCreate

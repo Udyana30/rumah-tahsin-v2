@@ -5,6 +5,7 @@ import { IconWhatsApp } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Kelas, SppPerKelasRow } from "../../types"
+import { isBeforeSppStartPeriod } from "@/utils/spp-start-utils"
 
 interface ReminderSppDialogProps {
   student: SppPerKelasRow | null
@@ -31,12 +32,10 @@ const formatWaNumber = (num: string | null) => {
 const isBeforeRegistration = (
   monthIndex: number,
   year: number,
-  tanggalDaftar: string | null
+  tanggalDaftar: string | null,
+  bulanMulaiSpp?: string | Date | null
 ) => {
-  if (!tanggalDaftar) return false
-  const regDate = new Date(tanggalDaftar)
-  const targetDate = new Date(year, monthIndex, 28) // check end of target month
-  return targetDate < regDate
+  return isBeforeSppStartPeriod(monthIndex, year, tanggalDaftar, bulanMulaiSpp)
 }
 
 export function ReminderSppDialog({
@@ -55,7 +54,12 @@ export function ReminderSppDialog({
     if (!student) return []
     return Array.from({ length: 12 }, (_, index) => index).filter((index) => {
       const status = student.pembayaran[index]
-      const isBeforeReg = isBeforeRegistration(index, selectedYear, student.tanggalDaftar)
+      const isBeforeReg = isBeforeRegistration(
+        index,
+        selectedYear,
+        student.tanggalDaftar,
+        student.bulanMulaiSpp
+      )
       return status === 0 && !isBeforeReg
     })
   }, [student, selectedYear])

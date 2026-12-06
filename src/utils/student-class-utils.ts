@@ -1,4 +1,5 @@
 import { extractCalendarDateParts } from "./date-utils"
+import { getEffectiveSppStartParts } from "./spp-start-utils"
 
 function toUtcDayMs(dateInput: Date | string | null | undefined): number | null {
   const parts = extractCalendarDateParts(dateInput)
@@ -25,6 +26,7 @@ export interface StudentClassStatus {
 export function getStudentClassStatusInMonth(
   student: {
     tanggalDaftar?: Date | string | null
+    bulanMulaiSpp?: Date | string | null
     status?: string | null
     siswaKelas?: Array<{ kelasId: string; kelas?: { id: string; nama: string } }>
     riwayatKelas?: Array<{
@@ -48,19 +50,20 @@ export function getStudentClassStatusInMonth(
 ): StudentClassStatus {
   const monthMidUtc = Date.UTC(targetYear, monthIndex, 15) // Mid-month reference date (UTC calendar)
 
-  // 1. Check registration date (timezone-independent calendar month comparison)
-  if (student.tanggalDaftar) {
-    const regParts = extractCalendarDateParts(student.tanggalDaftar)
-    if (regParts) {
-      const regYear = regParts.year
-      const regMonth = regParts.month - 1
-      if (regYear > targetYear || (regYear === targetYear && monthIndex < regMonth)) {
-        return {
-          isActive: false,
-          isGraduatedFromClass: false,
-          isNotEnrolledYet: true,
-          statusStudiText: "Belum Aktif"
-        }
+  // 1. Check effective SPP start month (prioritizes bulanMulaiSpp over registration/payment date)
+  const sppStartParts = getEffectiveSppStartParts(
+    student.tanggalDaftar,
+    student.bulanMulaiSpp
+  )
+  if (sppStartParts) {
+    const startYear = sppStartParts.year
+    const startMonth = sppStartParts.month - 1
+    if (startYear > targetYear || (startYear === targetYear && monthIndex < startMonth)) {
+      return {
+        isActive: false,
+        isGraduatedFromClass: false,
+        isNotEnrolledYet: true,
+        statusStudiText: "Belum Aktif"
       }
     }
   }

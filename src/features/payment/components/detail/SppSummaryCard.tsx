@@ -3,7 +3,8 @@
 import * as React from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Payment } from "../../types"
-import { INDO_MONTHS_SHORT, INDO_MONTHS_LONG, parseFlexibleDate } from "@/utils/date-utils"
+import { INDO_MONTHS_SHORT, INDO_MONTHS_LONG } from "@/utils/date-utils"
+import { getEffectiveSppStartParts } from "@/utils/spp-start-utils"
 import { UserRoundX, Info, GraduationCap } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
@@ -45,10 +46,10 @@ function getPreRegMonthCount(
 }
 
 function formatRegisterMonthYear(tanggalDaftar: string | null, bulanMulaiSpp?: string | null): string {
-  const d = parseFlexibleDate(tanggalDaftar) || parseFlexibleDate(bulanMulaiSpp)
-  if (!d) return "—"
-  const monthName = INDO_MONTHS_LONG[d.getMonth()]
-  return `${monthName} ${d.getFullYear()}`
+  const parts = getEffectiveSppStartParts(tanggalDaftar, bulanMulaiSpp)
+  if (!parts) return "—"
+  const monthName = INDO_MONTHS_LONG[parts.month - 1]
+  return `${monthName} ${parts.year}`
 }
 
 export function SppSummaryCard({
@@ -73,14 +74,14 @@ export function SppSummaryCard({
     return calculateLunasCount(activeMonths, monthStatus)
   }, [activeMonths, monthStatus])
 
-  // Check if the entire year is before registration and has no payments at all
+  // Check if the entire year is before SPP start period and has no payments at all
   const isWholeYearPreReg = React.useMemo(() => {
     const hasAnyPayment = monthStatus.some((s) => s > 0)
     if (hasAnyPayment) return false
 
-    const regDate = parseFlexibleDate(tanggalDaftar) || parseFlexibleDate(bulanMulaiSpp)
-    if (!regDate) return false
-    return selectedYear < regDate.getFullYear()
+    const startParts = getEffectiveSppStartParts(tanggalDaftar, bulanMulaiSpp)
+    if (!startParts) return false
+    return selectedYear < startParts.year
   }, [selectedYear, tanggalDaftar, bulanMulaiSpp, monthStatus])
 
   // Count of pre-registration months for the registration year

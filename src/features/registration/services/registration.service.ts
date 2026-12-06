@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma"
 import { StatusPendaftar, StatusSiswa, StatusPembayaran, Gender, DeleteMode } from "@prisma/client"
 import crypto from "crypto"
-import { formatDateIndo, INDO_MONTHS_LONG } from "@/utils/date-utils"
+import { formatDateIndo } from "@/utils/date-utils"
+import { resolveSppStartInfo } from "@/utils/spp-start-utils"
 import { NotificationService } from "@/services/notification.service"
 import { MetaCapiService } from "@/features/marketing/services/meta-capi.service"
 import { UploadService } from "@/services/upload.service"
 import { formatNisSequence } from "@/utils/nis-format"
 
-function formatNomorPendaftaran(nomorPendaftaran?: string | null, id?: string, createdAt?: Date | string | null): string {
+export function formatNomorPendaftaran(nomorPendaftaran?: string | null, id?: string, createdAt?: Date | string | null): string {
   if (nomorPendaftaran && nomorPendaftaran.trim()) {
     return nomorPendaftaran
   }
@@ -30,7 +31,7 @@ function extractFormFilePaths(formData: unknown): string[] {
         try {
           const parsed = JSON.parse(str)
           if (parsed.path || parsed.url) paths.push(parsed.path || parsed.url)
-        } catch {}
+        } catch { }
       } else if (str.startsWith("sim-rumah-tahsin/") || str.startsWith("http://") || str.startsWith("https://")) {
         paths.push(str)
       }
@@ -71,7 +72,7 @@ function cleanupReplacedFiles(oldPaths: string[], newPaths: string[]) {
   }
 }
 
-function extractStudentProfileFromFormData(formSchema: any[], rawData: Record<string, any>) {
+export function extractStudentProfileFromFormData(formSchema: any[], rawData: Record<string, any>) {
   let nama = ""
   let whatsapp = ""
   let alamat = ""
@@ -377,7 +378,7 @@ export class RegistrationService {
     const pendaftarNama = (formData as any)?.nama || (formData as any)?.namaLengkap || ""
     const pendaftarPhone = (formData as any)?.whatsapp || (formData as any)?.phone || ""
     const pendaftarEmail = (formData as any)?.email || ""
-    
+
     MetaCapiService.sendEvent({
       eventName: "Lead",
       eventId: doc.id,
@@ -706,7 +707,7 @@ export class RegistrationService {
   static async finalisasiKelompok(id: string, kelompokId: string) {
     const pendaftar = await prisma.pendaftarDinamis.findUnique({
       where: { id },
-      include: { kelas: true }
+      include: { kelas: true, periode: true }
     })
     if (!pendaftar) {
       throw new Error("Pendaftar tidak ditemukan")
@@ -765,13 +766,14 @@ export class RegistrationService {
     }
 
     const genderEnum = jenisKelamin === "Perempuan" ? Gender.Perempuan : Gender.Laki_laki
-    const now = new Date()
-    const todayDateOnly = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
-    const bulanMulaiSpp = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1))
+    const sppInfo = resolveSppStartInfo(pendaftar.periode?.bulanMulaiSpp)
+    const now = sppInfo.now
+    const todayDateOnly = sppInfo.todayDateOnly
+    const bulanMulaiSpp = sppInfo.bulanMulaiSpp
 
-    // Siapkan data transaksi pembayaran SPP bulan pertama dari data pendaftaran
-    const initialMonthName = INDO_MONTHS_LONG[now.getMonth()]
-    const initialYear = now.getFullYear()
+    // Siapkan data transaksi pembayaran SPP bulan mulai periode dari data pendaftaran
+    const initialMonthName = sppInfo.initialMonthName
+    const initialYear = sppInfo.initialYear
     const nominalSpp = pendaftar.biaya > 0 ? pendaftar.biaya : (kelas.biaya ?? 150000)
     const dateCode = now.toISOString().slice(0, 10).replace(/-/g, "")
     const regSuffix = pendaftar.id.replace(/-/g, "").slice(0, 8).toUpperCase()

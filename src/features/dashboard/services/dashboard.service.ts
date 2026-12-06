@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { getMonthIndex, INDO_MONTHS_SHORT } from "@/utils/date-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
+import { getEffectiveSppStartParts } from "@/utils/spp-start-utils"
 import { computeMonthlyGraduationDropoutStats } from "../utils/retention-stats"
 
 export class DashboardService {
@@ -342,9 +343,9 @@ export class DashboardService {
     const tunggakanList: any[] = []
 
     for (const s of allSiswa) {
-      const regDate = s.tanggalDaftar ? new Date(s.tanggalDaftar) : new Date(targetYear, 0, 1)
-      const ry = isNaN(regDate.getTime()) ? targetYear : regDate.getFullYear()
-      const rmIdx = isNaN(regDate.getTime()) ? 0 : regDate.getMonth()
+      const startParts = getEffectiveSppStartParts(s.tanggalDaftar, s.bulanMulaiSpp)
+      const ry = startParts ? startParts.year : targetYear
+      const rmIdx = startParts ? startParts.month - 1 : 0
 
       const unpaidMonths: string[] = []
       let curY = ry

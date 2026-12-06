@@ -1,27 +1,20 @@
 import { PaymentService } from "@/features/payment/services/payment.service"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
+import { isBeforeSppStartPeriod } from "@/utils/spp-start-utils"
 
 const BULAN_OPT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 /**
- * Determines whether a student is enrolled (registered) for SPP in a given month.
- * A student is enrolled if their registration date is on or before the target month.
+ * Determines whether a student is within their active SPP obligation window in a given month.
+ * Prioritizes `bulanMulaiSpp` (e.g. Jan 2027) over `tanggalDaftar` (e.g. Nov 2026).
  */
 function isStudentEnrolledInMonth(
   tanggalDaftarInput: Date | string | null | undefined,
+  bulanMulaiSppInput: Date | string | null | undefined,
   targetYear: number,
   monthIndex: number
 ): boolean {
-  if (!tanggalDaftarInput) return true
-  const d = new Date(tanggalDaftarInput)
-  if (isNaN(d.getTime())) return true
-
-  const regYear = d.getFullYear()
-  const regMonth = d.getMonth()
-
-  if (regYear < targetYear) return true
-  if (regYear > targetYear) return false
-  return monthIndex >= regMonth
+  return !isBeforeSppStartPeriod(monthIndex, targetYear, tanggalDaftarInput, bulanMulaiSppInput)
 }
 
 export class ReportService {
@@ -63,7 +56,7 @@ export class ReportService {
     if (mode === "detail") {
       const activeRawRows = rawRows.filter((r: any) =>
         activeMonthIndices.some((mIdx) => {
-          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return false
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, r.bulanMulaiSpp, targetYear, mIdx)) return false
           const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
           if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return false
           return true
@@ -86,8 +79,8 @@ export class ReportService {
           monthValues[mName] = paidAmount
           rowTotal += paidAmount
 
-          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) {
-            return // Before registration — skip target
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, r.bulanMulaiSpp, targetYear, mIdx)) {
+            return // Before SPP start period — skip target
           }
 
           const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
@@ -109,6 +102,7 @@ export class ReportService {
           kelas: r.kelas,
           kelompok: r.kelompok,
           tanggalDaftar: r.tanggalDaftar,
+          bulanMulaiSpp: r.bulanMulaiSpp,
           biaya: studentFee,
           target: studentTarget,
           total: rowTotal,
@@ -131,7 +125,7 @@ export class ReportService {
 
       for (const r of rawRows) {
         const isActiveInFilter = activeMonthIndices.some((mIdx) => {
-          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return false
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, r.bulanMulaiSpp, targetYear, mIdx)) return false
           const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
           if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return false
           return true
@@ -155,7 +149,7 @@ export class ReportService {
         })
 
         activeMonthIndices.forEach((mIdx) => {
-          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, r.bulanMulaiSpp, targetYear, mIdx)) return
 
           const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
           if (classStatus.isCuti || classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return
@@ -200,7 +194,7 @@ export class ReportService {
 
       for (const r of rawRows) {
         const isActiveInFilter = activeMonthIndices.some((mIdx) => {
-          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return false
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, r.bulanMulaiSpp, targetYear, mIdx)) return false
           const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
           if (classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return false
           return true
@@ -224,7 +218,7 @@ export class ReportService {
         })
 
         activeMonthIndices.forEach((mIdx) => {
-          if (!isStudentEnrolledInMonth(r.tanggalDaftar, targetYear, mIdx)) return
+          if (!isStudentEnrolledInMonth(r.tanggalDaftar, r.bulanMulaiSpp, targetYear, mIdx)) return
 
           const classStatus = getStudentClassStatusInMonth(r, targetYear, mIdx, r.kelas)
           if (classStatus.isCuti || classStatus.isLulusSystem || classStatus.isKeluarSystem || classStatus.isGraduatedFromClass) return

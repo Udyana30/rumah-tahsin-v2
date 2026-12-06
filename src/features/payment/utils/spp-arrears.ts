@@ -1,5 +1,5 @@
 import { SppPerKelasRow, Kelas } from "../types"
-import { getMonthIndex } from "@/utils/date-utils"
+import { APP_TIMEZONE, extractCalendarDateParts, getMonthIndex } from "@/utils/date-utils"
 
 // =============================================================================
 // SPP Arrears Computation Utility
@@ -45,17 +45,23 @@ export function computeArrears(
   const result: ArrearEntry[] = []
 
   for (const row of rows) {
-    // 1. Determine start year & start month index based on registration date (tanggalDaftar)
+    // 1. Determine start year & start month index:
+    //    - If `bulanMulaiSpp` is set, SPP obligation starts directly on `bulanMulaiSpp` (initial paid month is in paidSet).
+    //    - Otherwise fallback to legacy `tanggalDaftar` + 1 month rule.
     let startYear = selectedYear
     let startMonthIndex = 0
 
-    if (row.tanggalDaftar) {
-      const regDate = new Date(row.tanggalDaftar)
-      if (!isNaN(regDate.getTime())) {
-        const regYear = regDate.getFullYear()
-        const regMonth = regDate.getMonth() // 0-based
+    const explicitSppParts = extractCalendarDateParts(row.bulanMulaiSpp, APP_TIMEZONE)
+    if (explicitSppParts) {
+      startYear = explicitSppParts.year
+      startMonthIndex = explicitSppParts.month - 1
+    } else if (row.tanggalDaftar) {
+      const regParts = extractCalendarDateParts(row.tanggalDaftar, APP_TIMEZONE)
+      if (regParts) {
+        const regYear = regParts.year
+        const regMonth = regParts.month - 1
 
-        // SPP obligation begins the month AFTER enrollment
+        // Legacy fallback: SPP obligation begins the month AFTER enrollment
         if (regMonth === 11) {
           startYear = regYear + 1
           startMonthIndex = 0

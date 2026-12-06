@@ -4,29 +4,20 @@ import * as React from "react"
 import { FileText, UserRoundX } from "lucide-react"
 import { ReportResponseData } from "../types"
 import { formatRupiah } from "../utils/export-reports"
+import { isBeforeSppStartPeriod } from "@/utils/spp-start-utils"
 
 const BULAN_OPT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 function isBeforeRegistration(
   tanggalDaftarInput: Date | string | null | undefined,
+  bulanMulaiSppInput: Date | string | null | undefined,
   targetYear: number | "semua",
   monthName: string
 ): boolean {
-  if (!tanggalDaftarInput) return false
-  const d = new Date(tanggalDaftarInput)
-  if (isNaN(d.getTime())) return false
-
   const numericTargetYear = typeof targetYear === "number" ? targetYear : new Date().getFullYear()
-
   const monthIdx = BULAN_OPT.findIndex((m) => m.toLowerCase() === monthName.toLowerCase())
   if (monthIdx === -1) return false
-
-  const regYear = d.getFullYear()
-  const regMonth = d.getMonth()
-
-  if (regYear > numericTargetYear) return true
-  if (regYear < numericTargetYear) return false
-  return monthIdx < regMonth
+  return isBeforeSppStartPeriod(monthIdx, numericTargetYear, tanggalDaftarInput, bulanMulaiSppInput)
 }
 
 interface ReportMatrixTableProps {
@@ -152,7 +143,12 @@ export function ReportMatrixTable({ data, isLoading }: ReportMatrixTableProps) {
                     {activeBulan.map((b) => {
                       const mKey = b.toLowerCase()
                       const val = row[mKey] || 0
-                      const isBeforeReg = isBeforeRegistration(row.tanggalDaftar, data.tahun, b)
+                      const isBeforeReg = isBeforeRegistration(
+                        row.tanggalDaftar,
+                        row.bulanMulaiSpp,
+                        data.tahun,
+                        b
+                      )
                       const isCutiMonth = !isSummary && Array.isArray(row.cutiMonths) && row.cutiMonths.includes(mKey)
                       const isInactiveMonth = !isSummary && Array.isArray(row.inactiveMonths) && row.inactiveMonths.includes(mKey)
 

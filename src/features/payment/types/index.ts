@@ -114,6 +114,7 @@ export interface SppPerKelasRow {
   pembayaran: number[] // Array of 12, 0 = belum, 1 = lunas
   nominalPembayaran: number[]
   tanggalDaftar: string | null
+  bulanMulaiSpp?: string | Date | null
   whatsapp: string | null
   status?: string
   riwayatKelas?: any[]

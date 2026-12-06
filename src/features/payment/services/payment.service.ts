@@ -365,6 +365,7 @@ export class PaymentService {
         pembayaran: arr,
         nominalPembayaran: nominalArr,
         tanggalDaftar: student.tanggalDaftar,
+        bulanMulaiSpp: student.bulanMulaiSpp,
         whatsapp: student.whatsapp,
         status: student.status,
         riwayatKelas: student.riwayatKelas || [],

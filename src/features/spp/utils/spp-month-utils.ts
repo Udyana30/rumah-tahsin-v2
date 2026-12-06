@@ -2,10 +2,10 @@ import {
   APP_TIMEZONE,
   INDO_MONTHS_LONG,
   INDO_MONTHS_SHORT,
-  extractCalendarDateParts,
   getYearInTimeZone,
   parseMonthStr,
 } from "@/utils/date-utils"
+import { getEffectiveSppStartParts } from "@/utils/spp-start-utils"
 import { getStudentClassStatusInMonth } from "@/utils/student-class-utils"
 import type {
   PublicStudentSearchResult,
@@ -28,24 +28,7 @@ export interface SppMonthDetail {
   type: SppMonthStatusType
 }
 
-/**
- * Menentukan tahun/bulan mulai kewajiban SPP siswa secara sinkron dengan logika Bendahara
- * (memprioritaskan tanggal paling awal antara tanggalDaftar & bulanMulaiSpp).
- */
-export function getEffectiveSppStartParts(
-  tanggalDaftar?: Date | string | null,
-  bulanMulaiSpp?: Date | string | null
-): { year: number; month: number; day: number } | null {
-  const regParts = extractCalendarDateParts(tanggalDaftar, APP_TIMEZONE)
-  const sppParts = extractCalendarDateParts(bulanMulaiSpp, APP_TIMEZONE)
-
-  if (!regParts) return sppParts
-  if (!sppParts) return regParts
-
-  const regScore = regParts.year * 12 + regParts.month
-  const sppScore = sppParts.year * 12 + sppParts.month
-  return sppScore < regScore ? sppParts : regParts
-}
+export { getEffectiveSppStartParts }
 
 /**
  * Menghitung status 12 bulan SPP pada tahun tertentu secara timezone-safe (WIB/WITA/WIT)
